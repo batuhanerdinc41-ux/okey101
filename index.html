@@ -4,7 +4,6 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>101 Okey</title>
-<meta name="author" content="Batuhan ERDİNÇ">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -12,22 +11,17 @@
 <meta name="theme-color" content="#0e3b2c">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon-180.png">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sora:wght@600;700&family=Barlow+Semi+Condensed:wght@500;700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alfa+Slab+One&family=Barlow+Semi+Condensed:wght@500;700&display=swap">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <!--APP-->
 <main id="home" class="page">
-  <div class="col brand">
   <div class="logo" aria-hidden="true">
     <span class="tile c0"><b>1</b><i></i></span><span class="tile c3"><b>0</b><i></i></span><span class="tile c2"><b>1</b><i></i></span>
   </div>
   <h1>101 Okey</h1>
-  <button class="link land-only" data-rules>Nasıl oynanır?</button>
-  <p class="credit land-only">Yapımcı: <b>Batuhan ERDİNÇ</b></p>
-  </div>
-  <div class="col">
-  <label class="field"><span class="port-only">Adın</span><input id="name" maxlength="14" autocomplete="nickname" placeholder="Adını yaz"></label>
+  <label class="field">Adın<input id="name" maxlength="14" autocomplete="nickname" placeholder="Adını yaz"></label>
   <button id="resume" class="btn gold" hidden>Yarım kalan oyuna devam et</button>
   <div id="online">
     <button id="create" class="btn gold">Online masa kur</button>
@@ -37,60 +31,44 @@
     </form>
   </div>
   <p id="offlineNote" class="note" hidden>Bu deneme sürümünde botlara karşı oynanır. Arkadaşlarla online oyun, sunucu kurulunca açılır.</p>
-  <div class="mode" role="radiogroup" aria-label="Oyun modu">
-    <span>Oyun modu</span>
-    <label><input type="radio" name="homeMode" value="1" checked> Yardımlı</label>
-    <label><input type="radio" name="homeMode" value="0"> Yardımsız</label>
-  </div>
   <button id="practice" class="btn">Botlara karşı oyna</button>
-  <button id="rulesBtn" class="link port-only" data-rules>Nasıl oynanır?</button>
-  <p class="credit port-only">Yapımcı: <b>Batuhan ERDİNÇ</b></p>
+  <button id="rulesBtn" class="link">Nasıl oynanır?</button>
   <p id="a2hs" class="note" hidden>Tam ekran için: Safari'de Paylaş düğmesi → <b>Ana Ekrana Ekle</b>.</p>
-  </div>
 </main>
 
 <main id="lobby" class="page" hidden>
-  <div class="col">
-  <p class="note port-only">Masa kodu</p>
+  <p class="note">Masa kodu</p>
   <div id="lobbyCode" class="code"></div>
   <button id="share" class="btn">Davet bağlantısını paylaş</button>
   <input id="shareUrl" readonly hidden aria-label="Davet bağlantısı">
-  <p class="note port-only">Oturmak istediğin boş koltuğa dokun</p>
-  <div id="seats"></div>
-  </div>
-  <div class="col">
+  <ul id="seats"></ul>
   <fieldset id="opts">
-    <label class="wide">Oyun modu<select id="oMode"><option value="1">Yardımlı</option><option value="0">Yardımsız</option></select></label>
     <label>El sayısı<select id="oRounds"><option>1</option><option>3</option><option selected>5</option><option>7</option><option>9</option><option>11</option></select></label>
     <label>Hamle süresi<select id="oTime"><option value="0">Sınırsız</option><option value="30">30 sn</option><option value="45">45 sn</option><option value="60" selected>60 sn</option><option value="90">90 sn</option><option value="120">120 sn</option></select></label>
     <label class="check"><input type="checkbox" id="oKat"> Katlamalı</label>
     <label class="check"><input type="checkbox" id="oEs"> Eşli (karşılıklı)</label>
+    <label class="check"><input type="checkbox" id="oYardimsiz"> Yardımsız</label>
   </fieldset>
   <button id="startBtn" class="btn gold">Oyunu başlat</button>
-  <p id="lobbyNote" class="note port-only"></p>
-  <button id="lobbyChat" class="btn">Sohbet <span class="dot" hidden></span></button>
+  <p id="lobbyNote" class="note"></p>
   <button id="lobbyLeave" class="link">Masadan kalk</button>
-  <p class="credit port-only">Yapımcı: <b>Batuhan ERDİNÇ</b></p>
-  </div>
 </main>
 
 <div id="stage">
   <div id="game" hidden>
     <header>
       <button id="menuBtn" class="chip" aria-label="Menü">☰</button>
+      <button id="scoreBtn" class="chip score-chip" type="button" aria-label="Skor Tablosu">Skor</button>
       <button id="reactBtn" class="chip" aria-label="Tepki gönder">☺</button>
-      <button id="chatBtn" class="chip" aria-label="Sohbet">💬<span class="dot" hidden></span></button>
-      <button id="scoreBtn" class="chip" aria-label="Skor tablosu">🏆</button>
       <div id="reactions" hidden></div>
       <div id="pTop" class="player"></div>
       <div id="dTop" class="pile"></div>
       <div id="roundInfo"></div>
     </header>
     <section id="middle">
-      <aside class="left">
-        <div id="dLeft" class="pile"></div>
+      <aside>
         <div id="pLeft" class="player"></div>
-        <div id="dMe" class="pile big drop" data-drop="discard"></div>
+        <div id="dLeft" class="pile big"></div>
       </aside>
       <div id="table">
         <div id="side">
@@ -100,21 +78,35 @@
         <div id="center">
           <div id="ticker" aria-live="polite"></div>
           <div id="melds"></div>
+          <div id="chatDock" class="chat-dock">
+            <div id="chatFeed" class="chat-feed"></div>
+            <form id="chatForm" class="chat-bar">
+              <select id="chatChannel" aria-label="Kanal">
+                <option value="all">Genel</option>
+                <option value="team">Takım</option>
+              </select>
+              <input id="chatInput" type="text" maxlength="180" placeholder="Mesaj yaz…" autocomplete="off">
+              <button type="submit" class="btn gold">Gönder</button>
+            </form>
+          </div>
         </div>
       </div>
-      <aside class="right">
+      <aside>
         <div id="pRight" class="player"></div>
-        <div id="dRight" class="pile big"></div>
+        <div id="dRight" class="pile"></div>
+        <div id="dMe" class="pile big drop" data-drop="discard"></div>
       </aside>
     </section>
     <footer>
       <div class="tools">
         <button id="sortSeries" class="btn small">Seri diz</button>
         <button id="sortPairs" class="btn small">Çift diz</button>
-        <button id="autoAddBtn" class="btn small gold" hidden>Oto işle</button>
         <div id="counts"></div>
       </div>
-      <div id="rackWrap"><div id="rack"></div><div id="myTimer"><i></i></div></div>
+      <div class="rack-wrap">
+        <div id="rack"></div>
+        <div class="rack-alaz">ALAZ</div>
+      </div>
       <div class="tools">
         <button id="openSeries" class="btn small gold">Seri aç</button>
         <button id="openPairs" class="btn small gold">Çift aç</button>
@@ -122,12 +114,6 @@
         <button id="discardBtn" class="btn small red">Taşı at</button>
       </div>
     </footer>
-  </div>
-  <div id="chatPanel" hidden>
-    <div class="chat-head"><b>Masa sohbeti</b><div id="chatTabs" hidden><button type="button" data-ch="all" class="on">Genel</button><button type="button" data-ch="team">Takım</button></div><button id="chatClose" class="chip" aria-label="Sohbeti kapat">✕</button></div>
-    <div id="chatLog"></div>
-    <div class="quick" id="quick"></div>
-    <form id="chatForm"><input id="chatInput" maxlength="120" autocomplete="off" enterkeyhint="send" placeholder="Mesaj yaz…" aria-label="Mesaj"><button class="btn gold">Gönder</button></form>
   </div>
   <div id="overlay" hidden><div id="sheet" role="dialog" aria-modal="true"></div></div>
   <div id="toast" role="status" hidden></div>
