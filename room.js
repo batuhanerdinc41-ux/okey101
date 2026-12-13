@@ -1,0 +1,245 @@
+/* Oda / masa yönetimi: koltuklar, botlar, süre, el ve maç akışı.
+   Online modda sunucuda, "botlara karşı" modda telefonda çalışır. */
+(function (root) {
+  'use strict';
+  const node = typeof module !== 'undefined' && module.exports;
+  const E = node ? require('./engine.js') : root.Okey;
+  const Bot = node ? require('./bot.js') : root.OkeyBot;
+
+  const BOT_NAMES = ['Ayşe', 'Mehmet', 'Zeynep', 'Kemal'];
+  const clean = (name) => String(name || '').replace(/[<>&"'\\\u0000-\u001f]/g, '').trim().slice(0, 14) || 'Oyuncu';
+
+  class Room {
+    constructor({ code = '', options = {}, onChange = () => {}, rng, newToken, botDelay = 900, autoNext = 45000 }) {
+      this.code = code;
+      this.rng = rng || Math.random;
+      this.newToken = newToken || (() => Math.random().toString(36).slice(2));
+      this.onChange = onChange;
+      this.botDelay = botDelay;
+      this.autoNext = autoNext;
+      this.seats = [null, null, null, null];
+      this.host = 0;
+      this.options = this.sanitize(options);
+      this.game = null;
+      this.round = 0;
+      this.totals = [0, 0, 0, 0];
+      this.history = [];
+      this.events = [];
+      this.seq = 0;
+      this.timer = null;
+      this.turnKey = '';
+      this.deadline = 0;
+      this.touched = Date.now();
+    }
+
+    sanitize(o) {
+      const pick = (v, list, d) => (list.includes(v) ? v : d);
+      return {
+        rounds: pick(Number(o.rounds), [1, 3, 5, 7, 9, 11], 5),
+        turnTime: pick(Number(o.turnTime), [0, 30, 45, 60, 90, 120], 60),
+        katlamali: !!o.katlamali,
+        esli: !!o.esli,
+      };
+    }
+
+    get status() { return this.game ? (this.matchOver ? 'matchEnd' : this.game.phase) : 'lobby'; }
+    get matchOver() { return !!this.game && this.game.phase === 'roundEnd' && this.round >= this.options.rounds; }
+    humans() { return this.seats.filter((s) => s && !s.bot); }
+    seatOf(token) { return this.seats.findIndex((s) => s && !s.bot && s.token === token); }
+
+    log(seat, text, kind) {
+      this.events.push({ n: ++this.seq, seat, text, kind: kind || 'info' });
+      if (this.events.length > 8) this.events.shift();
+    }
+
+    join(name, token) {
+      const existing = token ? this.seatOf(token) : -1;
+      if (existing >= 0) return { seat: existing, token };
+      let seat = this.seats.findIndex((s) => !s);
+      if (seat < 0) seat = this.seats.findIndex((s) => s.bot); // bot yerine otur
+      if (seat < 0) return { error: 'Masa dolu.' };
+      const t = this.newToken();
+      this.seats[seat] = { name: clean(name), token: t, bot: false, connected: true };
+      this.turnKey = ''; // bot yerine oturana süre baştan başlar
+      if (!this.humans().some((s) => s === this.seats[this.host])) this.host = seat;
+      this.log(seat, `${this.seats[seat].name} masaya katıldı`);
+      this.changed();
+      return { seat, token: t };
+    }
+
+    botSeat(i) {
+      const used = this.seats.filter(Boolean).map((s) => s.name);
+      return { name: BOT_NAMES.find((n) => !used.includes(n)) || 'Bot ' + i, bot: true, connected: true };
+    }
+
+    leave(seat) {
+      const s = this.seats[seat];
+      if (!s) return;
+      this.log(seat, `${s.name} masadan kalktı`);
+      this.seats[seat] = null;
+      if (this.game) this.seats[seat] = this.botSeat(seat);
+      if (seat === this.host) {
+        const h = this.seats.findIndex((x) => x && !x.bot);
+        if (h >= 0) this.host = h;
+      }
+      this.changed();
+    }
+
+    setConnected(seat, on) {
+      const s = this.seats[seat];
+      if (!s || s.bot || s.connected === on) return;
+      s.connected = on;
+      this.changed();
+    }
+
+    setOptions(seat, options) {
+      if (seat !== this.host || this.game) return { ok: false, error: 'Ayarları sadece masa sahibi değiştirebilir.' };
+      this.options = this.sanitize(Object.assign({}, this.options, options));
+      this.changed();
+      return { ok: true };
+    }
+
+    start(seat) {
+      if (seat !== this.host) return { ok: false, error: 'Oyunu masa sahibi başlatır.' };
+      if (this.game && !this.matchOver) return { ok: false, error: 'Oyun zaten başladı.' };
+      for (let i = 0; i < 4; i++) if (!this.seats[i]) this.seats[i] = this.botSeat(i);
+      this.round = 0;
+      this.totals = [0, 0, 0, 0];
+      this.history = [];
+      this.firstStarter = Math.floor(this.rng() * 4);
+      this.deal();
+      return { ok: true };
+    }
+
+    deal() {
+      this.round++;
+      const starter = (this.firstStarter + this.round - 1) % 4;
+      this.game = E.createRound({ options: this.options, starter, rng: this.rng });
+      this.turnKey = '';
+      this.log(starter, `${this.round}. el başladı — ${this.seats[starter].name} 22 taşla başlıyor`, 'round');
+      this.changed();
+    }
+
+    next(seat) {
+      if (!this.game || this.game.phase !== 'roundEnd' || this.matchOver) return { ok: false };
+      if (seat !== this.host) return { ok: false, error: 'Sonraki eli masa sahibi başlatır.' };
+      this.deal();
+      return { ok: true };
+    }
+
+    act(seat, action) {
+      const res = this.perform(seat, action);
+      if (res.ok) this.changed();
+      return res;
+    }
+
+    perform(seat, action) {
+      if (!this.game) return { ok: false, error: 'Oyun başlamadı.' };
+      const res = E.apply(this.game, seat, action);
+      if (!res.ok) return res;
+      const name = this.seats[seat].name;
+      const p = this.game.players[seat];
+      const texts = {
+        drawDeck: `${name} yerden çekti`,
+        takeDiscard: `${name} yandan aldı`,
+        returnDiscard: `${name} taşı geri bıraktı`,
+        lay: `${name} per indirdi`,
+        add: res.gotOkey ? `${name} okeyi aldı!` : `${name} taş işledi`,
+        discard: `${name} taş attı`,
+        open: res.opened === 'pairs' ? `${name} ${p.openValue} çiftle açtı!` : `${name} ${p.openValue} ile açtı!`,
+      };
+      this.log(seat, texts[action.type], action.type === 'open' || res.gotOkey ? 'big' : action.type);
+      if (res.penalty) this.log(seat, `Ceza: ${name} — ${res.penalty} (+101)`, 'penalty');
+      if (this.game.phase === 'roundEnd') this.endRound();
+      return res;
+    }
+
+    endRound() {
+      const r = this.game.result;
+      r.rows.forEach((row) => (this.totals[row.seat] += row.total));
+      this.history.push(r.rows.map((row) => row.total));
+      this.log(r.winner === null ? 0 : r.winner,
+        r.winner === null ? 'Yerde taş bitti, el sona erdi' : `${this.seats[r.winner].name} eli bitirdi!`, 'big');
+    }
+
+    react(seat, emoji) {
+      if (!['👏', '😂', '😡', '😎', '🔥', '🤔'].includes(emoji)) return;
+      const s = this.seats[seat];
+      const now = Date.now();
+      if (!s || now - (s.lastReact || 0) < 1500) return;
+      s.lastReact = now;
+      this.log(seat, emoji, 'react');
+      this.changed();
+    }
+
+    changed() {
+      this.touched = Date.now();
+      this.schedule();
+      this.onChange(this);
+    }
+
+    schedule() {
+      clearTimeout(this.timer);
+      this.timer = null;
+      const g = this.game;
+      if (!g || !this.humans().some((s) => s.connected)) { this.turnKey = ''; return; }
+      if (g.phase === 'roundEnd') {
+        if (!this.matchOver && this.autoNext) this.timer = setTimeout(() => this.deal(), this.autoNext);
+        return;
+      }
+      const s = this.seats[g.turn];
+      const key = this.round + ':' + g.turnNo + ':' + g.turn;
+      if (key !== this.turnKey) {
+        this.turnKey = key;
+        this.deadline = this.options.turnTime ? Date.now() + this.options.turnTime * 1000 : 0;
+      }
+      if (s.bot) this.timer = setTimeout(() => this.botStep(), this.botDelay);
+      else {
+        let wait = this.deadline ? this.deadline - Date.now() : null;
+        if (!s.connected) wait = wait === null ? 15000 : Math.min(wait, 15000);
+        if (wait !== null) this.timer = setTimeout(() => this.timeout(), Math.max(0, wait));
+      }
+    }
+
+    botStep() {
+      const g = this.game;
+      if (!g || g.phase !== 'playing' || !this.seats[g.turn].bot) return;
+      const seat = g.turn;
+      let res = this.perform(seat, Bot.nextAction(g, seat));
+      if (!res.ok) res = this.perform(seat, Bot.autoAction(g, seat));
+      this.changed();
+    }
+
+    timeout() {
+      const g = this.game;
+      if (!g || g.phase !== 'playing') return;
+      const seat = g.turn;
+      this.log(seat, `${this.seats[seat].name} için süre doldu`);
+      for (let i = 0; i < 6 && g.phase === 'playing' && g.turn === seat; i++)
+        if (!this.perform(seat, Bot.autoAction(g, seat)).ok) break;
+      this.changed();
+    }
+
+    snapshot(seat) {
+      return {
+        code: this.code,
+        status: this.status,
+        me: seat,
+        host: this.host,
+        seats: this.seats.map((s) => s && { name: s.name, bot: s.bot, connected: s.connected }),
+        options: this.options,
+        round: this.round,
+        totals: this.totals,
+        history: this.history,
+        events: this.events,
+        timeLeft: this.deadline && this.game && this.game.phase === 'playing' ? Math.max(0, this.deadline - Date.now()) : 0,
+        game: this.game ? E.view(this.game, seat) : null,
+      };
+    }
+
+    destroy() { clearTimeout(this.timer); }
+  }
+
+  if (node) module.exports = Room;
+  else root.OkeyRoom = Room;
+})(typeof self !== 'undefined' ? self : this);
