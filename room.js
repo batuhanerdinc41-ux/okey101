@@ -205,13 +205,14 @@
         r.winner === null ? 'Yerde taş bitti, el sona erdi' : `${this.seats[r.winner].name} eli bitirdi!`, 'big');
     }
 
-    chat(seat, text) {
+    chat(seat, text, channel) {
       const s = this.seats[seat];
       text = String(text || '').replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, 120);
       const now = Date.now();
-      if (!s || !text || now - (s.lastChat || 0) < 700) return;
+      if (!s || !text || now - (s.lastChat || 0) < 250) return;
       s.lastChat = now;
-      this.chatLog.push({ n: ++this.chatSeq, seat, name: s.name, text });
+      const team = this.options.esli && channel === 'team';
+      this.chatLog.push({ n: ++this.chatSeq, seat, name: s.name, text, ch: team ? 'team' : 'all', team: seat % 2 });
       if (this.chatLog.length > 40) this.chatLog.shift();
       this.changed();
     }
@@ -286,7 +287,7 @@
         totals: this.totals,
         history: this.history,
         events: this.events,
-        chat: this.chatLog,
+        chat: this.chatLog.filter((m) => m.ch !== 'team' || m.team === seat % 2),
         timeLeft: this.deadline && this.game && this.game.phase === 'playing' ? Math.max(0, this.deadline - Date.now()) : 0,
         game: this.game ? E.view(this.game, seat) : null,
       };

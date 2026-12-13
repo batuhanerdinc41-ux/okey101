@@ -12,7 +12,7 @@
     del(k) { try { localStorage.removeItem(k); } catch {} },
   };
 
-  let conn = null, snap = null;
+  let conn = null, snap = null, pendingRender = false;
   let rack = Array(SLOTS).fill(null), rackKey = '', selected = null, fresh = null, wantSlot = null;
   let lastEvent = 0, lastTurn = '', turnEnds = 0, shownResult = '', drag = null, toastTimer = null, audio = null;
   const bubbles = {};
@@ -66,7 +66,7 @@
         if (cmd === 'next') return room.next(0);
         if (cmd === 'start') return room.start(0);
         if (cmd === 'react') { room.react(0, data.emoji); return { ok: true }; }
-        if (cmd === 'chat') { room.chat(0, data.text); return { ok: true }; }
+        if (cmd === 'chat') { room.chat(0, data.text, data.channel); return { ok: true }; }
         if (cmd === 'autoAdd') return room.autoAdd(0);
         if (cmd === 'leave') { room.destroy(); store.del('okey.local'); }
         return { ok: true };
@@ -76,6 +76,7 @@
     conn = self;
     if (saved) {
       Object.assign(room, saved);
+      room.options = room.sanitize(room.options || {});
       room.changed();
     } else {
       room.join(name);
@@ -111,7 +112,7 @@
 
   function goHome() {
     if (conn) conn.close();
-    conn = null; snap = null; rackKey = ''; lastEvent = 0; shownResult = ''; selected = null; chatSeen = 0; chatLast = 0; closeChat();
+    conn = null; snap = null; rackKey = ''; lastEvent = 0; shownResult = ''; selected = null; chatSeen = 0; chatLast = 0; chatPrimed = false; closeChat();
     store.del('okey.session');
     closeSheet();
     $('#resume').hidden = !store.get('okey.local');
@@ -147,7 +148,7 @@
     // Çentik payları için kenarlardan yer bırak
     const notch = rot ? (vh > 700 ? 80 : 0) : (vw > 700 && vh < 500 ? 90 : 0);
     document.body.classList.toggle('compact', H < 430);
-    const tw = Math.floor(Math.max(18, Math.min((W - notch - 2 * 66 - 40) / COLS, (H * 0.38) / 2 / 1.36, 56)));
+    const tw = Math.floor(Math.max(18, Math.min((W - notch - 2 * 66 - 40) / COLS, (H * 0.355) / 2 / 1.36, 56)));
     root.setProperty('--tw', tw + 'px');
     root.setProperty('--rt', tw + 'px');
     if (document.body.classList.contains('playing')) window.scrollTo(0, 0);
@@ -178,7 +179,8 @@
     if (turnKey !== lastTurn && g.turn === g.me && g.phase === 'playing') ping();
     lastTurn = turnKey;
 
-    renderGame();
+    if (drag) pendingRender = true;
+    else renderGame();
 
     const rk = `${s.code}:${s.round}:${s.status}`;
     if (s.status === 'playing') { if (shownResult) { shownResult = ''; closeSheet(); } }
@@ -302,19 +304,21 @@
     return `<span class="tile c${v.c}${extra} ${cls}" ${attrs} aria-label="${name}"><b>${label}</b><i></i>${inner}</span>`;
   }
 
-  const relSeat = (k) => (snap.game.me + k) % 4; // 1: sağ, 2: karşı, 3: sol
+  const relSeat = (k) => (snap.game.me + k) % 4; // 1: sol (sıradaki), 2: karşı, 3: sağ (önceki)
 
   function renderPlayers() {
     const g = snap.game;
-    for (const [sel, k] of [['#pRight', 1], ['#pTop', 2], ['#pLeft', 3]]) {
+    for (const [sel, k] of [['#pLeft', 1], ['#pTop', 2], ['#pRight', 3]]) {
       const seat = relSeat(k), s = snap.seats[seat], p = g.players[seat];
       const b = bubbles[seat];
       const el = $(sel);
       el.classList.toggle('turn', g.turn === seat && g.phase === 'playing');
       el.dataset.seat = seat;
       const state = p.opened ? (p.opened === 'pairs' ? `${p.openValue} çift` : `açtı ${p.openValue}`) : 'açmadı';
+      const team = snap.options.esli ? `<em class="${seat % 2 === g.me % 2 ? 'mate' : 'foe'}">${seat % 2 === g.me % 2 ? 'Eş' : 'Rakip'}</em>` : '';
       el.innerHTML = `<b>${esc(s ? s.name : '—')}${s && !s.connected ? ' ⚠' : ''}</b>
-        <small>${state}</small><br><small>${p.count} taş · ${snap.totals[seat]}p${p.penalty && g.phase === 'playing' ? ` <span style="color:#ff9d8a">+${p.penalty}</span>` : ''}</small>
+        <small>${state} · ${snap.totals[seat]}p${p.penalty && g.phase === 'playing' ? ` <span style="color:#ff9d8a">+${p.penalty}</span>` : ''}</small>${team}
+        <span class="minirack" aria-hidden="true"><i>ALAZ</i></span><span class="timer"><i></i></span>
         ${b && b.until > Date.now() ? `<span class="bubble${b.emoji ? ' emoji' : ''}">${esc(b.text)}</span>` : ''}`;
     }
   }
@@ -333,9 +337,10 @@
     const canPlay = myTurn && g.stage === 'play';
 
     renderPlayers();
-    renderPile('#dLeft', relSeat(3), canDraw && g.discards[relSeat(3)].top !== null, canDraw ? 'data-drag="take"' : '');
+    // Her oyuncu taşı kendi soluna atar: önceki oyuncunun (sağdaki) atığı bana gelir
+    renderPile('#dRight', relSeat(3), canDraw && g.discards[relSeat(3)].top !== null, canDraw ? 'data-drag="take"' : '');
     renderPile('#dTop', relSeat(2), false);
-    renderPile('#dRight', relSeat(1), false);
+    renderPile('#dLeft', relSeat(1), false);
     const mine = g.discards[g.me];
     $('#dMe').innerHTML = mine.top === null ? 'Buraya at' : tileHtml(mine.top);
     $('#dMe').classList.toggle('hot', canPlay && selected !== null);
@@ -343,7 +348,7 @@
     $('#deck').classList.toggle('hot', canDraw);
     $('#deck').innerHTML = `<span class="tile back" ${canDraw ? 'data-drag="deck"' : ''}></span><span class="tag">${g.deckCount}</span>`;
     $('#indicator').innerHTML = `${tileHtml(g.indicator)}<span>gösterge</span>`;
-    $('#roundInfo').innerHTML = `El ${snap.round}/${snap.options.rounds}<br>Sen: ${snap.totals[g.me]}${me.penalty && g.phase === 'playing' ? ` <span style="color:#ff9d8a">+${me.penalty}</span>` : ''}${snap.code ? ` · #${snap.code}` : ''}<br>${snap.options.yardimli ? 'Yardımlı' : 'Yardımsız'}`;
+    $('#roundInfo').innerHTML = `El ${snap.round}/${snap.options.rounds}<br>Sen: ${snap.totals[g.me]}${me.penalty && g.phase === 'playing' ? ` <span style="color:#ff9d8a">+${me.penalty}</span>` : ''}${snap.code ? ` · #${snap.code}` : ''}`;
 
     const last = [...snap.events].reverse().find((e) => e.kind !== 'react');
     const ticker = $('#ticker');
@@ -356,11 +361,16 @@
     }
     ticker.textContent = hint;
 
-    $('#melds').innerHTML = g.melds.map((m) => {
+    const meldHtml = (m) => {
       const can = snap.options.yardimli && canPlay && me.opened && selected !== null && E.tryAdd(m, selected, g.okey);
       const tiles = m.tiles.map((x) =>
-        E.isWild(x.id, g.okey) ? face(x.as.n, x.as.c, 'wild') : tileHtml(x.id)).join('');
+        E.isWild(x.id, g.okey) ? '<span class="tile back okeyback" aria-label="Okey (kapalı)"></span>' : tileHtml(x.id)).join('');
       return `<div class="meld ${m.type}${can ? ' can' : ''}" data-drop="meld" data-meld="${m.id}">${tiles}</div>`;
+    };
+    $('#melds').innerHTML = [['zM', 0], ['zL', 1], ['zT', 2], ['zR', 3]].map(([cls, k]) => {
+      const seat = relSeat(k), list = g.melds.filter((m) => m.owner === seat);
+      const name = k === 0 ? 'Senin perlerin' : esc(snap.seats[seat] ? snap.seats[seat].name : '');
+      return `<div class="zone ${cls}${list.length ? '' : ' empty'}"><small>${name}</small><div class="zlist">${list.map(meldHtml).join('')}</div></div>`;
     }).join('');
 
     renderRack();
@@ -375,6 +385,8 @@
     $('#discardBtn').disabled = !canPlay || selected === null;
     const help = !!snap.options.yardimli;
     $('#autoAddBtn').hidden = !help;
+    $('#sortSeries').hidden = !help;
+    $('#sortPairs').hidden = !help;
     requestAnimationFrame(fit);
     $('#autoAddBtn').disabled = !(canPlay && me.opened && g.hand.some((id) => !E.isWild(id, g.okey) && g.melds.some((m) => E.tryAdd(m, id, g.okey))));
   }
@@ -392,25 +404,23 @@
     }).join('');
     const me = g.players[g.me];
     $('#counts').innerHTML = me.opened
-      ? `Açık elin<br>Kalan: ${g.hand.length}`
+      ? `Elin açık<br>${me.opened === 'pairs' ? 'çift' : 'seri'}`
       : `<span class="${sum >= g.minSeries ? 'ok' : ''}">Per ${sum}/${g.minSeries}</span><br><span class="${pairs.length >= g.minPairs ? 'ok' : ''}">Çift ${pairs.length}/${g.minPairs}</span>`;
   }
 
-  setInterval(() => {
-    document.querySelectorAll('.player .bar, #timeLeft').forEach((b) => b.remove());
-    if (!snap || !snap.game || !turnEnds || snap.game.phase !== 'playing') return;
-    const left = Math.max(0, turnEnds - Date.now()) / (snap.options.turnTime * 1000);
-    const bar = document.createElement('span');
-    bar.className = 'bar';
-    bar.style.width = left * 100 + '%';
-    if (snap.game.turn === snap.game.me) {
-      const t = $('#roundInfo').appendChild(Object.assign(document.createElement('div'), { id: 'timeLeft' }));
-      t.textContent = `Süre: ${Math.max(0, Math.ceil((turnEnds - Date.now()) / 1000))}`;
-    } else {
-      const el = document.querySelector(`.player[data-seat="${snap.game.turn}"]`);
-      if (el) el.appendChild(bar);
-    }
-  }, 500);
+  function tickTimer() {
+    const on = snap && snap.game && turnEnds && snap.game.phase === 'playing';
+    const frac = on ? Math.max(0, Math.min(1, (turnEnds - Date.now()) / (snap.options.turnTime * 1000))) : 0;
+    const paint = (el, show) => {
+      if (!el) return;
+      el.classList.toggle('on', !!show);
+      el.classList.toggle('low', frac < 0.25);
+      el.firstElementChild.style.width = (show ? frac * 100 : 0) + '%';
+    };
+    document.querySelectorAll('.player').forEach((p) => paint(p.querySelector('.timer'), on && Number(p.dataset.seat) === snap.game.turn));
+    paint($('#myTimer'), on && snap.game.turn === snap.game.me);
+  }
+  setInterval(tickTimer, 250);
 
   /* ---------- sürükle / dokun ---------- */
   const toStage = (x, y) => (document.body.classList.contains('rot') ? [y, window.innerWidth - x] : [x, y]);
@@ -420,6 +430,8 @@
     if (drag || !snap || !snap.game) return;
     const el = e.target.closest('[data-drag]');
     if (!el) return;
+    clearGhosts();
+    if (e.cancelable) e.preventDefault();
     drag = {
       el, kind: el.dataset.drag, id: Number(el.dataset.id), slot: Number(el.dataset.slot),
       x: e.clientX, y: e.clientY, pointer: e.pointerId, ghost: null,
@@ -445,12 +457,25 @@
     drag.ghost.style.transform = `translate(${x - drag.ghost.offsetWidth / 2}px, ${y - drag.ghost.offsetHeight * 0.8}px)`;
   });
 
+  function clearGhosts() {
+    document.querySelectorAll('.ghost').forEach((g) => g.remove());
+    document.querySelectorAll('.tile.dragging').forEach((t) => t.classList.remove('dragging'));
+  }
+  function cancelDrag() {
+    if (!drag) return;
+    drag = null;
+    clearGhosts();
+    if (pendingRender && snap && snap.game) { pendingRender = false; renderGame(); }
+  }
+  window.addEventListener('blur', cancelDrag);
+  document.addEventListener('visibilitychange', cancelDrag);
+
   function endDrag(e, cancel) {
     if (!drag || e.pointerId !== drag.pointer) return;
     const d = drag;
     drag = null;
-    if (d.ghost) d.ghost.remove();
-    d.el.classList.remove('dragging');
+    clearGhosts();
+    if (pendingRender && snap && snap.game) { pendingRender = false; renderGame(); }
     if (cancel || !snap || !snap.game) return;
     if (!d.ghost) return tap(d);
     const hit = document.elementFromPoint(e.clientX, e.clientY);
@@ -458,7 +483,7 @@
     if (!target) return;
     const kind = target.dataset.drop;
     if (d.kind === 'rack') {
-      if (!snap.game.hand.includes(d.id)) return;
+      if (!snap.game.hand.includes(d.id) || rack.indexOf(d.id) < 0) return;
       if (kind === 'slot') { moveTile(rack.indexOf(d.id), Number(target.dataset.slot)); renderGame(); }
       else if (kind === 'discard') discard(d.id);
       else if (kind === 'meld') {
@@ -509,13 +534,24 @@
   $('#returnBtn').onclick = () => act({ type: 'returnDiscard' });
   $('#sortSeries').onclick = () => {
     const okey = snap.game.okey;
-    const sets = Bot.bestSets(snap.game.hand, okey, { mode: 'cover' }).melds;
-    const rest = snap.game.hand.filter((id) => !sets.flat().includes(id)).sort((a, b) => {
+    const best = Bot.bestSets(snap.game.hand, okey, { mode: 'value' });
+    // Perleri büyükten küçüğe; seriler sayı sırasıyla
+    const sets = best.melds.map((ids) => {
+      const m = E.analyzeSet(ids, okey);
+      const order = m ? m.tiles.map((t) => t.id) : ids;
+      return { ids: m && m.type === 'run' && m.tiles[0].as.n > m.tiles[m.tiles.length - 1].as.n ? order.reverse() : order, v: m ? m.value : 0 };
+    }).sort((a, b) => b.v - a.v).map((x) => x.ids);
+    const used = new Set(sets.flat());
+    // Kalanlar: aynı renkte yakın sayılar yan yana, okeyler en sonda
+    const rest = snap.game.hand.filter((id) => !used.has(id)).sort((a, b) => {
+      const wa = E.isWild(a, okey), wb = E.isWild(b, okey);
+      if (wa !== wb) return wa - wb;
       const x = E.ident(a, okey), y = E.ident(b, okey);
       return x.c - y.c || x.n - y.n;
     });
     arrange(sets, rest);
     renderGame();
+    toast(`Seri dizildi: ${best.value} puan`);
   };
   $('#sortPairs').onclick = () => {
     const pairs = Bot.findPairs(snap.game.hand, snap.game.okey);
@@ -610,6 +646,22 @@
     buttons.push(['Masadan kalk', 'red', () => confirmSheet(conn && conn.online ? 'Masadan kalkarsan yerine bot oynar.' : 'Bu oyun silinecek.', 'Kalk', leave)]);
     sheet(`<h2>101 Okey</h2>${snap.code ? `<p class="note">Masa kodu: <b>${snap.code}</b></p>` : ''}`, buttons);
   };
+  function showScores() {
+    const n = (i) => esc(snap.seats[i] ? snap.seats[i].name : '—');
+    const me = snap.game ? snap.game.me : snap.me;
+    const head = [0, 1, 2, 3].map((i) => `<th${i === me ? ' class="me"' : ''}>${n(i)}</th>`).join('');
+    const rows = snap.history.map((r, k) => `<tr><td>${k + 1}. el</td>${r.map((v, i) => `<td${i === me ? ' class="me"' : ''}>${v}</td>`).join('')}</tr>`).join('')
+      || '<tr><td colspan="5" class="note">Henüz biten el yok</td></tr>';
+    const live = snap.game && snap.game.phase === 'playing'
+      ? `<tr class="live"><td>${snap.round}. el (sürüyor)</td>${snap.game.players.map((p, i) => `<td${i === me ? ' class="me"' : ''}>${p.penalty ? '+' + p.penalty : '–'}</td>`).join('')}</tr>` : '';
+    const best = Math.min(...snap.totals);
+    const tot = snap.totals.map((t, i) => `<td class="${i === me ? 'me ' : ''}${t === best ? 'lead' : ''}">${t}</td>`).join('');
+    const teams = snap.options.esli
+      ? `<p class="note">Takım A (${n(0)} &amp; ${n(2)}): <b>${snap.totals[0] + snap.totals[2]}</b> · Takım B (${n(1)} &amp; ${n(3)}): <b>${snap.totals[1] + snap.totals[3]}</b></p>` : '';
+    sheet(`<h2>Skor tablosu</h2><div class="scroll"><table class="scores"><tr><th></th>${head}</tr>${rows}${live}<tr class="total"><td>Toplam</td>${tot}</tr></table></div>${teams}
+      <p class="note">${snap.round}/${snap.options.rounds}. el · ${snap.options.yardimli ? 'Yardımlı' : 'Yardımsız'} mod · en az puan kazanır</p>`, [['Kapat', 'gold', null]]);
+  }
+  $('#scoreBtn').onclick = showScores;
   $('#reactBtn').onclick = () => ($('#reactions').hidden = !$('#reactions').hidden);
   for (const emoji of ['👏', '😂', '😎', '🔥', '🤔', '😡']) {
     const b = document.createElement('button');
@@ -619,7 +671,7 @@
   }
 
   /* ---------- sohbet ---------- */
-  let chatSeen = 0, chatLast = 0, chatOpen = false;
+  let chatSeen = 0, chatLast = 0, chatOpen = false, chatCh = 'all', chatPrimed = false;
   const QUICK = ['Selam 👋', 'Hadi!', 'Güzel oyun', 'Bekle biraz', 'Şansa bak 😂', 'Tebrikler 👏'];
   for (const q of QUICK) {
     const b = document.createElement('button');
@@ -632,11 +684,12 @@
     const latest = list.length ? list[list.length - 1].n : 0;
     if (latest < chatLast) chatSeen = 0;
     for (const m of list) {
-      if (m.n <= chatLast || !snap) continue;
-      const mine = snap.game ? m.seat === snap.game.me : m.seat === snap.me;
-      if (!mine && chatLast) bubbles[m.seat] = { text: m.text.length > 40 ? m.text.slice(0, 38) + '…' : m.text, until: Date.now() + 4000 };
-      if (!mine && chatLast) setTimeout(() => snap && snap.game && renderPlayers(), 4100);
+      if (m.n <= chatLast || !snap || !chatPrimed) continue;
+      if (m.seat === snap.me) continue;
+      bubbles[m.seat] = { text: m.text.length > 40 ? m.text.slice(0, 38) + '…' : m.text, until: Date.now() + 4000 };
+      setTimeout(() => snap && snap.game && !drag && renderPlayers(), 4100);
     }
+    chatPrimed = true;
     chatLast = latest;
     if (chatOpen) chatSeen = latest;
     const unread = list.filter((m) => m.n > chatSeen && m.seat !== snap.me).length;
@@ -644,11 +697,17 @@
       d.hidden = !unread;
       d.textContent = unread > 9 ? '9+' : unread;
     }
+    const esli = !!(snap.options && snap.options.esli);
+    $('#chatTabs').hidden = !esli;
+    if (!esli) chatCh = 'all';
+    for (const b of document.querySelectorAll('#chatTabs button')) b.classList.toggle('on', b.dataset.ch === chatCh);
+    $('#chatInput').placeholder = chatCh === 'team' ? 'Takımına yaz…' : 'Herkese yaz…';
+    const shown = list.filter((m) => (m.ch || 'all') === chatCh);
     const log = $('#chatLog');
     const atBottom = log.scrollHeight - log.scrollTop - log.clientHeight < 40;
-    log.innerHTML = list.length
-      ? list.map((m) => `<div class="msg${m.seat === snap.me ? ' me' : ''}"><small>${esc(m.name)}</small>${esc(m.text)}</div>`).join('')
-      : '<p class="empty">Henüz mesaj yok. İlk mesajı sen yaz!</p>';
+    log.innerHTML = shown.length
+      ? shown.map((m) => `<div class="msg${m.seat === snap.me ? ' me' : ''}${m.ch === 'team' ? ' team' : ''}"><small>${m.ch === 'team' ? 'Takım · ' : ''}${esc(m.name)}</small>${esc(m.text)}</div>`).join('')
+      : `<p class="empty">${chatCh === 'team' ? 'Takım kanalı boş. Burayı sadece eşin görür.' : 'Henüz mesaj yok. İlk mesajı sen yaz!'}</p>`;
     if (atBottom || chatOpen) log.scrollTop = log.scrollHeight;
   }
   function openChat() {
@@ -666,12 +725,19 @@
   function sendChat(text) {
     text = text.trim();
     if (!text) return;
-    send('chat', { text });
+    send('chat', { text, channel: chatCh });
     $('#chatInput').value = '';
   }
   $('#chatBtn').onclick = () => (chatOpen ? closeChat() : openChat());
   $('#lobbyChat').onclick = () => (chatOpen ? closeChat() : openChat());
   $('#chatClose').onclick = closeChat;
+  $('#chatTabs').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-ch]');
+    if (!b) return;
+    chatCh = b.dataset.ch;
+    if (snap) syncChat(snap.chat || []);
+    $('#chatLog').scrollTop = $('#chatLog').scrollHeight;
+  });
   $('#chatForm').onsubmit = (e) => { e.preventDefault(); sendChat($('#chatInput').value); };
   $('#chatPanel').addEventListener('pointerdown', (e) => e.stopPropagation());
 

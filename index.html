@@ -80,15 +80,17 @@
       <button id="menuBtn" class="chip" aria-label="Menü">☰</button>
       <button id="reactBtn" class="chip" aria-label="Tepki gönder">☺</button>
       <button id="chatBtn" class="chip" aria-label="Sohbet">💬<span class="dot" hidden></span></button>
+      <button id="scoreBtn" class="chip" aria-label="Skor tablosu">🏆</button>
       <div id="reactions" hidden></div>
       <div id="pTop" class="player"></div>
       <div id="dTop" class="pile"></div>
       <div id="roundInfo"></div>
     </header>
     <section id="middle">
-      <aside>
+      <aside class="left">
+        <div id="dLeft" class="pile"></div>
         <div id="pLeft" class="player"></div>
-        <div id="dLeft" class="pile big"></div>
+        <div id="dMe" class="pile big drop" data-drop="discard"></div>
       </aside>
       <div id="table">
         <div id="side">
@@ -100,10 +102,9 @@
           <div id="melds"></div>
         </div>
       </div>
-      <aside>
+      <aside class="right">
         <div id="pRight" class="player"></div>
-        <div id="dRight" class="pile"></div>
-        <div id="dMe" class="pile big drop" data-drop="discard"></div>
+        <div id="dRight" class="pile big"></div>
       </aside>
     </section>
     <footer>
@@ -113,7 +114,7 @@
         <button id="autoAddBtn" class="btn small gold" hidden>Oto işle</button>
         <div id="counts"></div>
       </div>
-      <div id="rack"></div>
+      <div id="rackWrap"><div id="rack"></div><div id="myTimer"><i></i></div></div>
       <div class="tools">
         <button id="openSeries" class="btn small gold">Seri aç</button>
         <button id="openPairs" class="btn small gold">Çift aç</button>
@@ -123,7 +124,7 @@
     </footer>
   </div>
   <div id="chatPanel" hidden>
-    <div class="chat-head"><b>Masa sohbeti</b><button id="chatClose" class="chip" aria-label="Sohbeti kapat">✕</button></div>
+    <div class="chat-head"><b>Masa sohbeti</b><div id="chatTabs" hidden><button type="button" data-ch="all" class="on">Genel</button><button type="button" data-ch="team">Takım</button></div><button id="chatClose" class="chip" aria-label="Sohbeti kapat">✕</button></div>
     <div id="chatLog"></div>
     <div class="quick" id="quick"></div>
     <form id="chatForm"><input id="chatInput" maxlength="120" autocomplete="off" enterkeyhint="send" placeholder="Mesaj yaz…" aria-label="Mesaj"><button class="btn gold">Gönder</button></form>

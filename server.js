@@ -78,7 +78,7 @@ function command(room, seat, body) {
     case 'next': return room.next(seat);
     case 'options': return room.setOptions(seat, body.options || {});
     case 'react': room.react(seat, body.emoji); return { ok: true };
-    case 'chat': room.chat(seat, body.text); return { ok: true };
+    case 'chat': room.chat(seat, body.text, body.channel); return { ok: true };
     case 'sit': return room.sit(seat, body.seat);
     case 'autoAdd': return room.autoAdd(seat);
     case 'leave': room.leave(seat); return { ok: true };
