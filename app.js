@@ -306,6 +306,11 @@
 
   const relSeat = (k) => (snap.game.me + k) % 4; // 1: sağ (sıradaki), 2: karşı, 3: sol (önceki) — saat yönünün tersi
 
+  const avatar = (name, seat) => {
+    let h = 0; for (const c of String(name || '?')) h = (h * 31 + c.charCodeAt(0)) % 360;
+    return `<i class="av" style="--h:${(h + seat * 47) % 360}">${esc((String(name || '?').trim()[0] || '?').toUpperCase())}</i>`;
+  };
+
   function renderPlayers() {
     const g = snap.game;
     for (const [sel, k] of [['#pLeft', 3], ['#pTop', 2], ['#pRight', 1]]) {
@@ -313,10 +318,11 @@
       const b = bubbles[seat];
       const el = $(sel);
       el.classList.toggle('turn', g.turn === seat && g.phase === 'playing');
+      el.classList.toggle('hasav', sel === '#pTop');
       el.dataset.seat = seat;
       const state = p.opened ? (p.opened === 'pairs' ? `${p.openValue} çift` : `açtı ${p.openValue}`) : 'açmadı';
       const team = snap.options.esli ? `<em class="${seat % 2 === g.me % 2 ? 'mate' : 'foe'}">${seat % 2 === g.me % 2 ? 'Eş' : 'Rakip'}</em>` : '';
-      el.innerHTML = `<b>${esc(s ? s.name : '—')}${s && !s.connected ? ' ⚠' : ''}</b>
+      el.innerHTML = `${sel === '#pTop' ? avatar(s && s.name, seat) : ''}<b>${esc(s ? s.name : '—')}${s && !s.connected ? ' ⚠' : ''}</b>
         <small>${state} · ${snap.totals[seat]}p${p.penalty && g.phase === 'playing' ? ` <span style="color:#ff9d8a">+${p.penalty}</span>` : ''}</small>${team}
         <span class="minirack" aria-hidden="true"><i>ALAZ</i></span><span class="timer"><i></i></span>
         ${b && b.until > Date.now() ? `<span class="bubble${b.emoji ? ' emoji' : ''}">${esc(b.text)}</span>` : ''}`;
@@ -346,9 +352,20 @@
     $('#dMe').classList.toggle('hot', canPlay && selected !== null);
 
     $('#deck').classList.toggle('hot', canDraw);
+    $('#deck').dataset.n = g.deckCount;
     $('#deck').innerHTML = `<span class="tile back" ${canDraw ? 'data-drag="deck"' : ''}></span><span class="tag">${g.deckCount}</span>`;
     $('#indicator').innerHTML = `${tileHtml(g.indicator)}<span>gösterge</span>`;
-    $('#roundInfo').innerHTML = `El ${snap.round}/${snap.options.rounds}<br>Sen: ${snap.totals[g.me]}${me.penalty && g.phase === 'playing' ? ` <span style="color:#ff9d8a">+${me.penalty}</span>` : ''}${snap.code ? ` · #${snap.code}` : ''}`;
+    const mySeat = snap.seats[g.me];
+    $('#roundInfo').classList.toggle('turn', myTurn);
+    $('#roundInfo').innerHTML = `${avatar(mySeat && mySeat.name, g.me)}<b>${esc(mySeat ? mySeat.name : 'Sen')}</b>
+      <small>${snap.totals[g.me]}p${me.penalty && g.phase === 'playing' ? ` <span style="color:#ff9d8a">+${me.penalty}</span>` : ''} · El ${snap.round}/${snap.options.rounds}${snap.code ? ` · #${snap.code}` : ''}</small>`;
+    const o = snap.options;
+    $('#badges').innerHTML = [
+      [o.esli ? 'Eşli' : 'Tekli', ''],
+      [o.yardimli ? 'Yardımlı' : 'Yardımsız', o.yardimli ? 'on' : ''],
+      [o.katlamali ? 'Katlamalı' : 'Katlamasız', ''],
+      [`${snap.round}/${o.rounds} el`, ''],
+    ].map(([t, c]) => `<span class="${c}">${t}</span>`).join('');
 
     const last = [...snap.events].reverse().find((e) => e.kind !== 'react');
     const ticker = $('#ticker');

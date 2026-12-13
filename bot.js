@@ -1,9 +1,11 @@
-/* Bilgisayar oyuncusu + en yüksek sayı/puan öncelikli "Seri diz / Çift diz" yardımcıları */
+/* Bilgisayar oyuncusu + "Seri diz / Çift diz" yardımcıları */
 (function (root) {
   'use strict';
   const E = typeof module !== 'undefined' && module.exports ? require('./engine.js') : root.Okey;
-  const { isWild, ident } = E;
+  const { TILES, isWild, ident } = E;
 
+  /* Eldeki taşlardan kurulabilecek tüm 3-5'li seriler ve 3-4'lü gruplar.
+     (6 ve üzeri seriler 3-5'li parçaların toplamıyla aynı değeri verir.) */
   function candidates(ids, okey) {
     const bit = new Map(ids.map((id, i) => [id, i]));
     const wild = ids.filter((id) => isWild(id, okey));
@@ -20,6 +22,7 @@
       const old = out.get(mask);
       if (!old || old.value < value) out.set(mask, { mask, value, ids: list.slice(), size: list.length });
     };
+    // seriler
     for (let c = 0; c < 4; c++)
       for (let len = 3; len <= 5; len++)
         for (let s = 1; s + len - 1 <= 13; s++) {
@@ -31,6 +34,7 @@
             if (w < wild.length) { list.push(wild[w]); rec(k + 1, w + 1, real); list.pop(); }
           })(0, 0, 0);
         }
+    // gruplar
     for (let n = 1; n <= 13; n++) {
       const list = [];
       (function rec(c, w, real) {
@@ -54,7 +58,7 @@
 
   function solver(ids, okey, mode) {
     const cands = candidates(ids, okey);
-    const score = (c) => (mode === 'cover' ? c.size * 1000 + c.value : c.value * 10000 + c.size);
+    const score = (c) => (mode === 'cover' ? c.size * 1000 + c.value : c.value * 100 + c.size);
     const byBit = ids.map(() => []);
     const normalMask = ids.reduce((m, id, i) => (isWild(id, okey) ? m : m | (1 << i)), 0);
     for (const c of cands) for (let i = 0; i < ids.length; i++) if (c.mask & (1 << i)) byBit[i].push(c);
@@ -81,7 +85,7 @@
         if (r.pick) { melds.push(r.pick); free &= ~r.pick.mask; }
         else { const low = free & normalMask; free &= ~(low & -low); }
       }
-      return melds.sort((a, b) => b.value - a.value);
+      return melds;
     }
     return { cands, score, solve, trace, full: (1 << ids.length) - 1 };
   }
@@ -89,6 +93,7 @@
   const total = (melds) => melds.reduce((s, m) => s + m.value, 0);
   const size = (melds) => melds.reduce((s, m) => s + m.ids.length, 0);
 
+  /* En iyi per dizilimi. keep: elde en az kaç taş kalmalı. must: mutlaka kullanılacak taş. */
   function bestSets(hand, okey, { mode = 'value', keep = 0, must = null } = {}) {
     const run = (ids) => {
       const s = solver(ids, okey, mode);
@@ -103,7 +108,7 @@
           const v = s.score(c) + s.solve(s.full & ~c.mask).s;
           if (v > best) { best = v; pick = c; }
         }
-        if (pick) melds = [pick, ...s.trace(s.full & ~pick.mask)].sort((a, b) => b.value - a.value);
+        if (pick) melds = [pick, ...s.trace(s.full & ~pick.mask)];
       }
       return { melds, value: total(melds), score: melds.reduce((a, m) => a + s.score(m), 0) };
     };
@@ -138,11 +143,7 @@
     singles.sort((a, b) => ident(b, okey).n - ident(a, okey).n);
     while (wild.length && singles.length) pairs.push([singles.shift(), wild.shift()]);
     if (wild.length === 2) pairs.push(wild.splice(0, 2));
-    return pairs.sort((a, b) => {
-      const va = a.reduce((s, id) => s + (isWild(id, okey) ? 13 : ident(id, okey).n), 0);
-      const vb = b.reduce((s, id) => s + (isWild(id, okey) ? 13 : ident(id, okey).n), 0);
-      return vb - va;
-    });
+    return pairs;
   }
 
   function usefulness(id, hand, okey) {
@@ -164,7 +165,7 @@
     const okey = state.okey;
     if (p.hand.length === 1) return p.hand[0];
     const inMeld = new Set(
-      p.opened === 'pairs' ? [] : bestSets(p.hand, okey, { mode: 'value' }).melds.flat()
+      p.opened === 'pairs' ? [] : bestSets(p.hand, okey, { mode: 'cover' }).melds.flat()
     );
     let best = null, bestScore = Infinity;
     for (const id of p.hand) {
@@ -190,6 +191,7 @@
     return null;
   }
 
+  /* Sıradaki tek hamleyi döndürür */
   function nextAction(state, seat) {
     const p = state.players[seat];
     const okey = state.okey;
@@ -203,11 +205,11 @@
         if (p.opened) {
           const addable = state.melds.some((m) => E.tryAdd(m, top, okey));
           const inSet = p.opened === 'series' && !isWild(top, okey) &&
-            bestSets(hand, okey, { mode: 'value', keep: 1, must: top }).melds.length > 0;
+            bestSets(hand, okey, { keep: 1, must: top }).melds.length > 0;
           if (addable || inSet) return { type: 'takeDiscard' };
         } else {
-          const now = bestSets(p.hand, okey, { mode: 'value', keep: 1 }).value;
-          const withTop = bestSets(hand, okey, { mode: 'value', keep: 1, must: top });
+          const now = bestSets(p.hand, okey, { keep: 1 }).value;
+          const withTop = bestSets(hand, okey, { keep: 1, must: top });
           if (now < E.minSeries(state) && withTop.value >= E.minSeries(state)) return { type: 'takeDiscard' };
           const pairs = findPairs(hand, okey);
           if (findPairs(p.hand, okey).length < E.minPairs(state) && pairs.length >= E.minPairs(state) &&
@@ -220,7 +222,7 @@
 
     const must = state.taken;
     if (!p.opened) {
-      const sets = bestSets(p.hand, okey, { mode: 'value', keep: 1, must });
+      const sets = bestSets(p.hand, okey, { keep: 1, must });
       if (sets.value >= E.minSeries(state)) return { type: 'open', kind: 'series', melds: sets.melds };
       let pairs = findPairs(p.hand, okey);
       if (must !== null) pairs.sort((a, b) => b.includes(must) - a.includes(must));
@@ -230,7 +232,7 @@
       if (must !== null) return { type: 'returnDiscard' };
     } else {
       if (p.opened === 'series') {
-        const sets = bestSets(p.hand, okey, { mode: 'value', keep: 1, must });
+        const sets = bestSets(p.hand, okey, { mode: 'cover', keep: 1, must });
         if (sets.melds.length) return { type: 'lay', melds: sets.melds };
       }
       if (p.opened === 'pairs' || anyPairs) {
@@ -245,6 +247,7 @@
     return { type: 'discard', tileId: chooseDiscard(state, seat) };
   }
 
+  /* Süre dolunca: açma/işleme yapmadan sırayı geçir */
   function autoAction(state, seat) {
     if (state.stage === 'draw') return { type: 'drawDeck' };
     if (state.taken !== null) {

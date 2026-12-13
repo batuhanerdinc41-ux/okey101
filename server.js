@@ -74,11 +74,13 @@ function readBody(req) {
 function command(room, seat, body) {
   switch (body.cmd) {
     case 'action': return room.act(seat, body.action);
-    case 'chat': return room.chat(seat, body.text, body.channel);
     case 'start': return room.start(seat);
     case 'next': return room.next(seat);
     case 'options': return room.setOptions(seat, body.options || {});
     case 'react': room.react(seat, body.emoji); return { ok: true };
+    case 'chat': room.chat(seat, body.text, body.channel); return { ok: true };
+    case 'sit': return room.sit(seat, body.seat);
+    case 'autoAdd': return room.autoAdd(seat);
     case 'leave': room.leave(seat); return { ok: true };
     default: return { ok: false, error: 'Bilinmeyen komut.' };
   }
@@ -158,6 +160,7 @@ const server = http.createServer((req, res) => {
   });
 });
 
+// Boş kalan masaları temizle
 setInterval(() => {
   for (const [code, room] of rooms)
     if (!room.clients.size && Date.now() - room.touched > 2 * 3600 * 1000) {

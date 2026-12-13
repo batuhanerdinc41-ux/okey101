@@ -4,6 +4,7 @@
 
   const COLORS = ['Kırmızı', 'Sarı', 'Mavi', 'Siyah'];
 
+  // 0..103 normal taşlar (her taştan iki adet), 104-105 sahte okey
   const TILES = [];
   for (let k = 0; k < 2; k++)
     for (let c = 0; c < 4; c++)
@@ -15,11 +16,13 @@
     const t = TILES[id];
     return !t.fake && t.c === okey.c && t.n === okey.n;
   };
+  // Taşın oyunda temsil ettiği renk/sayı (sahte okey, okey taşının yerine geçer)
   const ident = (id, okey) => {
     const t = TILES[id];
     return t.fake ? { c: okey.c, n: okey.n } : { c: t.c, n: t.n };
   };
 
+  /* ---------- Per / çift doğrulama ---------- */
   function asGroup(ids, okey) {
     if (ids.length < 3 || ids.length > 4) return null;
     let n = 0;
@@ -61,6 +64,7 @@
     if (ids.length < 3 || ids.length > 13) return null;
     const direct = runInOrder(ids, okey) || runInOrder(ids.slice().reverse(), okey);
     if (direct) return direct;
+    // Sıra karışıksa en yüksek değerli dizilişi bul
     const wild = ids.filter((id) => isWild(id, okey));
     const norm = ids.filter((id) => !isWild(id, okey)).sort((a, b) => ident(a, okey).n - ident(b, okey).n);
     if (!norm.length) return null;
@@ -101,6 +105,7 @@
     return { type: 'pair', tiles: ids.map((id) => ({ id, as })), value: as.n * 2 };
   }
 
+  /* ---------- Masadaki pere taş işleme ---------- */
   function tryAdd(meld, id, okey, side) {
     if (meld.type === 'pair') return null;
     const wild = isWild(id, okey);
@@ -128,6 +133,7 @@
       return null;
     }
 
+    // group
     const n = tiles[0].as.n;
     const real = tiles.filter((x) => !isWild(x.id, okey)).map((x) => x.as.c);
     const missing = [0, 1, 2, 3].filter((c) => !real.includes(c));
@@ -153,6 +159,7 @@
     return null;
   }
 
+  /* ---------- El dağıtımı ---------- */
   function shuffle(a, rng) {
     for (let i = a.length - 1; i > 0; i--) {
       const j = Math.floor(rng() * (i + 1));
@@ -161,7 +168,7 @@
     return a;
   }
 
-  const DEFAULTS = { rounds: 5, katlamali: false, esli: false, yardimsiz: false, turnTime: 60 };
+  const DEFAULTS = { rounds: 5, katlamali: false, esli: false, turnTime: 60 };
 
   function createRound(opts) {
     const rng = opts.rng || Math.random;
@@ -197,6 +204,7 @@
     };
   }
 
+  /* ---------- Hamleler ---------- */
   const fail = (error) => ({ ok: false, error });
   const prevSeat = (s) => (s + 3) % 4;
 
@@ -267,6 +275,7 @@
       case 'returnDiscard': {
         if (state.taken === null || state.acted) return fail('Geri bırakılacak taş yok.');
         if (!state.deck.length) {
+          // Yerde taş yoksa taşı iade etmek eli bitirir
           p.hand = p.hand.filter((x) => x !== state.taken);
           state.discards[prevSeat(seat)].push(state.taken);
           state.taken = null;
@@ -368,6 +377,7 @@
     }
   }
 
+  /* ---------- Puanlama (ceza puanı: az olan kazanır) ---------- */
   function finishRound(state, winner, lastTile) {
     let mult = 1;
     const notes = [];
@@ -395,6 +405,7 @@
     state.result = { winner, mult, notes, rows };
   }
 
+  /* Bir oyuncunun görebileceği bilgiler (rakip elleri gizli) */
   function view(state, seat) {
     return {
       me: seat,
@@ -403,6 +414,7 @@
       deckCount: state.deck.length,
       hand: state.players[seat].hand.slice(),
       players: state.players.map((p) => ({
+        count: p.hand.length,
         opened: p.opened,
         openValue: p.openValue,
         penalty: p.penalties.reduce((s, x) => s + x.points, 0),
