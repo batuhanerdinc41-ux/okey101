@@ -104,6 +104,7 @@
     for (const s of ['home', 'lobby', 'game']) $('#' + s).hidden = s !== id;
     const playing = id === 'game';
     document.body.classList.toggle('playing', playing);
+    document.documentElement.classList.toggle('lock', playing);
     if (playing) window.scrollTo(0, 0);
     layout();
   }
@@ -117,8 +118,26 @@
     show('home');
   }
 
+  function viewport() {
+    const v = window.visualViewport;
+    return v ? [Math.round(v.width), Math.round(v.height)] : [window.innerWidth, window.innerHeight];
+  }
+
+  // Oyun ekranı taşıyorsa taşları küçült (kaydırma gerekmesin)
+  function fit() {
+    const g = $('#game');
+    if (!document.body.classList.contains('playing') || g.hidden) return;
+    const root = document.documentElement.style;
+    let tw = parseFloat(root.getPropertyValue('--rt')) || 36;
+    for (let i = 0; i < 40 && tw > 18 && (g.scrollHeight > g.clientHeight + 1 || g.scrollWidth > g.clientWidth + 1); i++) {
+      tw -= 1;
+      root.setProperty('--tw', tw + 'px');
+      root.setProperty('--rt', tw + 'px');
+    }
+  }
+
   function layout() {
-    const vw = window.innerWidth, vh = window.innerHeight;
+    const [vw, vh] = viewport();
     const rot = document.body.classList.contains('playing') && vh > vw;
     const W = rot ? vh : vw, H = rot ? vw : vh;
     document.body.classList.toggle('rot', rot);
@@ -127,8 +146,12 @@
     root.setProperty('--H', H + 'px');
     // Çentik payları için kenarlardan yer bırak
     const notch = rot ? (vh > 700 ? 80 : 0) : (vw > 700 && vh < 500 ? 90 : 0);
-    const tw = Math.max(22, Math.min((W - notch - 2 * 66 - 40) / COLS, (H * 0.36) / 2 / 1.36, 56));
-    root.setProperty('--tw', tw.toFixed(1) + 'px');
+    document.body.classList.toggle('compact', H < 430);
+    const tw = Math.floor(Math.max(18, Math.min((W - notch - 2 * 66 - 40) / COLS, (H * 0.38) / 2 / 1.36, 56)));
+    root.setProperty('--tw', tw + 'px');
+    root.setProperty('--rt', tw + 'px');
+    if (document.body.classList.contains('playing')) window.scrollTo(0, 0);
+    fit();
   }
 
   /* ---------- yeni durum ---------- */
@@ -352,6 +375,7 @@
     $('#discardBtn').disabled = !canPlay || selected === null;
     const help = !!snap.options.yardimli;
     $('#autoAddBtn').hidden = !help;
+    requestAnimationFrame(fit);
     $('#autoAddBtn').disabled = !(canPlay && me.opened && g.hand.some((id) => !E.isWild(id, g.okey) && g.melds.some((m) => E.tryAdd(m, id, g.okey))));
   }
 
@@ -659,7 +683,7 @@
     $('#seats').innerHTML = '<div class="felt">Masa</div>' + snap.seats.map((s, i) => {
       const team = o.esli ? `<small class="team">${i % 2 ? 'B' : 'A'} takımı</small>` : '';
       const cls = `seat s${i}${i === snap.me ? ' me' : ''}${s ? '' : ' free'}${o.esli ? (i % 2 ? ' team-b' : ' team-a') : ''}`;
-      if (!s) return `<button type="button" class="${cls}" data-sit="${i}"><b>Buraya otur</b><small>${i + 1}. koltuk · boşsa bot</small>${team}</button>`;
+      if (!s) return `<button type="button" class="${cls}" data-sit="${i}"><b>Buraya otur</b><small>${i + 1}. koltuk<span class="port-only"> · boşsa bot</span></small>${team}</button>`;
       const st = i === snap.me ? 'sen' : i === snap.host ? 'masa sahibi' : s.connected ? 'hazır' : 'koptu';
       return `<div class="${cls}"><b>${esc(s.name)}</b><small>${i + 1}. koltuk · ${st}</small>${team}</div>`;
     }).join('');
@@ -735,7 +759,7 @@
     const saved = store.get('okey.local');
     if (saved) localConn(myName(), saved);
   };
-  $('#rulesBtn').onclick = () => sheet(RULES, [['Kapat', 'gold', null]]);
+  for (const b of document.querySelectorAll('[data-rules]')) b.onclick = () => sheet(RULES, [['Kapat', 'gold', null]]);
 
   /* ---------- ses ve titreşim ---------- */
   function unlockAudio() {
@@ -755,6 +779,7 @@
 
   /* ---------- açılış ---------- */
   window.addEventListener('resize', layout);
+  if (window.visualViewport) window.visualViewport.addEventListener('resize', layout);
   window.addEventListener('orientationchange', () => setTimeout(layout, 200));
   $('#name').value = store.get('okey.name') || '';
   $('#online').hidden = OFFLINE;
