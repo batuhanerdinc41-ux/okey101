@@ -398,3 +398,13 @@ table.scores td.lead { color: var(--green); }
 #ticker:empty { display: none; }
 #melds { padding-top: 14px; }
 .zlist { gap: 2px; }
+
+/* Yardımlı araçlar: Seri diz / Çift diz net görünsün */
+.tools #sortSeries, .tools #sortPairs, .tools #autoAddBtn { border: 1px solid rgba(227,178,90,.6); font-weight: 700; color: #f3ead2; background: linear-gradient(#2e5e4c, #1c4032); box-shadow: 0 2px 6px rgba(0,0,0,.35); }
+.tools #autoAddBtn { background: linear-gradient(#b98a3e, #8c6328); color: #1c1307; }
+.tools #sortSeries:disabled, .tools #sortPairs:disabled { opacity: .5; }
+
+/* Rakip ıstakaları: ahşap tepsi ve arkası dönük okey taşları */
+.minirack { height: 17px; margin-top: 8px; background: linear-gradient(180deg, #9a6a36 0%, #6b4420 55%, #47290f 100%); border-radius: 3px 3px 6px 6px; box-shadow: inset 0 1px 0 rgba(255,222,170,.4), inset 0 -3px 4px rgba(0,0,0,.45), 0 4px 8px rgba(0,0,0,.5); }
+.minirack::before { top: -8px; left: 3%; right: 3%; height: 9px; border-radius: 2px 2px 0 0; background: repeating-linear-gradient(90deg, #f8f1de 0 9px, #d9cba9 9px 10px); box-shadow: inset 0 -2px 0 rgba(0,0,0,.18), 0 -1px 0 rgba(0,0,0,.25); }
+.minirack::after { content: ''; position: absolute; left: 0; right: 0; bottom: 2px; height: 2px; background: rgba(0,0,0,.35); }
