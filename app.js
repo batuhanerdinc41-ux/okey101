@@ -47,7 +47,7 @@
   function localConn(name, saved) {
     const room = new Room({
       code: '',
-      options: saved ? saved.options : { turnTime: 0, rounds: 5 },
+      options: saved ? saved.options : { turnTime: 0, rounds: 5, yardimli: homeMode() },
       autoNext: 0,
       onChange: (r) => {
         const s = r.snapshot(0);
@@ -67,6 +67,7 @@
         if (cmd === 'start') return room.start(0);
         if (cmd === 'react') { room.react(0, data.emoji); return { ok: true }; }
         if (cmd === 'chat') { room.chat(0, data.text); return { ok: true }; }
+        if (cmd === 'autoAdd') return room.autoAdd(0);
         if (cmd === 'leave') { room.destroy(); store.del('okey.local'); }
         return { ok: true };
       },
@@ -270,12 +271,12 @@
   function face(n, c, cls = '') {
     return `<span class="tile ${c === null ? 'cx' : 'c' + c} ${cls}"><b>${n}</b><i></i></span>`;
   }
-  function tileHtml(id, cls = '', attrs = '') {
+  function tileHtml(id, cls = '', attrs = '', inner = '') {
     const okey = snap.game.okey, t = E.TILES[id], v = E.ident(id, okey);
     const extra = (E.isWild(id, okey) ? ' wild' : '') + (t.fake ? ' fake' : '');
     const label = t.fake ? '✿' : v.n;
     const name = t.fake ? 'Sahte okey' : `${E.COLORS[v.c]} ${v.n}${E.isWild(id, okey) ? ' (okey)' : ''}`;
-    return `<span class="tile c${v.c}${extra} ${cls}" ${attrs} aria-label="${name}"><b>${label}</b><i></i></span>`;
+    return `<span class="tile c${v.c}${extra} ${cls}" ${attrs} aria-label="${name}"><b>${label}</b><i></i>${inner}</span>`;
   }
 
   const relSeat = (k) => (snap.game.me + k) % 4; // 1: sağ, 2: karşı, 3: sol
@@ -319,7 +320,7 @@
     $('#deck').classList.toggle('hot', canDraw);
     $('#deck').innerHTML = `<span class="tile back" ${canDraw ? 'data-drag="deck"' : ''}></span><span class="tag">${g.deckCount}</span>`;
     $('#indicator').innerHTML = `${tileHtml(g.indicator)}<span>gösterge</span>`;
-    $('#roundInfo').innerHTML = `El ${snap.round}/${snap.options.rounds}<br>Sen: ${snap.totals[g.me]}${me.penalty && g.phase === 'playing' ? ` <span style="color:#ff9d8a">+${me.penalty}</span>` : ''}${snap.code ? ` · #${snap.code}` : ''}`;
+    $('#roundInfo').innerHTML = `El ${snap.round}/${snap.options.rounds}<br>Sen: ${snap.totals[g.me]}${me.penalty && g.phase === 'playing' ? ` <span style="color:#ff9d8a">+${me.penalty}</span>` : ''}${snap.code ? ` · #${snap.code}` : ''}<br>${snap.options.yardimli ? 'Yardımlı' : 'Yardımsız'}`;
 
     const last = [...snap.events].reverse().find((e) => e.kind !== 'react');
     const ticker = $('#ticker');
@@ -333,7 +334,7 @@
     ticker.textContent = hint;
 
     $('#melds').innerHTML = g.melds.map((m) => {
-      const can = canPlay && me.opened && selected !== null && E.tryAdd(m, selected, g.okey);
+      const can = snap.options.yardimli && canPlay && me.opened && selected !== null && E.tryAdd(m, selected, g.okey);
       const tiles = m.tiles.map((x) =>
         E.isWild(x.id, g.okey) ? face(x.as.n, x.as.c, 'wild') : tileHtml(x.id)).join('');
       return `<div class="meld ${m.type}${can ? ' can' : ''}" data-drop="meld" data-meld="${m.id}">${tiles}</div>`;
@@ -349,16 +350,21 @@
     $('#openPairs').disabled = !canPlay || (me.opened === 'series' && !anyPairs);
     $('#returnBtn').hidden = !(canPlay && g.canReturn);
     $('#discardBtn').disabled = !canPlay || selected === null;
+    const help = !!snap.options.yardimli;
+    $('#autoAddBtn').hidden = !help;
+    $('#autoAddBtn').disabled = !(canPlay && me.opened && g.hand.some((id) => !E.isWild(id, g.okey) && g.melds.some((m) => E.tryAdd(m, id, g.okey))));
   }
 
   function renderRack() {
     const g = snap.game;
     const { sets, pairs, sum } = readRack();
     const marked = new Set([...sets, ...pairs].flat());
+    const help = !!snap.options.yardimli;
     $('#rack').innerHTML = rack.map((id, i) => {
       if (id === null) return `<div class="slot" data-drop="slot" data-slot="${i}"></div>`;
       const cls = (id === selected ? 'sel ' : '') + (id === fresh || id === g.taken ? 'new ' : '') + (marked.has(id) ? 'inset' : '');
-      return `<div class="slot" data-drop="slot" data-slot="${i}">${tileHtml(id, cls, `data-drag="rack" data-id="${id}" data-slot="${i}"`)}</div>`;
+      const islek = help && !E.isWild(id, g.okey) && g.melds.some((m) => E.tryAdd(m, id, g.okey));
+      return `<div class="slot" data-drop="slot" data-slot="${i}">${tileHtml(id, cls, `data-drag="rack" data-id="${id}" data-slot="${i}"${islek ? ' data-islek="1"' : ''}`, islek ? '<u class="islek"></u>' : '')}</div>`;
     }).join('');
     const me = g.players[g.me];
     $('#counts').innerHTML = me.opened
@@ -649,17 +655,30 @@
   function renderLobby() {
     const host = snap.me === snap.host;
     $('#lobbyCode').textContent = snap.code;
-    $('#seats').innerHTML = snap.seats.map((s, i) =>
-      `<li><span>${s ? esc(s.name) : 'Boş koltuk'}${i === snap.me ? ' (sen)' : ''}</span><span>${s ? (i === snap.host ? 'masa sahibi' : s.connected ? 'hazır' : 'koptu') : 'bot oturacak'}</span></li>`).join('');
     const o = snap.options;
+    $('#seats').innerHTML = '<div class="felt">Masa</div>' + snap.seats.map((s, i) => {
+      const team = o.esli ? `<small class="team">${i % 2 ? 'B' : 'A'} takımı</small>` : '';
+      const cls = `seat s${i}${i === snap.me ? ' me' : ''}${s ? '' : ' free'}${o.esli ? (i % 2 ? ' team-b' : ' team-a') : ''}`;
+      if (!s) return `<button type="button" class="${cls}" data-sit="${i}"><b>Buraya otur</b><small>${i + 1}. koltuk · boşsa bot</small>${team}</button>`;
+      const st = i === snap.me ? 'sen' : i === snap.host ? 'masa sahibi' : s.connected ? 'hazır' : 'koptu';
+      return `<div class="${cls}"><b>${esc(s.name)}</b><small>${i + 1}. koltuk · ${st}</small>${team}</div>`;
+    }).join('');
     $('#oRounds').value = o.rounds; $('#oTime').value = o.turnTime;
-    $('#oKat').checked = o.katlamali; $('#oEs').checked = o.esli;
+    $('#oKat').checked = o.katlamali; $('#oEs').checked = o.esli; $('#oMode').value = o.yardimli ? '1' : '0';
     $('#opts').disabled = !host;
     $('#startBtn').hidden = !host;
     $('#lobbyNote').textContent = host ? 'Boş koltuklara bot oturur. Arkadaşların sonradan gelirse botun yerine geçer.' : 'Masa sahibinin başlatması bekleniyor…';
   }
-  $('#opts').onchange = () => send('options', { options: { rounds: Number($('#oRounds').value), turnTime: Number($('#oTime').value), katlamali: $('#oKat').checked, esli: $('#oEs').checked } });
+  $('#opts').onchange = () => send('options', { options: { rounds: Number($('#oRounds').value), turnTime: Number($('#oTime').value), katlamali: $('#oKat').checked, esli: $('#oEs').checked, yardimli: $('#oMode').value === '1' } });
   $('#startBtn').onclick = () => send('start');
+  $('#seats').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-sit]');
+    if (b) send('sit', { seat: Number(b.dataset.sit) });
+  });
+  $('#autoAddBtn').onclick = async () => {
+    const r = await send('autoAdd');
+    if (r && r.ok) toast(`${r.count} taş işlendi`);
+  };
   $('#lobbyLeave').onclick = leave;
   $('#share').onclick = async () => {
     const url = `${location.origin}${location.pathname}?oda=${snap.code}`;
@@ -676,6 +695,13 @@
   };
 
   /* ---------- ana ekran ---------- */
+  const homeMode = () => {
+    const el = document.querySelector('input[name=homeMode]:checked');
+    const v = !el || el.value === '1';
+    store.set('okey.mode', v ? 1 : 0);
+    return v;
+  };
+  if (store.get('okey.mode') === 0) document.querySelector('input[name=homeMode][value="0"]').checked = true;
   const myName = () => {
     const n = $('#name').value.trim() || 'Oyuncu';
     store.set('okey.name', n);
@@ -687,7 +713,7 @@
   }
   $('#create').onclick = async () => {
     $('#create').disabled = true;
-    const r = await post('api/create', { name: myName() });
+    const r = await post('api/create', { name: myName(), options: { yardimli: homeMode() } });
     $('#create').disabled = false;
     if (r.error) return toast(r.error);
     connect(r.code, r.token);

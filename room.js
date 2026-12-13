@@ -41,6 +41,7 @@
         turnTime: pick(Number(o.turnTime), [0, 30, 45, 60, 90, 120], 60),
         katlamali: !!o.katlamali,
         esli: !!o.esli,
+        yardimli: o.yardimli === undefined ? true : !!o.yardimli,
       };
     }
 
@@ -92,6 +93,46 @@
       if (!s || s.bot || s.connected === on) return;
       s.connected = on;
       this.changed();
+    }
+
+    sit(seat, target) {
+      target = Number(target);
+      if (this.game) return { ok: false, error: 'Oyun başladıktan sonra yer değiştirilemez.' };
+      if (!(target >= 0 && target < 4) || target === seat) return { ok: false };
+      if (this.seats[target]) return { ok: false, error: 'Bu koltuk dolu.' };
+      this.seats[target] = this.seats[seat];
+      this.seats[seat] = null;
+      if (this.host === seat) this.host = target;
+      this.log(target, `${this.seats[target].name} ${target + 1}. koltuğa geçti`);
+      this.changed();
+      return { ok: true, seat: target };
+    }
+
+    autoAdd(seat) {
+      const g = this.game;
+      if (!g || g.phase !== 'playing') return { ok: false };
+      if (!this.options.yardimli) return { ok: false, error: 'Yardımsız modda otomatik işleme yok.' };
+      if (g.turn !== seat || g.stage !== 'play') return { ok: false, error: 'Sıra sende değil.' };
+      if (!g.players[seat].opened) return { ok: false, error: 'İşlemek için önce elini açmalısın.' };
+      let count = 0;
+      for (let guard = 0; guard < 40; guard++) {
+        const p = g.players[seat];
+        const pool = g.taken !== null ? [g.taken] : p.hand.filter((id) => !E.isWild(id, g.okey));
+        let move = null;
+        for (const id of pool) {
+          for (const m of g.melds) {
+            const r = E.tryAdd(m, id, g.okey);
+            if (r && (r.returned !== null || p.hand.length > 1)) { move = { type: 'add', meldId: m.id, tileId: id }; break; }
+          }
+          if (move) break;
+        }
+        if (!move || !this.perform(seat, move).ok) break;
+        count++;
+        if (g.phase !== 'playing') break;
+      }
+      if (!count) return { ok: false, error: 'İşlenecek taş yok.' };
+      this.changed();
+      return { ok: true, count };
     }
 
     setOptions(seat, options) {
