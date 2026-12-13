@@ -12,7 +12,7 @@
 <meta name="theme-color" content="#0e3b2c">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon-180.png">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alfa+Slab+One&family=Barlow+Semi+Condensed:wght@500;700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sora:wght@600;700&family=Barlow+Semi+Condensed:wght@500;700&display=swap">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -34,7 +34,7 @@
   <p id="offlineNote" class="note" hidden>Bu deneme sürümünde botlara karşı oynanır. Arkadaşlarla online oyun, sunucu kurulunca açılır.</p>
   <button id="practice" class="btn">Botlara karşı oyna</button>
   <button id="rulesBtn" class="link">Nasıl oynanır?</button>
-  <p class="note" style="margin-top:8px;font-size:14px">Yapımcı: <b style="color:#e9b44c">Batuhan ERDİNÇ</b></p>
+  <p class="credit">Yapımcı: <b>Batuhan ERDİNÇ</b></p>
   <p id="a2hs" class="note" hidden>Tam ekran için: Safari'de Paylaş düğmesi → <b>Ana Ekrana Ekle</b>.</p>
 </main>
 
@@ -52,8 +52,9 @@
   </fieldset>
   <button id="startBtn" class="btn gold">Oyunu başlat</button>
   <p id="lobbyNote" class="note"></p>
+  <button id="lobbyChat" class="btn">Sohbet <span class="dot" hidden></span></button>
   <button id="lobbyLeave" class="link">Masadan kalk</button>
-  <p class="note" style="margin-top:8px;font-size:14px">Yapımcı: <b style="color:#e9b44c">Batuhan ERDİNÇ</b></p>
+  <p class="credit">Yapımcı: <b>Batuhan ERDİNÇ</b></p>
 </main>
 
 <div id="stage">
@@ -61,6 +62,7 @@
     <header>
       <button id="menuBtn" class="chip" aria-label="Menü">☰</button>
       <button id="reactBtn" class="chip" aria-label="Tepki gönder">☺</button>
+      <button id="chatBtn" class="chip" aria-label="Sohbet">💬<span class="dot" hidden></span></button>
       <div id="reactions" hidden></div>
       <div id="pTop" class="player"></div>
       <div id="dTop" class="pile"></div>
@@ -101,6 +103,12 @@
         <button id="discardBtn" class="btn small red">Taşı at</button>
       </div>
     </footer>
+  </div>
+  <div id="chatPanel" hidden>
+    <div class="chat-head"><b>Masa sohbeti</b><button id="chatClose" class="chip" aria-label="Sohbeti kapat">✕</button></div>
+    <div id="chatLog"></div>
+    <div class="quick" id="quick"></div>
+    <form id="chatForm"><input id="chatInput" maxlength="120" autocomplete="off" enterkeyhint="send" placeholder="Mesaj yaz…" aria-label="Mesaj"><button class="btn gold">Gönder</button></form>
   </div>
   <div id="overlay" hidden><div id="sheet" role="dialog" aria-modal="true"></div></div>
   <div id="toast" role="status" hidden></div>

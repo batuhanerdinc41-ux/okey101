@@ -25,6 +25,8 @@
       this.totals = [0, 0, 0, 0];
       this.history = [];
       this.events = [];
+      this.chatLog = [];
+      this.chatSeq = 0;
       this.seq = 0;
       this.timer = null;
       this.turnKey = '';
@@ -162,6 +164,17 @@
         r.winner === null ? 'Yerde taş bitti, el sona erdi' : `${this.seats[r.winner].name} eli bitirdi!`, 'big');
     }
 
+    chat(seat, text) {
+      const s = this.seats[seat];
+      text = String(text || '').replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, 120);
+      const now = Date.now();
+      if (!s || !text || now - (s.lastChat || 0) < 700) return;
+      s.lastChat = now;
+      this.chatLog.push({ n: ++this.chatSeq, seat, name: s.name, text });
+      if (this.chatLog.length > 40) this.chatLog.shift();
+      this.changed();
+    }
+
     react(seat, emoji) {
       if (!['👏', '😂', '😡', '😎', '🔥', '🤔'].includes(emoji)) return;
       const s = this.seats[seat];
@@ -232,6 +245,7 @@
         totals: this.totals,
         history: this.history,
         events: this.events,
+        chat: this.chatLog,
         timeLeft: this.deadline && this.game && this.game.phase === 'playing' ? Math.max(0, this.deadline - Date.now()) : 0,
         game: this.game ? E.view(this.game, seat) : null,
       };

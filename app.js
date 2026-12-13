@@ -54,7 +54,7 @@
         if (r.game)
           store.set('okey.local', {
             options: r.options, game: r.game, round: r.round, totals: r.totals, history: r.history,
-            seats: r.seats, host: r.host, firstStarter: r.firstStarter,
+            seats: r.seats, host: r.host, firstStarter: r.firstStarter, chatLog: r.chatLog, chatSeq: r.chatSeq,
           });
         setTimeout(() => { if (conn === self) update(JSON.parse(JSON.stringify(s))); });
       },
@@ -66,6 +66,7 @@
         if (cmd === 'next') return room.next(0);
         if (cmd === 'start') return room.start(0);
         if (cmd === 'react') { room.react(0, data.emoji); return { ok: true }; }
+        if (cmd === 'chat') { room.chat(0, data.text); return { ok: true }; }
         if (cmd === 'leave') { room.destroy(); store.del('okey.local'); }
         return { ok: true };
       },
@@ -108,7 +109,7 @@
 
   function goHome() {
     if (conn) conn.close();
-    conn = null; snap = null; rackKey = ''; lastEvent = 0; shownResult = ''; selected = null;
+    conn = null; snap = null; rackKey = ''; lastEvent = 0; shownResult = ''; selected = null; chatSeen = 0; chatLast = 0; closeChat();
     store.del('okey.session');
     closeSheet();
     $('#resume').hidden = !store.get('okey.local');
@@ -132,6 +133,7 @@
   /* ---------- yeni durum ---------- */
   function update(s) {
     snap = s;
+    syncChat(s.chat || []);
     if (s.status === 'lobby') { renderLobby(); if ($('#lobby').hidden) show('lobby'); return; }
     if ($('#game').hidden) show('game');
     const g = s.game;
@@ -143,7 +145,7 @@
     for (const ev of s.events) {
       if (ev.n <= lastEvent) continue;
       if (ev.kind === 'react') {
-        bubbles[ev.seat] = { text: ev.text, until: Date.now() + 2500 };
+        bubbles[ev.seat] = { text: ev.text, emoji: true, until: Date.now() + 2500 };
         setTimeout(() => snap && snap.game && renderPlayers(), 2600);
       } else if (ev.kind === 'penalty' || ev.kind === 'big') toast(ev.text);
       lastEvent = ev.n;
@@ -289,7 +291,7 @@
       const state = p.opened ? (p.opened === 'pairs' ? `${p.openValue} çift` : `açtı ${p.openValue}`) : 'açmadı';
       el.innerHTML = `<b>${esc(s ? s.name : '—')}${s && !s.connected ? ' ⚠' : ''}</b>
         <small>${state}</small><br><small>${p.count} taş · ${snap.totals[seat]}p${p.penalty && g.phase === 'playing' ? ` <span style="color:#ff9d8a">+${p.penalty}</span>` : ''}</small>
-        ${b && b.until > Date.now() ? `<span class="bubble">${b.text}</span>` : ''}`;
+        ${b && b.until > Date.now() ? `<span class="bubble${b.emoji ? ' emoji' : ''}">${esc(b.text)}</span>` : ''}`;
     }
   }
 
@@ -453,8 +455,7 @@
 
   function discard(id) {
     const g = snap.game;
-    const risky = E.isWild(id, g.okey)
-      ? 'Okey atıyorsun.' : g.melds.some((m) => E.tryAdd(m, id, g.okey)) ? 'Bu taş işlek.' : '';
+    const risky = E.isWild(id, g.okey) ? 'Okey atıyorsun.' : '';
     const finishing = g.hand.length === 1 && g.players[g.me].opened;
     if (risky && !finishing && g.turn === g.me && g.stage === 'play')
       return confirmSheet(`${risky} Atarsan 101 ceza yazılır.`, 'Yine de at', () => act({ type: 'discard', tileId: id }));
@@ -586,6 +587,63 @@
     b.onclick = () => { $('#reactions').hidden = true; send('react', { emoji }); toast(emoji); };
     $('#reactions').appendChild(b);
   }
+
+  /* ---------- sohbet ---------- */
+  let chatSeen = 0, chatLast = 0, chatOpen = false;
+  const QUICK = ['Selam 👋', 'Hadi!', 'Güzel oyun', 'Bekle biraz', 'Şansa bak 😂', 'Tebrikler 👏'];
+  for (const q of QUICK) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.textContent = q;
+    b.onclick = () => sendChat(q);
+    $('#quick').appendChild(b);
+  }
+  function syncChat(list) {
+    const latest = list.length ? list[list.length - 1].n : 0;
+    if (latest < chatLast) chatSeen = 0;
+    for (const m of list) {
+      if (m.n <= chatLast || !snap) continue;
+      const mine = snap.game ? m.seat === snap.game.me : m.seat === snap.me;
+      if (!mine && chatLast) bubbles[m.seat] = { text: m.text.length > 40 ? m.text.slice(0, 38) + '…' : m.text, until: Date.now() + 4000 };
+      if (!mine && chatLast) setTimeout(() => snap && snap.game && renderPlayers(), 4100);
+    }
+    chatLast = latest;
+    if (chatOpen) chatSeen = latest;
+    const unread = list.filter((m) => m.n > chatSeen && m.seat !== snap.me).length;
+    for (const d of document.querySelectorAll('#chatBtn .dot, #lobbyChat .dot')) {
+      d.hidden = !unread;
+      d.textContent = unread > 9 ? '9+' : unread;
+    }
+    const log = $('#chatLog');
+    const atBottom = log.scrollHeight - log.scrollTop - log.clientHeight < 40;
+    log.innerHTML = list.length
+      ? list.map((m) => `<div class="msg${m.seat === snap.me ? ' me' : ''}"><small>${esc(m.name)}</small>${esc(m.text)}</div>`).join('')
+      : '<p class="empty">Henüz mesaj yok. İlk mesajı sen yaz!</p>';
+    if (atBottom || chatOpen) log.scrollTop = log.scrollHeight;
+  }
+  function openChat() {
+    chatOpen = true;
+    $('#chatPanel').hidden = false;
+    $('#reactions').hidden = true;
+    if (snap) syncChat(snap.chat || []);
+    $('#chatLog').scrollTop = $('#chatLog').scrollHeight;
+  }
+  function closeChat() {
+    chatOpen = false;
+    $('#chatPanel').hidden = true;
+    $('#chatInput').blur();
+  }
+  function sendChat(text) {
+    text = text.trim();
+    if (!text) return;
+    send('chat', { text });
+    $('#chatInput').value = '';
+  }
+  $('#chatBtn').onclick = () => (chatOpen ? closeChat() : openChat());
+  $('#lobbyChat').onclick = () => (chatOpen ? closeChat() : openChat());
+  $('#chatClose').onclick = closeChat;
+  $('#chatForm').onsubmit = (e) => { e.preventDefault(); sendChat($('#chatInput').value); };
+  $('#chatPanel').addEventListener('pointerdown', (e) => e.stopPropagation());
 
   /* ---------- lobi ---------- */
   function renderLobby() {
