@@ -5,7 +5,9 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 const os = require('os');
+const https = require('https');
 const Room = require('./room.js');
+const Profile = require('./profile.js');
 
 const PORT = process.env.PORT || 3000;
 const rooms = new Map();
@@ -19,6 +21,7 @@ const FILES = {
   '/engine.js': ['engine.js', 'text/javascript; charset=utf-8'],
   '/bot.js': ['bot.js', 'text/javascript; charset=utf-8'],
   '/room.js': ['room.js', 'text/javascript; charset=utf-8'],
+  '/profile.js': ['profile.js', 'text/javascript; charset=utf-8'],
   '/manifest.json': ['manifest.json', 'application/manifest+json'],
   '/icon-180.png': ['icon-180.png', 'image/png'],
   '/icon-512.png': ['icon-512.png', 'image/png'],
@@ -71,6 +74,47 @@ function readBody(req) {
   });
 }
 
+/* ---------- oyuncular, arkadaşlar, Google girişi (bellekte tutulur) ---------- */
+const GOOGLE_ID = process.env.GOOGLE_CLIENT_ID || '';
+const users = new Map();    // uid -> { uid, fc, name, level, seen, code, friends:Set }
+const fcIndex = new Map();  // 'ABCD-EFGH' -> uid
+const inbox = new Map();    // uid -> [{ uid, name, fc }]
+
+function touchUser(b) {
+  const uid = String(b.uid || '');
+  if (!/^[A-Za-z0-9_-]{6,40}$/.test(uid)) return null;
+  let u = users.get(uid);
+  if (!u) {
+    if (users.size >= 20000) return null;
+    u = { uid, fc: Profile.friendCode(uid), friends: new Set(), code: '' };
+    users.set(uid, u);
+    fcIndex.set(u.fc, uid);
+  }
+  u.name = Profile.cleanName(b.name) || 'Oyuncu';
+  u.level = Math.min(99, Math.max(1, Number(b.level) | 0 || 1));
+  u.seen = Date.now();
+  return u;
+}
+
+function verifyGoogle(credential) {
+  return new Promise((resolve) => {
+    const req = https.get('https://oauth2.googleapis.com/tokeninfo?id_token=' + encodeURIComponent(credential), { timeout: 6000 }, (r) => {
+      let d = '';
+      r.on('data', (c) => { d += c; if (d.length > 20000) r.destroy(); });
+      r.on('end', () => {
+        try {
+          const j = JSON.parse(d);
+          const ok = r.statusCode === 200 && j.aud === GOOGLE_ID && j.sub && String(j.email_verified) === 'true' && Number(j.exp) * 1000 > Date.now();
+          resolve(ok ? j : null);
+        } catch { resolve(null); }
+      });
+      r.on('error', () => resolve(null));
+    });
+    req.on('timeout', () => { req.destroy(); resolve(null); });
+    req.on('error', () => resolve(null));
+  });
+}
+
 function command(room, seat, body) {
   switch (body.cmd) {
     case 'action': return room.act(seat, body.action);
@@ -118,6 +162,43 @@ async function handle(req, res) {
     let body;
     try { body = await readBody(req); } catch { return json(res, 400, { error: 'Geçersiz istek.' }); }
 
+    if (url.pathname === '/api/presence') {
+      const u = touchUser(body);
+      if (!u) return json(res, 400, { error: 'Geçersiz oyuncu.' });
+      u.code = /^\d{5}$/.test(String(body.code)) ? String(body.code) : '';
+      u.friends = new Set((Array.isArray(body.friends) ? body.friends : []).slice(0, 50).map(String));
+      const out = {};
+      for (const fid of u.friends) {
+        const f = users.get(fid);
+        if (!f || !f.friends.has(u.uid)) continue; // karşılıklı arkadaşlık gerekir
+        const room = f.code && rooms.get(f.code);
+        out[fid] = { on: Date.now() - f.seen < 45000, name: f.name, level: f.level, room: room && room.humans().length < 4 ? f.code : '' };
+      }
+      const mail = inbox.get(u.uid) || [];
+      inbox.delete(u.uid);
+      return json(res, 200, { friends: out, inbox: mail });
+    }
+    if (url.pathname === '/api/friend/add') {
+      const me = touchUser(body);
+      if (!me) return json(res, 400, { error: 'Geçersiz oyuncu.' });
+      const n = Profile.normCode(body.target);
+      const target = n.length === 8 ? users.get(fcIndex.get(n.slice(0, 4) + '-' + n.slice(4))) : null;
+      if (!target) return json(res, 404, { error: 'Bu kodla oyuncu bulunamadı. Arkadaşın uygulamayı bir kez açmış olmalı.' });
+      if (target.uid === me.uid) return json(res, 400, { error: 'Bu senin kendi kodun.' });
+      me.friends.add(target.uid);
+      target.friends.add(me.uid);
+      const list = inbox.get(target.uid) || [];
+      if (!list.some((x) => x.uid === me.uid) && list.length < 50) list.push({ uid: me.uid, name: me.name, fc: me.fc });
+      inbox.set(target.uid, list);
+      return json(res, 200, { ok: true, friend: { uid: target.uid, name: target.name, fc: target.fc, level: target.level } });
+    }
+    if (url.pathname === '/api/auth/google') {
+      if (!GOOGLE_ID) return json(res, 503, { error: 'Google girişi bu sunucuda henüz açık değil.' });
+      const cred = typeof body.credential === 'string' && body.credential.length < 4000 ? body.credential : '';
+      const j = cred && await verifyGoogle(cred);
+      if (!j) return json(res, 401, { error: 'Google girişi doğrulanamadı. Tekrar dene.' });
+      return json(res, 200, { uid: 'g' + String(j.sub).replace(/[^0-9A-Za-z]/g, '').slice(0, 30), name: Profile.cleanName(j.given_name || j.name) || 'Oyuncu', email: j.email || '' });
+    }
     if (url.pathname === '/api/create') {
       if (rooms.size >= 500) return json(res, 503, { error: 'Sunucu dolu, biraz sonra dene.' });
       const room = createRoom(body.options || {});
@@ -138,6 +219,7 @@ async function handle(req, res) {
     return json(res, 404, { error: 'Yok.' });
   }
 
+  if (req.method === 'GET' && url.pathname === '/api/config') return json(res, 200, { google: GOOGLE_ID });
   if (url.pathname === '/healthz') return json(res, 200, { ok: true, rooms: rooms.size });
 
   const file = FILES[url.pathname];
@@ -167,6 +249,8 @@ setInterval(() => {
       room.destroy();
       rooms.delete(code);
     }
+  for (const [uid, u] of users)
+    if (Date.now() - u.seen > 24 * 3600 * 1000) { users.delete(uid); if (fcIndex.get(u.fc) === uid) fcIndex.delete(u.fc); inbox.delete(uid); }
 }, 600000).unref();
 
 server.listen(PORT, () => {

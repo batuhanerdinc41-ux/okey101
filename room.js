@@ -42,6 +42,7 @@
         katlamali: !!o.katlamali,
         esli: !!o.esli,
         yardimli: o.yardimli === undefined ? true : !!o.yardimli,
+        stake: pick(Number(o.stake), [0, 100, 500, 2500, 10000], 0),
       };
     }
 

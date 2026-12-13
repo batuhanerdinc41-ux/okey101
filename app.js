@@ -1,7 +1,7 @@
 /* Telefon arayüzü */
 (function () {
   'use strict';
-  const E = window.Okey, Bot = window.OkeyBot, Room = window.OkeyRoom;
+  const E = window.Okey, Bot = window.OkeyBot, Room = window.OkeyRoom, P = window.OkeyProfile;
   const $ = (s) => document.querySelector(s);
   const OFFLINE = !!window.OFFLINE_ONLY || location.protocol === 'file:';
   const COLS = 16, SLOTS = 32;
@@ -13,6 +13,7 @@
   };
 
   let conn = null, snap = null, pendingRender = false;
+  let prof = null, reward = null, friendInfo = {}, friendsOpen = false;
   let rack = Array(SLOTS).fill(null), rackKey = '', selected = null, fresh = null, wantSlot = null;
   let lastEvent = 0, lastTurn = '', turnEnds = 0, shownResult = '', drag = null, toastTimer = null, audio = null;
   const bubbles = {};
@@ -24,7 +25,7 @@
       if (es) es.close();
       es = new EventSource(`events?code=${code}&token=${token}`);
       es.onmessage = (m) => update(JSON.parse(m.data));
-      es.addEventListener('gone', () => { toast('Masa artık yok.'); goHome(); });
+      es.addEventListener('gone', roomGone);
       es.onerror = () => { if (!closed) toast('Bağlantı koptu, yeniden bağlanılıyor…'); };
     };
     const wake = () => { if (!document.hidden && !closed) open(); };
@@ -36,7 +37,7 @@
         try {
           const r = await fetch('api/cmd', { method: 'POST', body: JSON.stringify({ code, token, cmd, ...data }) });
           const j = await r.json();
-          if (j.gone) goHome();
+          if (j.gone) roomGone();
           return j;
         } catch { return { ok: false, error: 'İnternet bağlantını kontrol et.' }; }
       },
@@ -44,10 +45,10 @@
     };
   }
 
-  function localConn(name, saved) {
+  function localConn(name, saved, stake) {
     const room = new Room({
       code: '',
-      options: saved ? saved.options : { turnTime: 0, rounds: 5, yardimli: homeMode() },
+      options: saved ? saved.options : { turnTime: 0, rounds: 5, yardimli: homeMode(), stake: stake || 0 },
       autoNext: 0,
       onChange: (r) => {
         const s = r.snapshot(0);
@@ -102,7 +103,10 @@
 
   /* ---------- ekranlar ---------- */
   function show(id) {
-    for (const s of ['home', 'lobby', 'game']) $('#' + s).hidden = s !== id;
+    for (const s of ['login', 'menu', 'setup', 'lobby', 'game']) $('#' + s).hidden = s !== id;
+    if (id === 'menu') renderMenu();
+    if (id === 'setup') renderSetup();
+    if (id === 'login') initGoogle();
     const playing = id === 'game';
     document.body.classList.toggle('playing', playing);
     document.documentElement.classList.toggle('lock', playing);
@@ -115,8 +119,7 @@
     conn = null; snap = null; rackKey = ''; lastEvent = 0; shownResult = ''; selected = null; chatSeen = 0; chatLast = 0; chatPrimed = false; closeChat();
     store.del('okey.session');
     closeSheet();
-    $('#resume').hidden = !store.get('okey.local');
-    show('home');
+    show(prof ? 'menu' : 'login');
   }
 
   function viewport() {
@@ -159,6 +162,7 @@
   function update(s) {
     snap = s;
     syncChat(s.chat || []);
+    if (economy(s)) return;
     if (s.status === 'lobby') { renderLobby(); if ($('#lobby').hidden) show('lobby'); return; }
     if ($('#game').hidden) show('game');
     const g = s.game;
@@ -183,8 +187,8 @@
     else { try { renderGame(); } catch (err) { console.error('render', err); } }
 
     const rk = `${s.code}:${s.round}:${s.status}`;
-    if (s.status === 'playing') { if (shownResult) { shownResult = ''; closeSheet(); } }
-    else if (shownResult !== rk) { shownResult = rk; setTimeout(showResult, 600); }
+    if (s.status === 'playing') { reward = null; if (shownResult) { shownResult = ''; closeSheet(); } }
+    else if (shownResult !== rk) { shownResult = rk; settleRound(); setTimeout(showResult, 600); }
   }
 
   /* ---------- ıstaka ---------- */
@@ -318,12 +322,13 @@
       const b = bubbles[seat];
       const el = $(sel);
       el.classList.toggle('turn', g.turn === seat && g.phase === 'playing');
-      el.classList.toggle('hasav', sel === '#pTop');
+      const mate = snap.options.esli && seat % 2 === g.me % 2, foe = snap.options.esli && !mate;
+      el.classList.toggle('mate', mate); el.classList.toggle('foe', foe);
       el.dataset.seat = seat;
       const state = p.opened ? (p.opened === 'pairs' ? `${p.openValue} çift` : `açtı ${p.openValue}`) : 'açmadı';
-      const team = snap.options.esli ? `<em class="${seat % 2 === g.me % 2 ? 'mate' : 'foe'}">${seat % 2 === g.me % 2 ? 'Eş' : 'Rakip'}</em>` : '';
-      el.innerHTML = `${sel === '#pTop' ? avatar(s && s.name, seat) : ''}<b>${esc(s ? s.name : '—')}${s && !s.connected ? ' ⚠' : ''}</b>
-        <small>${state} · ${snap.totals[seat]}p${p.penalty && g.phase === 'playing' ? ` <span style="color:#ff9d8a">+${p.penalty}</span>` : ''}</small>${team}
+      const pen = p.penalty && g.phase === 'playing' ? ` <span class="pen">+${p.penalty}</span>` : '';
+      el.innerHTML = `${avatar(s && s.name, seat)}<b>${esc(s ? s.name : '—')}${s && !s.connected ? ' ⚠' : ''}${mate ? '<em class="mate">Eş</em>' : ''}</b>
+        <small class="st"><span>${state}</span><span class="pts">${snap.totals[seat]}p${pen}</span></small>
         <span class="minirack" aria-hidden="true"><i>ALAZ</i></span><span class="timer"><i></i></span>
         ${b && b.until > Date.now() ? `<span class="bubble${b.emoji ? ' emoji' : ''}">${esc(b.text)}</span>` : ''}`;
     }
@@ -365,6 +370,7 @@
       [o.yardimli ? 'Yardımlı' : 'Yardımsız', o.yardimli ? 'on' : ''],
       [o.katlamali ? 'Katlamalı' : 'Katlamasız', ''],
       [`${snap.round}/${o.rounds} el`, ''],
+      ...(o.stake ? [[`${P.fmt(o.stake)} çip`, 'gold']] : []),
     ].map(([t, c]) => `<span class="${c}">${t}</span>`).join('');
 
     const last = [...snap.events].reverse().find((e) => e.kind !== 'react');
@@ -602,7 +608,7 @@
     }
     $('#overlay').hidden = false;
   }
-  const closeSheet = () => ($('#overlay').hidden = true);
+  const closeSheet = () => { $('#overlay').hidden = true; friendsOpen = false; };
   const confirmSheet = (text, yes, fn) => sheet(`<p>${esc(text)}</p>`, [['Vazgeç', '', null], [yes, 'red', fn]]);
 
   function toast(text) {
@@ -633,7 +639,7 @@
     } else if (host) buttons.push(['Sonraki el', 'gold', () => send('next')]);
     sheet(`<h2>${title}</h2>${r.notes.length ? `<p class="note">${r.notes.join(' · ')} (×${r.mult})</p>` : ''}
       <table><tr><th>Oyuncu</th><th></th><th>El</th><th>Ceza</th><th>Toplam</th></tr>${rows}</table>
-      <p class="note">En az puan kazanır.${!done && !host ? ' Masa sahibi sonraki eli başlatacak.' : ''}</p>`, buttons);
+      ${rewardHtml()}<p class="note">En az puan kazanır.${!done && !host ? ' Masa sahibi sonraki eli başlatacak.' : ''}</p>`, buttons);
   }
   function teamTitle(name) {
     const a = snap.totals[0] + snap.totals[2], b = snap.totals[1] + snap.totals[3];
@@ -653,6 +659,11 @@
   </ul>`;
 
   function leave() {
+    if (prof && prof.activeMatch && snap && snap.status !== 'lobby' && snap.status !== 'matchEnd') {
+      const lost = P.abandonMatch(prof);
+      saveProfile();
+      if (lost) setTimeout(() => toast(`Masadan kalktın: ${P.fmt(lost)} çip giriş ücreti yandı`), 50);
+    }
     send('leave');
     goHome();
   }
@@ -660,8 +671,9 @@
   $('#menuBtn').onclick = () => {
     const buttons = [['Kapat', 'gold', null], ['Kurallar', '', () => sheet(RULES, [['Kapat', 'gold', null]])]];
     if (snap.status !== 'playing') buttons.push(['Sonuçlar', '', showResult]);
-    if (conn && !conn.online) buttons.push(['Ara ver', '', () => { conn.close(); conn = null; rackKey = ''; lastEvent = 0; shownResult = ''; $('#resume').hidden = false; show('home'); }]);
-    buttons.push(['Masadan kalk', 'red', () => confirmSheet(conn && conn.online ? 'Masadan kalkarsan yerine bot oynar.' : 'Bu oyun silinecek.', 'Kalk', leave)]);
+    if (conn && !conn.online) buttons.push(['Ara ver', '', () => { conn.close(); conn = null; rackKey = ''; lastEvent = 0; shownResult = ''; show('menu'); }]);
+    const fee = prof && prof.activeMatch && snap.status !== 'matchEnd' ? ` ${P.fmt(prof.activeMatch.paid)} çip giriş ücretin yanar.` : '';
+    buttons.push(['Masadan kalk', 'red', () => confirmSheet((conn && conn.online ? 'Masadan kalkarsan yerine bot oynar.' : 'Bu oyun silinecek.') + fee, 'Kalk', leave)]);
     sheet(`<h2>101 Okey</h2>${snap.code ? `<p class="note">Masa kodu: <b>${snap.code}</b></p>` : ''}`, buttons);
   };
   function showScores() {
@@ -772,12 +784,18 @@
       return `<div class="${cls}"><b>${esc(s.name)}</b><small>${i + 1}. koltuk · ${st}</small>${team}</div>`;
     }).join('');
     $('#oRounds').value = o.rounds; $('#oTime').value = o.turnTime;
+    $('#oStake').value = String(o.stake || 0);
     $('#oKat').checked = o.katlamali; $('#oEs').checked = o.esli; $('#oMode').value = o.yardimli ? '1' : '0';
     $('#opts').disabled = !host;
     $('#startBtn').hidden = !host;
     $('#lobbyNote').textContent = host ? 'Boş koltuklara bot oturur. Arkadaşların sonradan gelirse botun yerine geçer.' : 'Masa sahibinin başlatması bekleniyor…';
   }
-  $('#opts').onchange = () => send('options', { options: { rounds: Number($('#oRounds').value), turnTime: Number($('#oTime').value), katlamali: $('#oKat').checked, esli: $('#oEs').checked, yardimli: $('#oMode').value === '1' } });
+  $('#opts').onchange = () => {
+    const stake = Number($('#oStake').value);
+    const err = stake ? P.stakeError(prof, stake) : '';
+    if (err) { toast(err); return renderLobby(); }
+    send('options', { options: { stake, rounds: Number($('#oRounds').value), turnTime: Number($('#oTime').value), katlamali: $('#oKat').checked, esli: $('#oEs').checked, yardimli: $('#oMode').value === '1' } });
+  };
   $('#startBtn').onclick = () => send('start');
   $('#seats').addEventListener('click', (e) => {
     const b = e.target.closest('[data-sit]');
@@ -802,7 +820,12 @@
     }
   };
 
-  /* ---------- ana ekran ---------- */
+  /* ---------- hesap, menü, çip ekonomisi ---------- */
+  const fmt = P.fmt;
+  const invite = OFFLINE ? null : new URLSearchParams(location.search).get('oda');
+  const myName = () => (prof ? prof.name : 'Oyuncu');
+  const saveProfile = () => { if (prof) store.set('okey.profile', prof); renderMenu(); };
+  const myLevel = () => P.levelInfo(prof.xp).level;
   const homeMode = () => {
     const el = document.querySelector('input[name=homeMode]:checked');
     const v = !el || el.value === '1';
@@ -810,33 +833,164 @@
     return v;
   };
   if (store.get('okey.mode') === 0) document.querySelector('input[name=homeMode][value="0"]').checked = true;
-  const myName = () => {
-    const n = $('#name').value.trim() || 'Oyuncu';
-    store.set('okey.name', n);
-    return n;
-  };
+
+  function renderMenu() {
+    if (!prof) return;
+    const li = P.levelInfo(prof.xp);
+    $('#meBtn').innerHTML = `${avatar(prof.name, 0)}<span class="who"><b>${esc(prof.name)}</b><span class="xpbar"><i style="width:${Math.round(li.pct * 100)}%"></i></span><small>${li.title} · ${li.into}/${li.need} XP</small></span><span class="lvbadge" aria-label="Seviye ${li.level}">${li.level}</span>`;
+    $('#chipsNum').textContent = fmt(prof.chips);
+    $('#dailyDot').hidden = !P.dailyStatus(prof, Date.now()).ready;
+    $('#friendDot').hidden = !Object.values(friendInfo).some((f) => f && f.room);
+    $('#modeClassic').classList.toggle('resume', !!store.get('okey.local'));
+  }
+
+  /* giriş */
+  let googleOn = false;
+  async function initGoogle() {
+    if (OFFLINE || googleOn) return;
+    let cfg;
+    try { cfg = await (await fetch('api/config')).json(); } catch { return; }
+    if (!cfg || !cfg.google) return;
+    const s = document.createElement('script');
+    s.src = 'https://accounts.google.com/gsi/client';
+    s.async = true;
+    s.onload = () => {
+      try {
+        window.google.accounts.id.initialize({ client_id: cfg.google, callback: onGoogle });
+        $('#googleBtn').hidden = true;
+        window.google.accounts.id.renderButton($('#googleWrap'), { theme: 'filled_black', size: 'large', shape: 'pill', text: 'continue_with', locale: 'tr', width: 280 });
+        googleOn = true;
+      } catch {}
+    };
+    document.head.appendChild(s);
+  }
+  async function onGoogle(resp) {
+    const r = await post('api/auth/google', { credential: resp.credential });
+    if (r.error) return toast(r.error);
+    startProfile({ name: r.name, provider: 'google', uid: r.uid, email: r.email });
+  }
+  function startProfile(o) {
+    prof = P.newProfile(o);
+    store.set('okey.profile', prof);
+    show('menu');
+    toast(`Hoş geldin ${prof.name}! ${fmt(P.START_CHIPS)} çip hediye.`);
+    presence();
+    if (invite) openSetup();
+  }
+  $('#googleBtn').onclick = () => toast(OFFLINE ? 'Google girişi online sürümde açılır. Misafir olarak girebilirsin.' : 'Google girişi bu sunucuda henüz açık değil. Şimdilik misafir olarak gir.');
+  $('#guestBtn').onclick = () => startProfile({ name: P.cleanName($('#guestName').value) || 'Oyuncu' + (100 + Math.floor(Math.random() * 900)), provider: 'guest' });
+  $('#guestName').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('#guestBtn').click(); });
+
+  /* maç ekonomisi */
+  function economy(s) {
+    if (!prof) return false;
+    const stake = (s.options && s.options.stake) || 0;
+    if (s.status === 'lobby') {
+      const err = stake && !prof.activeMatch ? P.stakeError(prof, stake) : '';
+      if (!err) return false;
+      send('leave'); goHome(); toast(err);
+      return true;
+    }
+    if (stake && s.status === 'playing' && s.round === 1 && !prof.activeMatch) {
+      const paid = P.beginMatch(prof, stake, s.code);
+      saveProfile();
+      toast(`Giriş ücreti: ${fmt(paid)} çip`);
+    }
+    return false;
+  }
+  function settleRound() {
+    reward = null;
+    if (!prof || !snap || !snap.game || !snap.game.result) return;
+    const g = snap.game, r = g.result;
+    const key = [snap.code, snap.round, snap.totals.join(','), snap.history.length].join('|');
+    if (prof.lastHandKey === key) return;
+    prof.lastHandKey = key;
+    const h = P.handDone(prof, r.winner === g.me);
+    reward = { xp: h.xp, levelUps: h.levelUps.slice(), won: r.winner === g.me, match: null };
+    if (snap.status === 'matchEnd') {
+      const m = P.settleMatch(prof, { totals: snap.totals, me: g.me, esli: !!snap.options.esli });
+      if (m) { reward.match = m; reward.xp += m.xp; reward.levelUps.push(...m.levelUps); }
+    }
+    saveProfile();
+  }
+  function rewardHtml() {
+    if (!reward) return '';
+    const m = reward.match;
+    const rows = [];
+    if (m && m.entry) {
+      const cls = m.net > 0 ? 'up' : m.net < 0 ? 'down' : '';
+      rows.push(`<div class="rw ${cls}"><span>${m.payout === m.entry && !m.won ? 'Berabere: giriş iade' : m.won ? 'Havuz kazandın' : 'Havuz rakibe gitti'}</span><b>${m.net > 0 ? '+' : ''}${fmt(m.net)} çip</b></div>`);
+    }
+    rows.push(`<div class="rw"><span>Deneyim</span><b>+${reward.xp} XP</b></div>`);
+    for (const lv of reward.levelUps) rows.push(`<div class="rw lvl"><span>Seviye atladın</span><b>${lv}. seviye · ${P.titleOf(lv)}</b></div>`);
+    return `<div class="reward">${rows.join('')}</div>`;
+  }
+  function roomGone() {
+    let msg = 'Masa artık yok.';
+    if (prof && prof.activeMatch) {
+      const n = P.refundMatch(prof);
+      saveProfile();
+      if (n) msg = `Masa kapandı. ${fmt(n)} çip giriş ücretin iade edildi.`;
+    }
+    goHome();
+    toast(msg);
+  }
+
+  /* masa seçimi */
+  const stakeSel = () => { const s = store.get('okey.stake') || 0; return s && !P.stakeError(prof, s) ? s : 0; };
+  function renderSetup() {
+    if (!prof) return;
+    const sel = stakeSel(), lv = myLevel();
+    const list = [{ entry: 0, name: 'Serbest masa', minLevel: 1 }, ...P.STAKES];
+    $('#stakes').innerHTML = list.map((s) => {
+      const err = s.entry ? P.stakeError(prof, s.entry) : '';
+      const sub = err ? (lv < s.minLevel ? `${s.minLevel}. seviyede açılır` : 'Çipin yetmiyor') : s.entry ? `Kazanana ${fmt(s.entry * 4)}` : 'Antrenman';
+      return `<button type="button" class="stake${s.entry === sel ? ' on' : ''}${err ? ' locked' : ''}" data-stake="${s.entry}"><b>${s.name}</b><span class="fee">${s.entry ? fmt(s.entry) + ' çip' : 'Çipsiz'}</span><small>${sub}</small></button>`;
+    }).join('');
+    $('#resume').hidden = !store.get('okey.local');
+  }
+  $('#stakes').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-stake]');
+    if (!b) return;
+    const v = Number(b.dataset.stake), err = v ? P.stakeError(prof, v) : '';
+    if (err) return toast(err);
+    store.set('okey.stake', v);
+    renderSetup();
+  });
+  const openSetup = () => show('setup');
+  $('#modeClassic').onclick = openSetup;
+  $('#setupBack').onclick = () => show('menu');
+
   function connect(code, token) {
     store.set('okey.session', { code, token });
     conn = onlineConn(code, token);
+    setTimeout(presence, 800);
   }
-  $('#create').onclick = async () => {
-    $('#create').disabled = true;
-    const r = await post('api/create', { name: myName(), options: { yardimli: homeMode() } });
-    $('#create').disabled = false;
-    if (r.error) return toast(r.error);
-    connect(r.code, r.token);
-  };
-  $('#joinForm').onsubmit = async (e) => {
-    e.preventDefault();
-    const code = $('#code').value.replace(/\D/g, '');
+  async function joinCode(code) {
+    code = String(code).replace(/\D/g, '');
     if (code.length !== 5) return toast('Masa kodu 5 haneli.');
     const r = await post('api/join', { code, name: myName() });
     if (r.error) return toast(r.error);
     connect(r.code, r.token);
+  }
+  $('#create').onclick = async () => {
+    const stake = stakeSel();
+    $('#create').disabled = true;
+    const r = await post('api/create', { name: myName(), options: { yardimli: homeMode(), stake } });
+    $('#create').disabled = false;
+    if (r.error) return toast(r.error);
+    connect(r.code, r.token);
   };
+  $('#joinForm').onsubmit = (e) => { e.preventDefault(); joinCode($('#code').value); };
   $('#practice').onclick = () => {
-    const start = () => { store.del('okey.local'); store.del('okey.rack'); localConn(myName()); };
-    if (store.get('okey.local')) confirmSheet('Yarım kalan oyun silinip yenisi başlasın mı?', 'Yeni oyun', start);
+    const stake = stakeSel();
+    const start = () => {
+      if (prof.activeMatch) P.abandonMatch(prof);
+      saveProfile();
+      store.del('okey.local'); store.del('okey.rack');
+      localConn(myName(), null, stake);
+    };
+    if (store.get('okey.local')) confirmSheet('Yarım kalan oyun silinip yenisi başlasın mı? Ödediğin giriş ücreti yanar.', 'Yeni oyun', start);
     else start();
   };
   $('#resume').onclick = () => {
@@ -844,6 +998,107 @@
     if (saved) localConn(myName(), saved);
   };
   for (const b of document.querySelectorAll('[data-rules]')) b.onclick = () => sheet(RULES, [['Kapat', 'gold', null]]);
+
+  /* profil, çipler, günlük bonus */
+  const copyText = async (t, ok) => { try { await navigator.clipboard.writeText(t); toast(ok); } catch { toast('Kopyalanamadı. Kod: ' + t); } };
+  function profileSheet() {
+    const li = P.levelInfo(prof.xp), st = prof.stats;
+    const rate = st.matches ? Math.round((st.wins / st.matches) * 100) : 0;
+    sheet(`<div class="pf-head">${avatar(prof.name, 0)}<div><b>${esc(prof.name)}</b><small>${li.title} · Seviye ${li.level}${prof.provider === 'google' ? ' · Google' : ' · Misafir'}</small></div></div>
+      <div class="xpbar big"><i style="width:${Math.round(li.pct * 100)}%"></i></div><p class="note">${li.into}/${li.need} XP · sonraki seviyeye ${li.need - li.into} XP</p>
+      <div class="stats"><div><b>${st.matches}</b><small>Maç</small></div><div><b>${st.wins}</b><small>Galibiyet</small></div><div><b>%${rate}</b><small>Başarı</small></div><div><b>${st.hands}</b><small>El</small></div></div>
+      <label class="field"><span>Oyuncu adı</span><input id="pfName" maxlength="14" value="${esc(prof.name)}"></label>
+      <p class="note">Arkadaş kodun: <b class="fc">${prof.fc}</b></p>`,
+      [['Kapat', '', null], ['Kaydet', 'gold', () => { const n = P.cleanName($('#pfName').value); if (n) { prof.name = n; saveProfile(); toast('Adın güncellendi'); } }],
+        ['Hesaptan çık', 'red', () => confirmSheet('Çıkış yapınca bu cihazdaki çiplerin, seviyen ve arkadaşların silinir. Emin misin?', 'Çık', logout)]]);
+  }
+  function logout() {
+    store.del('okey.profile'); store.del('okey.local'); store.del('okey.session'); store.del('okey.rack'); store.del('okey.stake');
+    prof = null; friendInfo = {};
+    show('login');
+  }
+  function dailySheet() {
+    const d = P.dailyStatus(prof, Date.now());
+    const cur = Math.min(7, d.ready ? d.streak : prof.streak);
+    const days = [0, 1, 2, 3, 4, 5, 6].map((i) => `<div class="day${i + 1 === cur ? ' now' : ''}${i + 1 < cur || (!d.ready && i + 1 === cur) ? ' done' : ''}"><small>${i + 1}. gün</small><b>${fmt(1000 + 250 * i)}</b></div>`).join('');
+    const buttons = d.ready
+      ? [['Kapat', '', null], [`Al: +${fmt(d.reward)} çip`, 'gold', () => { const n = P.claimDaily(prof, Date.now()); saveProfile(); toast(`+${fmt(n)} çip kazandın`); }]]
+      : [['Kapat', 'gold', null]];
+    sheet(`<h2>Günlük bonus</h2><div class="week">${days}</div>
+      <p class="note">${d.ready ? 'Bugünkü bonusun hazır. Her gün gelirsen ödül artar.' : `Sonraki bonus ${P.duration(d.wait)} sonra. Seri: ${prof.streak} gün.`}</p>`, buttons);
+  }
+  function chipsSheet() {
+    const r = P.rescueStatus(prof, Date.now()), d = P.dailyStatus(prof, Date.now());
+    const rows = P.STAKES.map((s) => `<tr><td>${s.name}</td><td>${fmt(s.entry)}</td><td>${s.minLevel}. seviye</td></tr>`).join('');
+    const buttons = [['Kapat', '', null]];
+    if (d.ready) buttons.push(['Günlük bonus', 'gold', dailySheet]);
+    if (r.ready) buttons.push([`Acil çip +${r.reward}`, 'gold', () => { const n = P.claimRescue(prof, Date.now()); saveProfile(); toast(`+${n} çip`); }]);
+    sheet(`<h2>${fmt(prof.chips)} çip</h2><table><tr><th>Masa</th><th>Giriş</th><th>Açılış</th></tr>${rows}</table>
+      <p class="note">${r.low && !r.ready ? `Çipin bitti. Acil çip ${P.duration(r.wait)} sonra. ` : ''}Çipler oyun içi puandır, gerçek paraya çevrilmez. Hesabın bu cihazda saklanır.</p>`, buttons);
+  }
+
+  /* arkadaşlar */
+  function paintFriends() {
+    const box = $('#friendList');
+    if (!box) return;
+    if (!prof.friends.length) { box.innerHTML = '<p class="note">Henüz arkadaşın yok. Kodunu paylaş ya da arkadaşının kodunu yaz.</p>'; return; }
+    box.innerHTML = prof.friends.map((f) => {
+      const i = friendInfo[f.uid] || {};
+      const st = i.room ? 'Masada, katılabilirsin' : i.on ? 'Çevrimiçi' : 'Çevrimdışı';
+      return `<div class="fr"><span class="avw">${avatar(i.name || f.name, 1)}<s class="${i.on ? 'on' : ''}"></s></span><span class="fn"><b>${esc(i.name || f.name)}</b><small>${i.level ? 'Seviye ' + i.level + ' · ' : ''}${st}</small></span>${i.room ? `<button type="button" class="btn small gold" data-act="join" data-code="${i.room}">Katıl</button>` : ''}<button type="button" class="x" data-act="rm" data-uid="${esc(f.uid)}" aria-label="Arkadaşı sil">✕</button></div>`;
+    }).join('');
+  }
+  function friendsSheet() {
+    if (OFFLINE) return sheet('<h2>Arkadaşlar</h2><p class="note">Arkadaş ekleme ve online masalar yayındaki sürümde çalışır.</p>', [['Kapat', 'gold', null]]);
+    sheet(`<h2>Arkadaşlar</h2>
+      <div class="fcode-box"><small>Arkadaş kodun</small><b class="fcode">${prof.fc}</b>
+        <div class="row"><button type="button" class="btn small" data-act="copy-fc">Kopyala</button><button type="button" class="btn small" data-act="share-fc">Paylaş</button></div></div>
+      <form id="fAdd" class="row"><input id="fCode" maxlength="9" autocapitalize="characters" autocomplete="off" placeholder="Arkadaşının kodu" aria-label="Arkadaş kodu"><button class="btn gold">Ekle</button></form>
+      <div id="friendList"></div>`, [['Kapat', 'gold', null]]);
+    friendsOpen = true;
+    paintFriends();
+    presence();
+  }
+  $('#sheet').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-act]');
+    if (!b || !prof) return;
+    const a = b.dataset.act;
+    if (a === 'copy-fc') copyText(prof.fc, 'Kod kopyalandı');
+    else if (a === 'share-fc') {
+      const t = `101 Okey'de arkadaşım ol! Kodum: ${prof.fc}`;
+      if (navigator.share) navigator.share({ title: '101 Okey', text: t, url: location.origin + location.pathname }).catch(() => {});
+      else copyText(t, 'Davet metni kopyalandı');
+    } else if (a === 'rm') { P.removeFriend(prof, b.dataset.uid); saveProfile(); paintFriends(); }
+    else if (a === 'join') { closeSheet(); joinCode(b.dataset.code); }
+  });
+  $('#sheet').addEventListener('submit', async (e) => {
+    if (e.target.id !== 'fAdd') return;
+    e.preventDefault();
+    const target = $('#fCode').value.trim();
+    if (!target) return;
+    const r = await post('api/friend/add', { uid: prof.uid, name: prof.name, level: myLevel(), target });
+    if (r.error) return toast(r.error);
+    toast(P.addFriend(prof, r.friend) ? `${r.friend.name} arkadaş eklendi` : 'Zaten arkadaşsınız');
+    saveProfile();
+    $('#fCode').value = '';
+    presence();
+  });
+  async function presence() {
+    if (OFFLINE || !prof) return;
+    const r = await post('api/presence', { uid: prof.uid, name: prof.name, level: myLevel(), code: conn && conn.online && snap && snap.code ? snap.code : '', friends: prof.friends.map((f) => f.uid) });
+    if (!r || r.error) return;
+    friendInfo = r.friends || {};
+    let added = false;
+    for (const f of r.inbox || []) if (P.addFriend(prof, f)) { added = true; toast(`${f.name} seni arkadaş ekledi`); }
+    if (added) saveProfile(); else renderMenu();
+    if (friendsOpen) paintFriends();
+  }
+  setInterval(presence, 25000);
+  $('#meBtn').onclick = profileSheet;
+  $('#dockMe').onclick = profileSheet;
+  $('#chipsBtn').onclick = chipsSheet;
+  $('#dockDaily').onclick = dailySheet;
+  $('#dockFriends').onclick = friendsSheet;
 
   /* ---------- ses ve titreşim ---------- */
   function unlockAudio() {
@@ -865,17 +1120,21 @@
   window.addEventListener('resize', layout);
   if (window.visualViewport) window.visualViewport.addEventListener('resize', layout);
   window.addEventListener('orientationchange', () => setTimeout(layout, 200));
-  $('#name').value = store.get('okey.name') || '';
+  prof = P.normalize(store.get('okey.profile'));
   $('#online').hidden = OFFLINE;
   $('#offlineNote').hidden = !OFFLINE;
-  $('#resume').hidden = !store.get('okey.local');
   const ios = /iphone|ipad/i.test(navigator.userAgent);
   $('#a2hs').hidden = OFFLINE || !ios || navigator.standalone;
   layout();
-  if (!OFFLINE) {
-    const invite = new URLSearchParams(location.search).get('oda');
-    const session = store.get('okey.session');
-    if (invite) $('#code').value = invite;
-    if (session && (!invite || invite === session.code)) conn = onlineConn(session.code, session.token);
+  if (!prof) { store.del('okey.session'); show('login'); }
+  else {
+    show('menu');
+    presence();
+    if (!OFFLINE) {
+      const session = store.get('okey.session');
+      if (invite) $('#code').value = invite;
+      if (session && (!invite || invite === session.code)) conn = onlineConn(session.code, session.token);
+      else if (invite) openSetup();
+    }
   }
 })();
