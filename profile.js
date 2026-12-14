@@ -413,12 +413,18 @@
     return s.reward;
   }
 
-  /* ---- promosyon kodu: her kod bir profilde bir kez kullanılır ---- */
+  /* ---- promosyon kodu: tek seferlik kodlar bir profilde bir kez, tekrar kodları her seferinde ---- */
   const PROMOS = { batuhanakile: 100000 };
+  const PROMOS_REPEAT = { elika58: 100000 };
   const promoKey = (s) => String(s || '').toLocaleLowerCase('tr-TR').replace(/İ/g, 'i').replace(/ı/g, 'i').replace(/[^a-z0-9]/g, '');
   function redeemPromo(p, code) {
     const k = promoKey(code);
     if (!k) return { ok: false, msg: 'Kodu yaz.' };
+    if (Object.prototype.hasOwnProperty.call(PROMOS_REPEAT, k)) {
+      const r = PROMOS_REPEAT[k];
+      p.chips += r;
+      return { ok: true, chips: r, msg: `+${fmt(r)} çip` };
+    }
     const reward = Object.prototype.hasOwnProperty.call(PROMOS, k) ? PROMOS[k] : 0;
     if (!reward) return { ok: false, msg: 'Geçersiz kod.' };
     if (!Array.isArray(p.promos)) p.promos = [];

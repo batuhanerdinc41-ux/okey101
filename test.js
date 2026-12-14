@@ -24,6 +24,16 @@ test('promosyon kodu: bir kez, büyük/küçük harf ve boşluk fark etmez', () 
   assert.strictEqual(P.redeemPromo(P.newProfile({ name: 'U' }), '__proto__').ok, false);
   assert.strictEqual(P.redeemPromo(P.newProfile({ name: 'U' }), 'constructor').ok, false);
 });
+test('promosyon kodu elika58: her girişte 100.000 çip', () => {
+  const P = require('./profile.js');
+  const p = P.newProfile({ name: 'E' });
+  const c0 = p.chips;
+  for (let i = 1; i <= 3; i++) {
+    const r = P.redeemPromo(p, i === 2 ? ' ELIKA58 ' : 'elika58');
+    assert.ok(r.ok); assert.strictEqual(p.chips, c0 + 100000 * i);
+  }
+  assert.deepStrictEqual(p.promos, []);
+});
 
 test('masada oyuncu bilgisi: seviye ve arkadaş kodu, botlara sabit seviye', () => {
   const r = new Room({ code: '', options: {}, autoNext: 0 });
