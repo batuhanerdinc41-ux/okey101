@@ -27,6 +27,13 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     const page = await ctx.newPage();
     const errs = [];
     page.on('pageerror', (e) => errs.push(String(e).slice(0, 200)));
+    await page.addInitScript(() => {
+      window.__vw = [];
+      const rec = (t) => window.__vw.push(t + ':' + window.innerWidth + 'x' + window.innerHeight + '/' + document.documentElement.clientWidth);
+      rec('başlangıç');
+      document.addEventListener('DOMContentLoaded', () => rec('dom'));
+      window.addEventListener('load', () => { rec('load'); setTimeout(() => rec('2sn'), 2000); });
+    });
     await page.goto(FILE);
     await sleep(2500);
     await page.evaluate(async () => {
@@ -59,7 +66,10 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       }
       const g = document.querySelector('#game');
       const st = getComputedStyle(document.documentElement);
-      return { tiles: ts.length, overlap, tw: st.getPropertyValue('--tw'), Z: st.getPropertyValue('--Z'), W: st.getPropertyValue('--W'), H: st.getPropertyValue('--H'),
+      const sw = screen.width;
+      const wide = [...document.querySelectorAll('body *')].filter((e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.right > window.innerWidth + 2; })
+        .slice(0, 8).map((e) => (e.id ? '#' + e.id : e.tagName.toLowerCase() + '.' + [...e.classList].join('.')) + ':' + Math.round(e.getBoundingClientRect().right));
+      return { vw: window.__vw, screen: sw + 'x' + screen.height, wide, tiles: ts.length, overlap, tw: st.getPropertyValue('--tw'), Z: st.getPropertyValue('--Z'), W: st.getPropertyValue('--W'), H: st.getPropertyValue('--H'),
         scroll: g.scrollHeight > g.clientHeight + 1 || g.scrollWidth > g.clientWidth + 1, lite: document.body.classList.contains('lite') };
     });
     report.push({ name, ...info, errs });
