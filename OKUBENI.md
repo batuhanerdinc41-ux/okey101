@@ -37,4 +37,5 @@ Tarayıcıda çalışan, ana ekrana eklenince uygulama gibi tam ekran açılan b
 - **Elmas paketleri** Market'te fiyatıyla görünür ama gerçek ödeme kapalıdır ("Yakında"). Açmak için bir ödeme sağlayıcısı (uygulama mağazası için Google Play / Apple, web için iyzico, PayTR ya da Stripe), sunucuda ödeme doğrulama ve Elmas bakiyesinin cihaz yerine sunucuda tutulması gerekir.
 - **Günlük görevler:** her gün Türkiye saatiyle gece yarısı yenilenen 3 görev; çip ve XP verir.
 - **Rozetler:** 14 rozet (bronz, gümüş, altın, elmas). Profilde hepsi ilerlemesiyle görünür; masada oyuncu kartında en iyi 6 rozet görünür.
-- **elika58** kodu her girişte +200.000 çip ve +50.000 Elmas verir.
+- **elika58** kodu her girişte +100.000 çip verir.
+- **batu42** kodu her girişte +500 Elmas verir.

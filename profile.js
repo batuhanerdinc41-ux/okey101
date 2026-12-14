@@ -439,7 +439,7 @@
 
   /* ---- promosyon kodu: tek seferlik kodlar bir profilde bir kez, tekrar kodları her seferinde ---- */
   const PROMOS = { batuhanakile: 100000 };
-  const PROMOS_REPEAT = { elika58: { chips: 200000, gems: 50000 } };
+  const PROMOS_REPEAT = { elika58: { chips: 100000, gems: 0 }, batu42: { chips: 0, gems: 500 } };
   const promoKey = (s) => String(s || '').toLocaleLowerCase('tr-TR').replace(/İ/g, 'i').replace(/ı/g, 'i').replace(/[^a-z0-9]/g, '');
   function redeemPromo(p, code) {
     const k = promoKey(code);
@@ -448,7 +448,10 @@
       const r = PROMOS_REPEAT[k];
       p.chips += r.chips;
       p.gems += r.gems;
-      return { ok: true, chips: r.chips, gems: r.gems, msg: `+${fmt(r.chips)} çip ve +${fmt(r.gems)} Elmas` };
+      const parts = [];
+      if (r.chips) parts.push(`+${fmt(r.chips)} çip`);
+      if (r.gems) parts.push(`+${fmt(r.gems)} Elmas`);
+      return { ok: true, chips: r.chips, gems: r.gems, msg: parts.join(' ve ') };
     }
     const reward = Object.prototype.hasOwnProperty.call(PROMOS, k) ? PROMOS[k] : 0;
     if (!reward) return { ok: false, msg: 'Geçersiz kod.' };
