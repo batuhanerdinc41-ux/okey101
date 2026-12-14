@@ -24,6 +24,7 @@ const js = async (expression) => (await send('Runtime.evaluate', { expression, r
 async function state(name) {
   sh(`adb exec-out screencap -p > shots/${name}.png`);
   console.log(`--- ${name}: pid=${pid() || 'YOK'}`);
+  console.log('sayfa=', await js(`[...document.querySelectorAll('main')].filter(m=>!m.hidden).map(m=>m.id).join()`), 'ekran=', await js(`innerWidth+'x'+innerHeight+' dpr '+devicePixelRatio+' | '+[...document.querySelectorAll('.sheet,.toast,[role=dialog]')].filter(e=>e.getBoundingClientRect().width).map(e=>(e.id||e.className)+': '+e.innerText.slice(0,80).replace(/\\n/g,' ')).join(' ; ')`));
   console.log(await js(`[...document.querySelectorAll('button')].filter(b=>{const r=b.getBoundingClientRect();return r.width&&document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)?.closest('button')===b}).map(b=>(b.id||'?')+':'+b.textContent.trim().slice(0,20)).join(' | ')`));
 }
 async function tap(sel, name) {
@@ -43,10 +44,13 @@ async function tap(sel, name) {
     await attach();
     await state('1-acilis');
     await tap('#guestBtn', '2-misafir');
+    if (await js(`!document.querySelector('#login').hidden`)) { console.log('DOKUNUS ACMADI, JS ile tiklaniyor'); await js(`document.querySelector('#guestBtn').click()`); await sleep(6000); await state('2b-misafir'); }
     for (let i = 0; i < 2; i++) await js(`document.querySelector('.sheet .x, [data-close]')?.click()`);
     await sleep(2000); await state('3-menu');
     await tap('#modeClassic', '4-klasik');
+    if (await js(`document.querySelector('#setup').hidden`)) { console.log('DOKUNUS ACMADI, JS ile tiklaniyor'); await js(`document.querySelector('#modeClassic').click()`); await sleep(3000); await state('4b-klasik'); }
     await tap('#practice', '5-masa');
+    if (!(await js(`!document.querySelector('#setup').hidden`)) === false) { await js(`document.querySelector('#practice').click()`); await sleep(8000); await state('5b-masa'); }
     await sleep(30000); await state('6-masa-30sn');
   }
   console.log('SONUC pid=', pid() || 'YOK');
