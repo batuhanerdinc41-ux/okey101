@@ -1,0 +1,12 @@
+{
+  "appId": "com.alaz.okey101",
+  "appName": "ALAZ 101 Okey",
+  "webDir": "www",
+  "android": {
+    "backgroundColor": "#0b1d3a",
+    "allowMixedContent": false
+  },
+  "plugins": {
+    "SplashScreen": { "launchShowDuration": 1200, "backgroundColor": "#0b1d3a", "showSpinner": false }
+  }
+}

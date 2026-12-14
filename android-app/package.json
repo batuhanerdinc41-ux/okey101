@@ -1,0 +1,21 @@
+{
+  "name": "okey101-android",
+  "version": "1.0.0",
+  "private": true,
+  "description": "ALAZ 101 Okey Android paketi (Capacitor)",
+  "scripts": {
+    "web": "node scripts/copy-web.js",
+    "icons": "python3 scripts/make-icons.py",
+    "sync": "npm run web && npx cap sync android",
+    "apk": "npm run sync && cd android && ./gradlew assembleDebug",
+    "aab": "npm run sync && cd android && ./gradlew bundleRelease"
+  },
+  "dependencies": {
+    "@capacitor/android": "^9.2.0",
+    "@capacitor/core": "^9.2.0",
+    "@capacitor-community/admob": "^9.0.1"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^9.2.0"
+  }
+}

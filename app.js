@@ -1810,6 +1810,7 @@
       const s = await serverCall('api/ad/start');
       if (!s.nonce) { toast(s.error || 'Reklam şu an açılamadı.'); return; }
       const watched = await showRewarded(s.watch || P.AD_WATCH);
+      if (watched === null) return;
       if (!watched) { toast('Reklam yarıda kapandı, ödül verilmedi.'); return; }
       const r = await serverCall('api/ad/claim', { nonce: s.nonce });
       if (!r.result) { toast(r.error || 'Ödül alınamadı.'); return; }
@@ -1818,8 +1819,56 @@
       renderMenu();
     } finally { adBusy = false; }
   }
-  // Gerçek ödüllü reklam (Google H5 oyun reklamları / AdMob) bağlanınca burası onu çağırır
-  function showRewarded(sec) {
+  // Android uygulamasında AdMob ödüllü reklamı. Şimdilik Google'ın deneme reklam birimi;
+  // AdMob hesabı açılınca window.OKEY_ADMOB_REWARDED ile gerçek birim verilir.
+  const ADMOB_UNIT = window.OKEY_ADMOB_REWARDED || 'ca-app-pub-3940256099942544/5224354917';
+  const ADMOB_TEST = !window.OKEY_ADMOB_REWARDED;
+  let admob = null, admobReady = null;
+  function nativeAds() {
+    if (!NATIVE || !window.Capacitor || !window.Capacitor.registerPlugin) return null;
+    if (!admob) {
+      admob = window.Capacitor.registerPlugin('AdMob');
+      admobReady = admob.initialize({ initializeForTesting: ADMOB_TEST }).catch(() => { admob = null; });
+    }
+    return admob;
+  }
+  async function nativeRewarded() {
+    const ad = nativeAds();
+    if (!ad) return null;
+    await admobReady;
+    if (!admob) return null;
+    await ad.prepareRewardVideoAd({ adId: ADMOB_UNIT, isTesting: ADMOB_TEST });
+    return new Promise((resolve) => {
+      let earned = false, settled = false;
+      const hs = [];
+      const fin = (v) => { if (settled) return; settled = true; hs.forEach((h) => h && h.remove && h.remove()); resolve(v); };
+      Promise.all([
+        ad.addListener('onRewardedVideoAdReward', () => { earned = true; }),
+        ad.addListener('onRewardedVideoAdDismissed', () => setTimeout(() => fin(earned), 300)),
+        ad.addListener('onRewardedVideoAdFailedToShow', () => fin(null)),
+      ]).then((x) => { hs.push(...x); return ad.showRewardVideoAd(); })
+        .then(() => { earned = true; })
+        .catch(() => fin(earned || null));
+    });
+  }
+  async function showRewarded(sec) {
+    if (NATIVE) {
+      const t0 = Date.now();
+      let r = null;
+      try { r = await nativeRewarded(); } catch (e) { r = null; }
+      if (r === false) return false;
+      if (r === true) {
+        // sunucu reklamın en az belirli süre açık kaldığını kontrol eder
+        const wait = sec * 1000 - (Date.now() - t0) + 400;
+        if (wait > 0) await new Promise((ok) => setTimeout(ok, wait));
+        return true;
+      }
+      // gerçek reklam birimi varken reklam yüklenemezse ödül yok; deneme biriminde deneme reklamına düşer
+      if (!ADMOB_TEST) { toast('Şu an gösterilecek reklam yok, biraz sonra tekrar dene.'); return null; }
+    }
+    return showTestAd(sec);
+  }
+  function showTestAd(sec) {
     return new Promise((resolve) => {
       const box = $('#adPlayer'), cd = $('#adCd'), bar = $('#adBar'), get = $('#adGet'), close = $('#adClose');
       let left = sec, done = false;

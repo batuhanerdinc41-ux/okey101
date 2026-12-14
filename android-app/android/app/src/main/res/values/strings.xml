@@ -1,0 +1,8 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">ALAZ 101 Okey</string>
+    <string name="title_activity_main">ALAZ 101 Okey</string>
+    <string name="package_name">com.alaz.okey101</string>
+    <string name="custom_url_scheme">com.alaz.okey101</string>
+    <string name="admob_app_id">ca-app-pub-3940256099942544~3347511713</string>
+</resources>
