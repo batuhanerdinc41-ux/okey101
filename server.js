@@ -46,17 +46,46 @@ function broadcast(room) {
   }
 }
 
-function createRoom(options) {
+function createRoom(options, extra) {
+  extra = extra || {};
   const room = new Room({
-    code: newCode(),
+    code: extra.code || newCode(),
     options,
     rng,
+    botNames: extra.botNames,
+    autoNext: extra.autoNext,
+    ...(Number(process.env.BOT_DELAY) > 0 ? { botDelay: Number(process.env.BOT_DELAY) } : {}),
     newToken: () => crypto.randomBytes(16).toString('hex'),
-    onChange: broadcast,
+    onChange: (r) => { broadcast(r); if (r.solo) soloWatch(r); },
   });
   room.clients = new Map();
   rooms.set(room.code, room);
   return room;
+}
+
+/* Botlu masa sunucuda: taşları sunucu dağıtır, botları sunucu oynatır, el sonucunu hesaba sunucu yazar.
+   Telefon yalnızca kendi hamlesini gönderir ve masayı gösterir. */
+function soloWatch(room) {
+  const g = room.game, st = room.status;
+  if (!g || !g.result || (st !== 'roundEnd' && st !== 'matchEnd')) return;
+  const key = room.round + '|' + room.history.length;
+  if (room.solo.handled.has(key)) return;
+  room.solo.handled.add(key);
+  const s = room.snapshot(0);
+  accounts.soloHand(room.solo.uid, room.code, s).then((x) => {
+    if (!x) return;
+    room.solo.reward = { key, reward: x.reward, missions: x.missions, badges: x.badges, profile: x.profile };
+    if (st === 'matchEnd') room.solo.settled = true;
+    broadcast(room);
+  }).catch((e) => console.error('solo', e));
+}
+function soloClose(room, refund) {
+  if (!room || !room.solo) return;
+  const playing = room.game && !room.solo.settled;
+  room.destroy();
+  rooms.delete(room.code);
+  for (const [res] of room.clients) { try { res.end(); } catch {} }
+  if (playing) accounts.soloEnd(room.solo.uid, room.code, refund).catch((e) => console.error('solo', e));
 }
 
 const json = (res, status, body) => {
@@ -310,8 +339,30 @@ async function handle(req, res) {
       const j = room.join(body.name, '', seatInfo(body));
       return json(res, 200, { code: room.code, token: j.token });
     }
+    if (url.pathname === '/api/solo') {
+      if (rooms.size >= 500) return json(res, 503, { error: 'Sunucu dolu, biraz sonra dene.' });
+      const code = newCode();
+      let r;
+      try { r = await accounts.soloStart(body, code); }
+      catch (e) { console.error('solo', e); return json(res, 503, { error: 'Hesap sunucusuna şu an ulaşılamıyor. Biraz sonra tekrar dene.', retry: true }); }
+      if (r.status !== 200) return json(res, r.status, r.body);
+      const room = createRoom(r.body.options, { code, botNames: r.body.botNames, autoNext: 0 });
+      room.solo = { uid: String(body.uid), handled: new Set(), reward: null, settled: false };
+      const j = room.join(body.name, '', seatInfo(body));
+      room.start(j.seat);
+      return json(res, 200, { code: room.code, token: j.token, profile: r.body.profile, paid: r.body.paid });
+    }
+    if (url.pathname === '/api/solo/gone') {
+      // telefon masayı bulamadı (sunucu yeniden başladı): masa sunucuda gerçekten yoksa giriş ücreti iade edilir
+      const code = String(body.code || '').replace(/\D/g, '').slice(0, 5);
+      if (!code || rooms.has(code) || !(await accounts.peek(body.uid, body.key))) return json(res, 200, { refund: 0 });
+      const n = await accounts.soloEnd(String(body.uid), code, true).catch(() => 0);
+      const p = await accounts.peek(body.uid, body.key);
+      return json(res, 200, { refund: n || 0, profile: p });
+    }
     const room = rooms.get(String(body.code));
     if (!room) return json(res, 404, { error: 'Masa bulunamadı. Kodu kontrol et.', gone: true });
+    if (room.solo && room.seatOf(body.token) < 0) return json(res, 404, { error: 'Masa bulunamadı. Kodu kontrol et.', gone: true });
     if (url.pathname === '/api/join') {
       const j = room.join(body.name, body.token, seatInfo(body));
       return j.error ? json(res, 409, j) : json(res, 200, { code: room.code, token: j.token });
@@ -319,6 +370,8 @@ async function handle(req, res) {
     if (url.pathname === '/api/cmd') {
       const seat = room.seatOf(body.token);
       if (seat < 0) return json(res, 403, { error: 'Bu masada değilsin.', gone: true });
+      if (room.solo && body.cmd === 'leave') { soloClose(room, false); return json(res, 200, { ok: true }); }
+      if (room.solo && ['options', 'sit', 'autoAdd', 'start'].includes(body.cmd)) return json(res, 200, { ok: false, error: 'Bu masada yapılamaz.' });
       return json(res, 200, command(room, seat, body));
     }
     return json(res, 404, { error: 'Yok.' });
@@ -368,6 +421,7 @@ const server = http.createServer((req, res) => {
 setInterval(() => {
   for (const [code, room] of rooms)
     if (!room.clients.size && Date.now() - room.touched > 2 * 3600 * 1000) {
+      if (room.solo) { soloClose(room, false); continue; }
       room.destroy();
       rooms.delete(code);
     }

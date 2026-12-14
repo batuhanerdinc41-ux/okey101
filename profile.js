@@ -193,7 +193,8 @@
   const tourneyOpponents = (t) => t.table.slice(1).map((i) => t.field[i]);
   // Masadaki sıra: az puan önde; eşitlikte koltuk sırası
   function placeOf(totals, seat) {
-    const order = [0, 1, 2, 3].sort((a, b) => totals[a] - totals[b] || a - b);
+    // eşitlikte ben (koltuk 0) geride kalırım: elini açamayıp aynı cezayı yiyenler arasında tur atlamak olmaz
+    const order = [0, 1, 2, 3].sort((a, b) => totals[a] - totals[b] || (a === 0) - (b === 0) || a - b);
     return { place: order.indexOf(seat) + 1, order };
   }
   // Masa bitti: totals benim masamın (koltuk 0 = ben) puanları
@@ -375,7 +376,10 @@
       return { place: 1, won: true, net: Math.floor(prize / winners) };
     }
     const second = order.find((t) => t > best);
-    if (!hz && mine === second) return { place: 2, won: false, net: 0 };
+    // 2. olan kaybetmez, ama yalnızca tek başına 2. ise. İkinciler berabereyse (örneğin elini açamayan herkes aynı cezayı
+    // yedi) kimse 2. sayılmaz, hepsi masa kadar kaybeder.
+    if (!hz && mine === second && totals.filter((t) => t === second).length === 1) return { place: 2, won: false, net: 0 };
+    if (!hz && mine === second) return { place: 2, won: false, net: -entry, tied: true };
     return { place: 1 + order.indexOf(mine), won: false, net: -entry * (hz || 1) };
   }
   // totals: 4 koltuğun toplam puanı (az olan kazanır). me: benim koltuğum. hazard: son elin ortalık çarpanı (Hazard 101 değilse 0)
@@ -396,7 +400,7 @@
     const levelUps = addXp(p, xp);
     const points = WEEK_POINTS.match + (o.won ? WEEK_POINTS.matchWin : 0);
     addWeekPoints(p, points);
-    return { entry: m.entry, paid: m.paid, payout, net, won: o.won, place: o.place, draw: !!o.draw, hazard: hazard || 0, xp, levelUps, points };
+    return { entry: m.entry, paid: m.paid, payout, net, won: o.won, place: o.place, draw: !!o.draw, tied: !!o.tied, hazard: hazard || 0, xp, levelUps, points };
   }
   function handDone(p, won, extra) {
     p.stats.hands++;

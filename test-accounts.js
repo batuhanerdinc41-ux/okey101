@@ -188,5 +188,42 @@ const test = async (name, fn) => { await fn(); passed++; };
     const again = await A.open({ uid: local.uid, key: r.body.key });
     assert.ok(again.status !== 200 || again.body.created, 'silinen hesap geri gelmemeli');
   });
+  await test('botlu masa sunucuda: ücret düşer, telefon kendi sonucunu yazamaz, sonucu sunucu öder', async () => {
+    const local = P.newProfile({ name: 'Solo', uid: 'uSOLOSOLO001' });
+    const o = await A.open({ uid: local.uid, local });
+    const key = o.body.key, c0 = o.body.profile.chips;
+    const s = await A.soloStart({ uid: local.uid, key, options: { stake: 1000, table: 0, rounds: 5 } }, 'S1');
+    assert.strictEqual(s.status, 200); assert.strictEqual(s.body.profile.chips, c0 - 1000);
+    // telefondan gelen sonuç yok sayılır
+    t += 10 * 60000;
+    const cheat = await A.act({ uid: local.uid, key, acts: [{ f: 'settleMatch', a: [{ totals: [-900, 100, 200, 300], me: 0, esli: false, hazard: 0 }] }] });
+    assert.strictEqual(cheat.body.results[0], null); assert.strictEqual(cheat.body.profile.chips, c0 - 1000);
+    // ara el: çip değişmez, XP gelir
+    const g = { result: { winner: 1 }, hazard: null };
+    let h = await A.soloHand(local.uid, 'S1', { status: 'roundEnd', game: g, totals: [50, 0, 80, 90], options: { stake: 1000 } });
+    assert.strictEqual(h.profile.chips, c0 - 1000); assert.strictEqual(h.reward.match, null);
+    // başka masanın kodu maçı ödeyemez
+    h = await A.soloHand(local.uid, 'BASKA', { status: 'matchEnd', game: { result: { winner: 0 }, hazard: null }, totals: [-500, 100, 200, 300], options: { stake: 1000 } });
+    assert.strictEqual(h.reward.match, null); assert.strictEqual(h.profile.chips, c0 - 1000);
+    h = await A.soloHand(local.uid, 'S1', { status: 'matchEnd', game: { result: { winner: 0 }, hazard: null }, totals: [-500, 100, 200, 300], options: { stake: 1000 } });
+    assert.ok(h.reward.match && h.reward.match.won); assert.strictEqual(h.profile.chips, c0 + 1000 * P.WIN_X);
+    assert.strictEqual(h.profile.activeMatch, null);
+    // ikinci kez ödenmez
+    const h2 = await A.soloHand(local.uid, 'S1', { status: 'matchEnd', game: { result: { winner: 0 }, hazard: null }, totals: [-500, 100, 200, 300], options: { stake: 1000 } });
+    assert.strictEqual(h2.reward.match, null); assert.strictEqual(h2.profile.chips, h.profile.chips);
+    // masadan kalkan ücreti yakar, sunucu kapanırsa iade alır
+    const c1 = h.profile.chips;
+    await A.soloStart({ uid: local.uid, key, options: { stake: 1000, table: 0 } }, 'S2');
+    assert.strictEqual(await A.soloEnd(local.uid, 'S2', false) <= 0, true);
+    let pk = (await A.act({ uid: local.uid, key, acts: [] })).body.profile;
+    assert.strictEqual(pk.chips, c1 - 1000); assert.strictEqual(pk.activeMatch, null);
+    await A.soloStart({ uid: local.uid, key, options: { stake: 1000, table: 0 } }, 'S3');
+    await A.soloEnd(local.uid, 'S3', true);
+    pk = (await A.act({ uid: local.uid, key, acts: [] })).body.profile;
+    assert.strictEqual(pk.chips, c1 - 1000);
+    // anahtarsız masa açılmaz
+    const bad = await A.soloStart({ uid: local.uid, key: 'yanlis', options: { stake: 1000, table: 0 } }, 'S4');
+    assert.strictEqual(bad.status, 403);
+  });
   console.log(`${passed} hesap testi geçti.`);
 })().catch((e) => { console.error(e); process.exit(1); });

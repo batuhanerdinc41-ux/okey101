@@ -349,6 +349,7 @@
         chat: this.chatLog.filter((m) => m.ch !== 'team' || m.team === seat % 2),
         timeLeft: this.deadline && this.game && this.game.phase === 'playing' ? Math.max(0, this.deadline - Date.now()) : 0,
         game: this.game ? E.view(this.game, seat) : null,
+        ...(this.solo ? { solo: true, reward: this.solo.reward } : {}),
       };
     }
 

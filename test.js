@@ -276,8 +276,10 @@ test('klasik maç: kazanan masa x4, 2. olan kaybetmez, diğerleri masa kadar kay
   const s3 = play(2, [10, 40, 50, 60]);
   assert.ok(s3.r.net === -9000 && s3.chips === 91000);
   assert.strictEqual(play(3, [10, 40, 50, 60]).chips, 91000);
-  // ikinciler berabere: ikisi de kaybetmez
-  assert.strictEqual(play(2, [10, 40, 40, 60]).r.net, 0);
+  // ikinciler berabere (örneğin üç kişi elini açamadı, hepsi 202): kimse 2. sayılmaz, hepsi masa kadar kaybeder
+  assert.strictEqual(play(2, [10, 40, 40, 60]).r.net, -9000);
+  const no = play(0, [202, -50, 202, 202]);
+  assert.ok(!no.r.won && no.r.net === -9000 && no.chips === 91000);
   // birinciler berabere: ödül bölünür
   assert.strictEqual(play(0, [20, 20, 90, 90]).r.net, 18000);
   // dördü de berabere: kimse kazanmaz, kaybetmez
@@ -569,7 +571,8 @@ test('turnuva: elenme, çekilme, haftalık şampiyona haftada bir', () => {
   assert.strictEqual(P.tourneyStart(poor, P.tourneyDef('gunluk'), now), null);
   assert.strictEqual(poor.chips, 100);
   // eşitlikte koltuk sırası
-  assert.strictEqual(P.placeOf([50, 50, 10, 90], 0).place, 2);
+  assert.strictEqual(P.placeOf([50, 50, 10, 90], 0).place, 3);   // eşitlikte ben geride kalırım
+  assert.strictEqual(P.placeOf([202, -50, 202, 202], 0).place, 4); // açamayanlar arasında tur atlanmaz
 });
 
 /* ---------- haftalık sıralama ---------- */

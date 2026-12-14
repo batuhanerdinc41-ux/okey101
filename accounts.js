@@ -79,11 +79,11 @@ const ACTIONS = {
     m.matchAt = t;
     return P.beginMatch(p, entry, String(a[1] || '').slice(0, 40));
   },
-  refundMatch: (p) => P.refundMatch(p),
-  abandonMatch: (p) => P.abandonMatch(p),
+  refundMatch: (p, a, t, m) => (m.solo ? null : P.refundMatch(p)),
+  abandonMatch(p, a, t, m) { m.solo = ''; return P.abandonMatch(p); },
   settleMatch(p, a, t, m) {
     const o = a[0] || {}, totals = totals4(o.totals);
-    if (!p.activeMatch) return null;
+    if (!p.activeMatch || m.solo) return null;   // sunucudaki botlu masanın sonucunu yalnızca sunucu yazar
     // bir maç en az bir el sürer; anında "kazandım" diyen işlem kayıp sayılır
     if (!totals || t - (m.matchAt || 0) < LIM.match) { P.abandonMatch(p); return null; }
     return P.settleMatch(p, { totals, me: num(o.me, 0, 3), esli: !!o.esli, hazard: num(o.hazard, 0, 8) });
@@ -95,11 +95,11 @@ const ACTIONS = {
   },
   tourneyFinish(p, a, t, m) {
     const totals = totals4(a[0]);
-    if (!p.tourney || !totals || t - (m.tAt || 0) < LIM.match) return null;
+    if (m.soloT || !p.tourney || !totals || t - (m.tAt || 0) < LIM.match) return null;
     m.tAt = t;
     return P.tourneyFinish(p, totals, t, P.seeded(a[1]));
   },
-  tourneyAbandon: (p) => P.tourneyAbandon(p),
+  tourneyAbandon(p, a, t, m) { m.soloT = ''; return P.tourneyAbandon(p); },
   addFriend(p, a) {
     const f = a[0] || {}, uid = String(f.uid || '');
     if (!UID_RE.test(uid)) return false;
@@ -341,6 +341,90 @@ function create(opts = {}) {
     });
   }
 
+  /* Sunucudaki botlu masa: taşları sunucu dağıtır, sonucu sunucu yazar.
+     soloStart: masa açılırken giriş ücretini düşer (turnuva masasıysa turnuvayı doğrular)
+     soloHand: her el bitince sunucu kendi gördüğü sonuca göre çip, XP, görev, sıralama ve turnuvayı işler
+     soloEnd: masa bitmeden kapanırsa (oyuncu kalktı) giriş ücreti yanar, sunucu kapandıysa iade edilir */
+  const tKey = (t) => `${t.id}:${t.key}:${t.stage}`;
+  function soloStart(b, code) {
+    return locked(String(b.uid || ''), async () => {
+      const a = await authed(b);
+      if (a.err) return a.err;
+      const p = a.rec.prof, m = a.rec.meta, o = b.options || {}, t = now();
+      let botNames = null, paid = 0, stake = 0, table = -1, options;
+      if (o.tourney) {
+        if (!p.tourney || String(o.tourney) !== tKey(p.tourney)) return fail(409, 'Turnuva masası bulunamadı. Turnuva menüsünden yeniden başlat.', { profile: view(a.rec) });
+        const d = P.tourneyDef(p.tourney.id) || {};
+        botNames = P.tourneyOpponents(p.tourney);
+        options = { rounds: d.rounds || 3, turnTime: 0, yardimli: o.yardimli !== false, hazard: !!d.hazard, stake: 0, table: -1, tourney: tKey(p.tourney) };
+      } else {
+        stake = num(o.stake, 0, 1e9); table = num(o.table, -1, 20);
+        options = { rounds: o.rounds || 5, turnTime: 0, yardimli: o.yardimli !== false, hazard: !!o.hazard, stake, table };
+      }
+      if (p.activeMatch) P.abandonMatch(p);   // yarım kalan eski maç
+      if (stake) {
+        const err = P.stakeError(p, stake, table);
+        if (err) return fail(409, err, { profile: view(a.rec) });
+        paid = P.beginMatch(p, stake, code);
+        m.matchAt = t;
+      }
+      m.solo = stake ? code : '';
+      m.soloT = o.tourney ? code : '';
+      save(a.rec);
+      return ok({ profile: view(a.rec), paid, botNames, options });
+    });
+  }
+  function soloHand(uid, code, s) {
+    return locked(uid, async () => {
+      const rec = await load(uid);
+      if (!rec || rec.movedTo) return null;
+      const p = rec.prof, m = rec.meta, t = now(), g = s.game, r = g.result, me = 0;
+      const done = [];
+      const tr = (ev, n) => { for (const d of P.track(p, ev, n, t) || []) done.push(d.text); };
+      const hzHits = g.hazard ? g.hazard.hits.filter((x) => x.seat === me).length : 0;
+      const h = P.handDone(p, r.winner === me, hzHits * P.WEEK_POINTS.hazardHit);
+      const reward = { xp: h.xp, levelUps: h.levelUps.slice(), won: r.winner === me, match: null, points: h.points, tourney: null };
+      tr('hand', 1);
+      if (r.winner === me) tr('handWin', 1);
+      if (hzHits) tr('hazardHit', hzHits);
+      if (s.status === 'matchEnd') {
+        const mine = m.solo === code && p.activeMatch;
+        if (!mine && !s.options.tourney) {
+          const pts = P.WEEK_POINTS.match + (Math.min(...s.totals) === s.totals[me] ? P.WEEK_POINTS.matchWin : 0);
+          P.addWeekPoints(p, pts, t); reward.points += pts;
+        }
+        const mm = mine ? P.settleMatch(p, { totals: s.totals, me, esli: !!s.options.esli, hazard: s.options.hazard ? (r.hazard || (g.hazard && g.hazard.mult) || 1) : 0 }) : null;
+        if (mm) { reward.match = mm; reward.xp += mm.xp; reward.levelUps.push(...mm.levelUps); reward.points += mm.points; }
+        if (m.solo === code) m.solo = '';
+        const iWon = mm ? !!mm.won : Math.min(...s.totals) === s.totals[me];
+        tr('match', 1);
+        if (iWon) { tr('matchWin', 1); if (s.options.hazard) tr('hazardWin', 1); }
+        if (m.soloT === code && s.options.tourney && p.tourney && s.options.tourney === tKey(p.tourney)) {
+          reward.tourney = P.tourneyFinish(p, s.totals, t, P.seeded(crypto.randomInt(0, 2 ** 32)));
+          if (reward.tourney) reward.points += reward.tourney.points;
+          if (reward.tourney && (reward.tourney.advanced || (reward.tourney.finished && reward.tourney.place === 1))) tr('tourneyStage', 1);
+        }
+        if (m.soloT === code) m.soloT = '';
+      }
+      const badges = (P.checkBadges(p, t) || []).map((x) => ({ name: x.name, gems: x.gems }));
+      save(rec);
+      return { reward, missions: done, badges, profile: view(rec) };
+    });
+  }
+  function soloEnd(uid, code, refund) {
+    return locked(uid, async () => {
+      const rec = await load(uid);
+      if (!rec || rec.movedTo) return null;
+      const p = rec.prof, m = rec.meta;
+      let n = 0;
+      if (m.solo === code && p.activeMatch) n = refund ? P.refundMatch(p) : -P.abandonMatch(p);
+      if (m.solo === code) m.solo = '';
+      if (m.soloT === code) m.soloT = '';
+      save(rec);
+      return n;
+    });
+  }
+
   // Hesabı silme (oyunda Ayarlar > Hesabımı sil): kayıt ve Google'a taşınmadan önceki misafir kaydı silinir
   function remove(b) {
     const uid = String(b.uid || '');
@@ -367,7 +451,7 @@ function create(opts = {}) {
   }
 
   return {
-    open, act, wheel, promo, adStart, adClaim, linkGoogle, remove, peek, flush,
+    open, act, wheel, promo, adStart, adClaim, linkGoogle, remove, peek, flush, soloStart, soloHand, soloEnd,
     info: () => ({ storage: store.kind, cached: cache.size, pending: dirty.size, error: lastError }),
   };
 }

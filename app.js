@@ -40,7 +40,7 @@
     del(k) { try { localStorage.removeItem(k); } catch {} },
   };
 
-  let conn = null, snap = null, pendingRender = false;
+  let conn = null, snap = null, pendingRender = false, soloWait = '', soloLate = '';
   let prof = null, reward = null, friendInfo = {}, friendsOpen = false, reqs = [], reqsSeen = 0;
   let rack = Array(SLOTS).fill(null), rackKey = '', selected = null, fresh = null, wantSlot = null;
   let lastEvent = 0, lastTurn = '', turnEnds = 0, shownResult = '', drag = null, toastTimer = null, audio = null;
@@ -374,6 +374,10 @@
 
     const rk = `${s.code}:${s.round}:${s.status}`;
     if (s.status === 'playing') { reward = null; if (shownResult) { shownResult = ''; closeSheet(); } }
+    else if (shownResult !== rk && s.solo && !(s.reward && s.reward.key === `${s.round}|${s.history.length}`) && soloLate !== rk) {
+      // sunucu el sonucunu hesaba yazarken kısa bir bekleme; gelmezse sonuç ödülsüz gösterilir
+      if (soloWait !== rk) { soloWait = rk; setTimeout(() => { soloLate = rk; if (snap && snap.solo && `${snap.code}:${snap.round}:${snap.status}` === rk) update(snap); }, 6000); }
+    }
     else if (shownResult !== rk) {
       shownResult = rk; settleRound();
       const fin = s.status === 'matchEnd';
@@ -872,6 +876,21 @@
   const closeSheet = () => { $('#overlay').hidden = true; friendsOpen = false; };
   const confirmSheet = (text, yes, fn) => sheet(`<p>${esc(text)}</p>`, [['Vazgeç', '', null], [yes, 'red', fn]]);
 
+  /* ---- gizlilik politikası oyunun içinde açılır, "Oyuna dön" ile kapanır */
+  function showPrivacy() {
+    let el = $('#privacyView');
+    if (!el) {
+      el = document.createElement('div');
+      el.id = 'privacyView';
+      el.innerHTML = '<iframe title="Gizlilik politikası" src="gizlilik.html"></iframe>';
+      document.body.appendChild(el);
+    }
+    el.hidden = false;
+  }
+  const hidePrivacy = () => { const el = $('#privacyView'); if (el) el.hidden = true; };
+  addEventListener('message', (e) => { if (e.data === 'okey:closePrivacy') hidePrivacy(); });
+  addEventListener('keydown', (e) => { if (e.key === 'Escape') hidePrivacy(); });
+
   function toast(text) {
     const t = $('#toast');
     t.textContent = text;
@@ -945,7 +964,11 @@
   $('#menuBtn').onclick = () => {
     const buttons = [['Kapat', 'gold', null], ['Kurallar', '', () => sheet(RULES, [['Kapat', 'gold', null]])]];
     if (snap.status !== 'playing') buttons.push(['Sonuçlar', '', showResult]);
-    if (conn && !conn.online) buttons.push(['Ara ver', '', () => { conn.close(); conn = null; rackKey = ''; lastEvent = 0; shownResult = ''; show('menu'); }]);
+    if (conn && (!conn.online || snap.solo) && snap.status !== 'matchEnd') buttons.push(['Ara ver', '', () => {
+      // sunucudaki botlu masa da beklemeye alınır: telefon ayrılınca botlar durur
+      if (snap.solo) { const ss = store.get('okey.session'); if (ss) store.set('okey.solo', { code: ss.code, token: ss.token, options: snap.options }); store.del('okey.session'); }
+      conn.close(); conn = null; snap = null; rackKey = ''; lastEvent = 0; shownResult = ''; show('menu');
+    }]);
     const fee = prof && prof.activeMatch && snap.status !== 'matchEnd' ? ` ${P.fmt(prof.activeMatch.paid)} çip giriş ücretin yanar.` : '';
     const tour = snap.options.tourney && prof && prof.tourney && snap.status !== 'matchEnd' ? ' Turnuvadan çekilmiş sayılırsın, giriş ücreti iade edilmez.' : '';
     buttons.splice(1, 0, [soundOn ? 'Sesi kapat' : 'Sesi aç', '', toggleSound]);
@@ -1146,7 +1169,7 @@
     $('#dailyDot').hidden = !P.dailyStatus(prof, Date.now()).ready;
     paintAdDot();
     $('#friendDot').hidden = !(reqs.length || Object.values(friendInfo).some((f) => f && f.room));
-    const saved = store.get('okey.local'), so = (saved && saved.options) || {};
+    const saved = savedGame(), so = (saved && saved.options) || {};
     $('#modeClassic').classList.toggle('resume', !!saved && !so.hazard && !so.tourney);
     $('#modeHazard').classList.toggle('resume', !!saved && !!so.hazard && !so.tourney);
     P.weekRoll(prof, Date.now());
@@ -1333,7 +1356,7 @@
 
   /* maç ekonomisi */
   function economy(s) {
-    if (!prof) return false;
+    if (!prof || s.solo) return false;   // sunucudaki botlu masada giriş ücretini sunucu düşer
     const stake = (s.options && s.options.stake) || 0;
     if (s.status === 'lobby') {
       const err = stake && !prof.activeMatch ? P.stakeError(prof, stake, s.options.table) : '';
@@ -1357,6 +1380,19 @@
     const key = [snap.code, snap.round, snap.totals.join(','), snap.history.length].join('|');
     if (prof.lastHandKey === key) return;
     prof.lastHandKey = key;
+    if (snap.solo) {
+      // sunucudaki botlu masa: el sonucunu sunucu işledi, telefon yalnızca gösterir
+      const sr = snap.reward && snap.reward.key === `${snap.round}|${snap.history.length}` ? snap.reward : null;
+      store.set('okey.profile', prof);
+      if (!sr) { scheduleSync(1500); return; }
+      reward = JSON.parse(JSON.stringify(sr.reward));
+      for (const t of sr.missions || []) progQueue.push({ t: 'm', text: `Görev tamam: ${t}` });
+      for (const b of sr.badges || []) progQueue.push({ t: 'b', text: `Yeni rozet: ${b.name} · +${b.gems} Elmas` });
+      if (sr.profile && !actQ.length) adopt(sr.profile); else scheduleSync(300);
+      paintMissionDot();
+      setTimeout(flushProgress, 1200);
+      return;
+    }
     const hzHits = g.hazard ? g.hazard.hits.filter((x) => x.seat === g.me).length : 0;
     const h = P.handDone(prof, r.winner === g.me, hzHits * P.WEEK_POINTS.hazardHit);
     reward = { xp: h.xp, levelUps: h.levelUps.slice(), won: r.winner === g.me, match: null, points: h.points, tourney: null };
@@ -1387,7 +1423,7 @@
     if (m && m.entry) {
       const cls = m.net > 0 ? 'up' : m.net < 0 ? 'down' : '';
       const why = m.draw ? 'Berabere: giriş iade' : m.won ? (m.hazard ? `Kazandın · masa ×${m.hazard} ortalık` : `Kazandın · masa ×${P.WIN_X}`)
-        : m.place === 2 && !m.hazard ? '2. oldun: çipin korundu' : m.hazard ? `Kaybettin · masa ×${m.hazard} ortalık` : 'Kaybettin · masa ücreti';
+        : m.place === 2 && !m.hazard && !m.tied ? '2. oldun: çipin korundu' : m.tied ? 'İkinciler berabere: masa ücreti gitti' : m.hazard ? `Kaybettin · masa ×${m.hazard} ortalık` : 'Kaybettin · masa ücreti';
       rows.push(`<div class="rw ${cls}"><span>${why}</span><b>${m.net > 0 ? '+' : ''}${fmt(m.net)} çip</b></div>`);
     }
     rows.push(`<div class="rw"><span>Deneyim</span><b>+${reward.xp} XP</b></div>`);
@@ -1395,7 +1431,15 @@
     for (const lv of reward.levelUps) rows.push(`<div class="rw lvl"><span>Seviye atladın</span><b>${lv}. seviye · ${P.titleOf(lv)}</b></div>`);
     return `<div class="reward">${rows.join('')}</div>`;
   }
-  function roomGone() {
+  async function roomGone() {
+    const sess = store.get('okey.session'), was = snap;
+    if (sess && prof && !OFFLINE && (!was || was.solo)) {
+      // sunucudaki botlu masa kapandıysa (sunucu yeniden başladı) giriş ücretini sunucu iade eder
+      goHome();
+      const r = await serverCall('api/solo/gone', { code: sess.code });
+      if (r && r.refund) return toast(`Masa kapandı. ${fmt(r.refund)} çip giriş ücretin iade edildi.`);
+      if (was && was.solo) return toast('Masa artık yok.');
+    }
     let msg = 'Masa artık yok.';
     if (prof && prof.activeMatch) {
       const n = P.refundMatch(prof);
@@ -1447,7 +1491,7 @@
       $('#feeVal').textContent = fmt(sel.amt);
       $('#feeNote').textContent = `${prizeText(sel.amt)} · ${T.name} sınırı ${T.max === null ? fmt(T.entry) + '+' : fmt(T.entry) + ' – ' + fmt(T.max)}`;
     }
-    $('#resume').hidden = !store.get('okey.local');
+    $('#resume').hidden = !savedGame();
   }
   $('#stakes').addEventListener('click', (e) => {
     const b = e.target.closest('[data-stake]');
@@ -1498,20 +1542,52 @@
     connect(r.code, r.token);
   };
   $('#joinForm').onsubmit = (e) => { e.preventDefault(); joinCode($('#code').value); };
+  // Yarım kalan oyun: telefondaki botlu masa ya da beklemeye alınmış sunucu masası
+  const savedGame = () => store.get('okey.solo') || store.get('okey.local');
+  function dropPausedSolo() {
+    const ps = store.get('okey.solo');
+    if (!ps) return;
+    store.del('okey.solo');
+    post('api/cmd', { code: ps.code, token: ps.token, cmd: 'leave' });
+  }
+  // Botlu masa sunucuda açılır; sunucuya ulaşılamazsa telefonda açılır
+  let soloBusy = false;
+  async function startSolo(options, local) {
+    if (OFFLINE || !prof) { local(); return 'local'; }
+    if (soloBusy) return null;
+    soloBusy = true;
+    const slow = setTimeout(() => toast('Masa hazırlanıyor…'), 700);
+    try {
+      const r = await serverCall('api/solo', Object.assign({ name: myName(), level: myLevel(), pic: myPic(), options }, myLook()));
+      if (r && r.code && r.token) {
+        store.del('okey.local'); store.del('okey.rack');
+        unlockAudio();
+        connect(r.code, r.token);
+        if (r.paid) setTimeout(() => toast(`Giriş ücreti: ${fmt(r.paid)} çip`), 500);
+        return 'solo';
+      }
+      if (!r || r.retry || /ulaşılamadı/.test(r.error || '')) { toast('Sunucuya ulaşılamadı, masa telefonda açıldı.'); local(); return 'local'; }
+      toast(r.error || 'Masa açılamadı.');
+      return null;
+    } finally { clearTimeout(slow); soloBusy = false; }
+  }
   $('#practice').onclick = () => {
     const sel = stakeSel();
     const start = () => {
+      dropPausedSolo();
       if (prof.activeMatch) P.abandonMatch(prof);
       saveProfile();
       store.del('okey.local'); store.del('okey.rack');
-      localConn(myName(), null, sel);
+      startSolo({ yardimli: homeMode(), hazard: setupMode === 'hazard', stake: (sel && sel.amt) || 0, table: sel ? sel.t : -1, rounds: 5 }, () => localConn(myName(), null, sel));
     };
-    const saved = store.get('okey.local');
+    const saved = savedGame();
     if (saved && saved.options && saved.options.tourney && prof.tourney) confirmSheet('Yarım kalan turnuva masan silinecek. Turnuva menüsünden masayı yeniden başlatabilirsin. Devam edilsin mi?', 'Yeni oyun', start);
     else if (saved) confirmSheet('Yarım kalan oyun silinip yenisi başlasın mı? Ödediğin giriş ücreti yanar.', 'Yeni oyun', start);
     else start();
   };
   $('#resume').onclick = () => {
+    const ps = store.get('okey.solo');
+    if (ps) { store.del('okey.solo'); return connect(ps.code, ps.token); }
     const saved = store.get('okey.local');
     if (saved) localConn(myName(), saved);
   };
@@ -1571,7 +1647,7 @@
     return one(-1, avatar(prof.name, 0, -1), 'Baş harfim') + AV_ART.map((x, k) => one(k, avatar('', 0, k), x[0])).join('');
   }
   function logout() {
-    store.del('okey.profile'); store.del('okey.local'); store.del('okey.session'); store.del('okey.rack'); store.del('okey.stake'); store.del('okey.key'); store.del('okey.q'); actQ = [];
+    store.del('okey.profile'); store.del('okey.local'); store.del('okey.solo'); store.del('okey.session'); store.del('okey.rack'); store.del('okey.stake'); store.del('okey.key'); store.del('okey.q'); actQ = [];
     prof = null; friendInfo = {};
     show('login');
   }
@@ -1681,7 +1757,7 @@
   async function presence() {
     if (OFFLINE || !prof) return;
     P.weekRoll(prof, Date.now());
-    const r = await post('api/presence', { uid: prof.uid, key: acctKey(), name: prof.name, level: myLevel(), pic: myPic(), week: prof.week, code: conn && conn.online && snap && snap.code ? snap.code : '', friends: prof.friends.map((f) => f.uid) });
+    const r = await post('api/presence', { uid: prof.uid, key: acctKey(), name: prof.name, level: myLevel(), pic: myPic(), week: prof.week, code: conn && conn.online && snap && snap.code && !snap.solo ? snap.code : '', friends: prof.friends.map((f) => f.uid) });
     if (!r || r.error) return;
     if (r.rank) {
       if (prof.weekRank && r.rank < prof.weekRank) banner(`Sıralamada yükseldin: ${r.rank}. sıra`, 'up');
@@ -2328,8 +2404,7 @@
       confirmSheet(prof.provider === 'google' ? 'Çıkış yapınca bu cihazdan çıkarsın. Hesabın sunucuda durur, Google ile tekrar girebilirsin.'
         : 'Misafir hesaptan çıkınca bu hesaba bir daha giremezsin; çiplerin ve seviyen kaybolur. Önce profilinden Google\'a bağlaman önerilir. Emin misin?', 'Çık', logout);
     };
-    $('#privacyLink').href = SITE + 'gizlilik';
-    $('#privacyLink').onclick = (e) => { open(false); if (NATIVE) { e.preventDefault(); window.open(SITE + 'gizlilik', '_system'); } };
+    $('#privacyLink').onclick = (e) => { e.preventDefault(); open(false); showPrivacy(); };
     $('#deleteBtn').onclick = (e) => {
       e.stopPropagation(); open(false);
       if (!prof) return;
@@ -2424,7 +2499,7 @@
         ${tourneyLadder(t.stage)}
         <p class="note sm">Masandaki rakipler</p><div class="opps">${opp}</div>
         <div class="tprizes"><small>Final ödülleri</small>${prizes}</div>`,
-      [['Kapat', '', null], ['Çekil', 'red', () => confirmSheet('Turnuvadan çekilirsen giriş ücretin iade edilmez.', 'Çekil', () => { P.tourneyAbandon(prof); const sv = store.get('okey.local'); if (sv && sv.options && sv.options.tourney) store.del('okey.local'); saveProfile(); toast('Turnuvadan çekildin'); })],
+      [['Kapat', '', null], ['Çekil', 'red', () => confirmSheet('Turnuvadan çekilirsen giriş ücretin iade edilmez.', 'Çekil', () => { P.tourneyAbandon(prof); const sv = store.get('okey.local'); if (sv && sv.options && sv.options.tourney) store.del('okey.local'); const ps = store.get('okey.solo'); if (ps && ps.options && ps.options.tourney) dropPausedSolo(); saveProfile(); toast('Turnuvadan çekildin'); })],
         ['Masaya otur', 'gold', resumeTourney]], 'tsheet');
       return;
     }
@@ -2462,18 +2537,20 @@
     const d = P.tourneyDef(t.id);
     if (conn) conn.close();
     conn = null; snap = null; rackKey = ''; lastEvent = 0; shownResult = ''; selected = null;
-    store.del('okey.local'); store.del('okey.rack');
+    store.del('okey.local'); store.del('okey.rack'); dropPausedSolo();
     if (prof.activeMatch) P.abandonMatch(prof);
     unlockAudio();
-    localConn(myName(), null, null, {
+    const local = () => localConn(myName(), null, null, {
       options: { rounds: d.rounds, turnTime: 0, yardimli: homeMode(), hazard: !!d.hazard, stake: 0, table: -1, tourney: tourneyMatchKey(t) },
       botNames: P.tourneyOpponents(t),
     });
-    banner(`${d.name} · ${P.T_STAGES[t.stage]} başladı`, 'cup');
+    startSolo({ yardimli: homeMode(), tourney: tourneyMatchKey(t) }, local).then((how) => { if (how) banner(`${d.name} · ${P.T_STAGES[t.stage]} başladı`, 'cup'); });
   }
   function resumeTourney() {
     const t = prof && prof.tourney;
     if (!t) return;
+    const ps = store.get('okey.solo');
+    if (ps && ps.options && ps.options.tourney === tourneyMatchKey(t)) { store.del('okey.solo'); return connect(ps.code, ps.token); }
     const saved = store.get('okey.local');
     if (saved && saved.options && saved.options.tourney === tourneyMatchKey(t)) localConn(myName(), saved);
     else startTourneyStage();
