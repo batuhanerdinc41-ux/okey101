@@ -106,6 +106,8 @@ const ACTIONS = {
     return P.addFriend(p, { uid, name: f.name, fc: P.friendCode(uid) });
   },
   removeFriend: (p, a) => P.removeFriend(p, String(a[0] || '')),
+  block: (p, a) => P.block(p, String(a[0] || '').slice(0, 9), String(a[1] || '').slice(0, 30)),
+  unblock: (p, a) => P.unblock(p, String(a[0] || '').slice(0, 9)),
   setName(p, a) { const n = P.cleanName(a[0]); if (n) p.name = n; return !!n; },
   setPic(p, a) { p.pic = P.cleanPic(a[0]); return true; },
   gift(p, a) {                                  // masada hediye: yalnızca çip düşer
@@ -219,7 +221,7 @@ function create(opts = {}) {
         }
         const a = await authed(b);
         if (a.err) return a.err;
-        return ok({ profile: view(a.rec) });
+        return ok({ profile: view(a.rec), admin: isAdmin(a.rec.prof) || undefined });
       }
       // Telefon eski anahtarla geldi ama kayıt yok (sunucu kaydı silinmiş ya da veritabanı değişmiş):
       // boş hesap açma, telefon anahtarı silip ilerlemesiyle yeniden açsın
@@ -485,6 +487,53 @@ function create(opts = {}) {
   }
 
   // Sıralama ve arkadaş listesi için: anahtar doğruysa sunucudaki profili verir
+  /* Şikayetler: oyuncu başka bir oyuncuyu ya da mesajını bildirir. Son 500 şikayet "reports" kaydında durur.
+     Yönetici (ADMIN_EMAIL ya da CONTACT_EMAIL ile Google'dan giren hesap) oyunun Ayarlar menüsünden görür. */
+  const reportTries = new Map();
+  let reportLock = Promise.resolve();
+  const ADMIN = String(env.ADMIN_EMAIL || env.CONTACT_EMAIL || '').trim().toLowerCase();
+  const isAdmin = (prof) => !!ADMIN && prof && prof.provider === 'google' && String(prof.email || '').trim().toLowerCase() === ADMIN;
+  const REASONS = { kufur: 'Küfür / hakaret', taciz: 'Taciz / rahatsız etme', hile: 'Hile şüphesi', isim: 'Uygunsuz isim', diger: 'Diğer' };
+  function withReports(fn) {
+    const run = reportLock.then(async () => { const list = (await store.get('reports')) || []; const r = await fn(list); return r; });
+    reportLock = run.catch(() => {});
+    return run;
+  }
+  function report(b) {
+    return locked(String(b.uid || ''), async () => {
+      const a = await authed(b);
+      if (a.err) return a.err;
+      const t = now(), tries = (reportTries.get(a.rec.uid) || []).filter((x) => t - x < 600000);
+      if (tries.length >= 6) return fail(429, 'Çok fazla şikayet gönderdin. Biraz sonra tekrar dene.');
+      const fc = String(b.fc || '').slice(0, 9);
+      if (!/^[A-Z0-9]{4}-[A-Z0-9]{4}$/.test(fc) || fc === a.rec.prof.fc) return fail(400, 'Bu oyuncu şikayet edilemiyor.');
+      tries.push(t);
+      reportTries.set(a.rec.uid, tries);
+      const clip = (s, n) => String(s || '').replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, n);
+      const item = {
+        id: crypto.randomBytes(6).toString('hex'), at: t,
+        from: { uid: a.rec.uid, name: clip(a.rec.prof.name, 30), fc: a.rec.prof.fc },
+        target: { fc, name: clip(b.name, 30) },
+        reason: REASONS[b.reason] ? b.reason : 'diger', text: clip(b.text, 160), note: clip(b.note, 200), room: clip(b.room, 12),
+      };
+      await withReports(async (list) => { list.push(item); while (list.length > 500) list.shift(); await store.set('reports', list); });
+      return ok({ ok: true });
+    });
+  }
+  function reports(b) {
+    return locked(String(b.uid || ''), async () => {
+      const a = await authed(b);
+      if (a.err) return a.err;
+      if (!isAdmin(a.rec.prof)) return fail(403, 'Bu bölüm yalnızca yönetici içindir.');
+      const del = String(b.remove || '');
+      const list = await withReports(async (l) => {
+        if (del) { const n = l.length; const k = l.filter((x) => x.id !== del); if (k.length !== n) await store.set('reports', k); return k; }
+        return l;
+      });
+      return ok({ reports: list.slice().reverse().map((x) => Object.assign({ reasonText: REASONS[x.reason] || 'Diğer' }, x)) });
+    });
+  }
+
   async function peek(uid, k) {
     if (!UID_RE.test(String(uid || '')) || !k) return null;
     try {
@@ -494,7 +543,8 @@ function create(opts = {}) {
   }
 
   return {
-    open, act, wheel, promo, adStart, adClaim, linkGoogle, remove, peek, flush, soloStart, soloHand, soloEnd, buy, acctTag, buyReady: () => !!play,
+    open, act, wheel, promo, adStart, adClaim, linkGoogle, remove, peek, flush, soloStart, soloHand, soloEnd, buy, report, reports, acctTag, buyReady: () => !!play,
+    admin: async (uid, k) => { const p = await peek(uid, k); return isAdmin(p); },
     info: () => ({ storage: store.kind, cached: cache.size, pending: dirty.size, error: lastError }),
   };
 }

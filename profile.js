@@ -14,6 +14,7 @@
   const RESCUE_CHIPS = 2500;
   const WHEEL_GAP = 24 * HOUR;       // çark 24 saatte bir
   const MAX_FRIENDS = 50;
+  const MAX_BLOCK = 100, FC_RE = /^[A-Z0-9]{4}-[A-Z0-9]{4}$/;
   const ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 
   // Masalar: giriş ücreti = aralığın alt sınırı. max: bu çipin üstündekiler "fazla iyi" sayılır (null = sınırsız).
@@ -249,7 +250,7 @@
     const id = uid || newUid();
     return {
       v: 1, uid: id, fc: friendCode(id), name: cleanName(name) || 'Oyuncu', provider, email,
-      xp: 0, chips: START_CHIPS, friends: [],
+      xp: 0, chips: START_CHIPS, friends: [], blocked: [],
       stats: { matches: 0, wins: 0, hands: 0, handWins: 0, opens: 0, pairsOpens: 0, hazardOpens: 0, hazardHits: 0, hazardWins: 0, gifts: 0, chats: 0, missions: 0, bestStreak: 0, maxChips: 0 },
       lastDaily: 0, streak: 0, rescueAt: 0, lastWheel: 0, promos: [], activeMatch: null, lastHandKey: '', created: Date.now(),
       week: { key: weekKey(Date.now()), pts: 0 }, weekPrev: null, weekRank: 0, tourney: null, tourneyLast: null, tourneyWeek: '', sound: true, pic: -1,
@@ -265,6 +266,7 @@
     out.stats = Object.assign(base.stats, p.stats || {});
     for (const k of Object.keys(out.stats)) out.stats[k] = Math.max(0, Math.floor(Number(out.stats[k]) || 0));
     out.friends = Array.isArray(p.friends) ? p.friends.slice(0, MAX_FRIENDS) : [];
+    out.blocked = Array.isArray(p.blocked) ? p.blocked.filter((b) => b && FC_RE.test(String(b.fc))).map((b) => ({ fc: String(b.fc), name: cleanName(b.name) || 'Oyuncu' })).slice(0, MAX_BLOCK) : [];
     out.chips = p.chips === undefined ? base.chips : Math.max(0, Math.floor(Number(p.chips) || 0));
     out.xp = Math.max(0, Math.floor(Number(p.xp) || 0));
     out.lastWheel = Math.max(0, Number(p.lastWheel) || 0);
@@ -717,6 +719,22 @@
     return true;
   }
   const removeFriend = (p, uid) => { p.friends = p.friends.filter((x) => x.uid !== uid); };
+  // Engellenen oyuncular: arkadaş kodlarıyla tutulur, mesajları bu oyuncuya gösterilmez
+  function block(p, fc, name) {
+    fc = String(fc || '');
+    if (!FC_RE.test(fc) || fc === p.fc) return false;
+    if (!Array.isArray(p.blocked)) p.blocked = [];
+    if (p.blocked.some((b) => b.fc === fc)) return false;
+    if (p.blocked.length >= MAX_BLOCK) p.blocked.shift();
+    p.blocked.push({ fc, name: cleanName(name) || 'Oyuncu' });
+    return true;
+  }
+  function unblock(p, fc) {
+    const n = (p.blocked || []).length;
+    p.blocked = (p.blocked || []).filter((b) => b.fc !== fc);
+    return p.blocked.length !== n;
+  }
+  const isBlocked = (p, fc) => !!fc && !!p && Array.isArray(p.blocked) && p.blocked.some((b) => b.fc === fc);
 
   function duration(ms) {
     const m = Math.ceil(ms / 60000);
@@ -727,7 +745,7 @@
   return {
     START_CHIPS, RESCUE_BELOW, WHEEL, WHEEL_W, STAKES, GIFTS, TITLES, tierFor, clampStake, feeMax, dailyReward, need, levelInfo, titleOf, stakeOf, fmt, friendCode, normCode, newUid, cleanName,
     newProfile, normalize, addXp, stakeStatus, stakeError, bestStake, wheelPick, wheelStatus, wheelSpin, beginMatch, refundMatch, abandonMatch, settleMatch, matchOutcome, WIN_X, handDone,
-    dailyStatus, claimDaily, rescueStatus, claimRescue, redeemPromo, promoKey, AD_REWARD, AD_DAILY, AD_WATCH, adStatus, claimAd, seeded, PIC_COUNT, cleanPic, addFriend, removeFriend, duration,
+    dailyStatus, claimDaily, rescueStatus, claimRescue, redeemPromo, promoKey, AD_REWARD, AD_DAILY, AD_WATCH, adStatus, claimAd, seeded, PIC_COUNT, cleanPic, addFriend, removeFriend, block, unblock, isBlocked, MAX_BLOCK, duration,
     WHEEL_GEM, WHEEL_CHIPS, dayNo, dayLeft, loginGems, loginCheck, RACKS, FRAMES, GEM_PACKS, CHIP_PACKS, shopItem, owns, buyItem, equip, ownedCount,
     MISSIONS, MISSION_BONUS_GEMS, missionsFor, missionRoll, missionView, claimMission, track, BADGES, BADGE_IDS, badgeDef, checkBadges, showBadges, cleanBadges, cleanFrame,
     WEEK_POINTS, WEEK_REWARDS, WEEK_MAX, weekStart, weekKey, weekLeft, weekRoll, addWeekPoints, weeklyReward, claimWeekly, rankBoard,

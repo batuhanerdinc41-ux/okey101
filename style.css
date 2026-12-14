@@ -1735,3 +1735,19 @@ footer.mine #rack[data-th]:not([data-th="ceviz"]) { box-shadow: inset 0 2px 0 rg
 .pchip i:nth-child(1) { bottom: 0; } .pchip i:nth-child(2) { bottom: 7px; } .pchip i:nth-child(3) { bottom: 14px; }
 .chippack.hot .pchip { animation: gemTw 3.2s ease-in-out infinite; }
 .chippack .btn.gold { opacity: 1; }
+
+/* v20: engelleme ve şikayet */
+.setline { display: block; width: 100%; margin-top: 6px; padding: 8px 10px; border-radius: 10px; border: 1px solid var(--line); background: rgba(255,255,255,.04); color: var(--text, #eee); font: inherit; font-size: 13px; text-align: left; cursor: pointer; }
+.setline:active { transform: translateY(1px); }
+.msg.act { cursor: pointer; }
+.pc-mod { margin-top: 6px; }
+.pc-mod .btn { font-size: 13px; opacity: .9; }
+.rp-quote { font-style: italic; opacity: .85; overflow-wrap: anywhere; margin: 2px 0 6px; }
+.rp-reasons { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 6px; text-align: left; }
+.rp-reasons label { display: flex; gap: 6px; align-items: center; padding: 6px 8px; border: 1px solid var(--line); border-radius: 9px; font-size: 13px; cursor: pointer; }
+#rpNote { width: 100%; box-sizing: border-box; border-radius: 9px; border: 1px solid var(--line); background: rgba(0,0,0,.25); color: inherit; font: inherit; font-size: 14px; padding: 6px 8px; resize: none; }
+.blist { display: flex; flex-direction: column; gap: 6px; text-align: left; max-height: 52vh; overflow: auto; }
+.brow { display: flex; align-items: center; gap: 8px; padding: 7px 9px; border: 1px solid var(--line); border-radius: 10px; }
+.brow > b, .brow > div { flex: 1 1 auto; min-width: 0; }
+.brow small { opacity: .7; }
+.rprow p { margin: 2px 0; font-size: 13px; }

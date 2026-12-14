@@ -8,6 +8,26 @@
 
   const prof = () => (node ? require('./profile.js') : root.OkeyProfile);
   const BOT_NAMES = ['Ayşe', 'Mehmet', 'Zeynep', 'Kemal'];
+  /* Basit Türkçe küfür süzgeci: harfler sadeleştirilir (ı→i, ş→s, 4→a, tekrarlar tek harf),
+     kelime ya da kelime başı eşleşirse yıldızlanır. */
+  const BAD_EXACT = ['am', 'amk', 'amq', 'aq', 'mk', 'oc', 'oc', 'pic', 'got', 'gotu', 'gotun', 'sik', 'sic', 'yarak', 'yarrak', 'ibne', 'bok', 'sg', 'siktir', 'siktim', 'siktin', 'pezo', 'salak', 'aptal'];
+  const BAD_START = ['amin', 'amina', 'aminak', 'amcik', 'amcig', 'amq', 'orospu', 'orosbu', 'orsp', 'siktir', 'siktig', 'sikeyim', 'sikerim', 'sikim', 'sikik', 'yarrag', 'yarag',
+    'yarak', 'yarrak', 'pezeven', 'kahpe', 'gavat', 'surtuk', 'serefsiz', 'pic', 'ibne', 'gotver', 'gotlek', 'anan', 'avradin', 'bacini', 'kaltak', 'dalyarak',
+    'dallama', 'yavsak', 'pust', 'godos', 'kerhane', 'fahise', 'gerizekal', 'haysiyetsiz', 'babani'];
+  const fold = (w) => w.toLocaleLowerCase('tr').replace(/[ıİ]/g, 'i').replace(/ş/g, 's').replace(/ç/g, 'c').replace(/ğ/g, 'g').replace(/ö/g, 'o').replace(/ü/g, 'u').replace(/â/g, 'a')
+    .replace(/4/g, 'a').replace(/1/g, 'i').replace(/3/g, 'e').replace(/0/g, 'o').replace(/\$/g, 's').replace(/q/g, 'k').replace(/[^a-z]/g, '').replace(/(.)\1+/g, '$1');
+  const BAD_E = new Set(BAD_EXACT.map(fold)), BAD_S = [...new Set(BAD_START.map(fold))].filter((x) => x.length >= 3);
+  const SAFE_S = new Set(['amin', 'amir', 'amil', 'pikap', 'analiz', 'ananas', 'anane', 'malum']);
+  function isBad(word) {
+    const f = fold(word);
+    if (!f) return false;
+    if (BAD_E.has(f)) return true;
+    if (SAFE_S.has(f) || /^(amir|amil|analiz|ananas|anane)/.test(f)) return false;
+    return BAD_S.some((b) => f.startsWith(b));
+  }
+  function cleanChat(text) {
+    return String(text || '').replace(/[^\s]+/g, (w) => (isBad(w) ? '*'.repeat(Math.min(Math.max(w.length, 3), 8)) : w));
+  }
   const clean = (name) => String(name || '').replace(/[<>&"'\\\u0000-\u001f]/g, '').trim().slice(0, 14) || 'Oyuncu';
 
   // Botların seviyesi isimden sabit türetilir (her açılışta aynı görünür)
@@ -248,12 +268,12 @@
 
     chat(seat, text, channel) {
       const s = this.seats[seat];
-      text = String(text || '').replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, 120);
+      text = cleanChat(String(text || '').replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, 120));
       const now = Date.now();
       if (!s || !text || now - (s.lastChat || 0) < 250) return;
       s.lastChat = now;
       const team = this.options.esli && channel === 'team';
-      this.chatLog.push({ n: ++this.chatSeq, seat, name: s.name, text, ch: team ? 'team' : 'all', team: seat % 2, fr: s.bot ? botFrame(s.name) : (s.fr || 'sade') });
+      this.chatLog.push({ n: ++this.chatSeq, seat, name: s.name, fc: s.bot ? '' : (s.fc || ''), text, ch: team ? 'team' : 'all', team: seat % 2, fr: s.bot ? botFrame(s.name) : (s.fr || 'sade') });
       if (this.chatLog.length > 40) this.chatLog.shift();
       this.changed();
     }
@@ -357,6 +377,8 @@
     destroy() { clearTimeout(this.timer); }
   }
 
+  Room.cleanChat = cleanChat;
+  Room.isBad = isBad;
   if (node) module.exports = Room;
   else root.OkeyRoom = Room;
 })(typeof self !== 'undefined' ? self : this);

@@ -321,7 +321,7 @@ async function handle(req, res) {
       return json(res, r.status, r.body);
     }
     // Hesap: aç / işlemleri uygula / çark / kod / reklam
-    const ACCOUNT_API = { '/api/account': 'open', '/api/act': 'act', '/api/wheel': 'wheel', '/api/promo': 'promo', '/api/ad/start': 'adStart', '/api/ad/claim': 'adClaim', '/api/account/delete': 'remove', '/api/buy': 'buy' };
+    const ACCOUNT_API = { '/api/account': 'open', '/api/act': 'act', '/api/wheel': 'wheel', '/api/promo': 'promo', '/api/ad/start': 'adStart', '/api/ad/claim': 'adClaim', '/api/account/delete': 'remove', '/api/buy': 'buy', '/api/report': 'report', '/api/reports': 'reports' };
     if (ACCOUNT_API[url.pathname]) {
       try {
         const ip = String(req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0].trim();

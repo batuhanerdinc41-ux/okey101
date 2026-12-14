@@ -7,7 +7,7 @@
   const P = Object.assign({}, P0);
   const ALWAYS = new Set(['track', 'handDone', 'addWeekPoints']);
   for (const name of ['claimDaily', 'claimRescue', 'loginCheck', 'checkBadges', 'weekRoll', 'claimWeekly', 'buyItem', 'equip', 'claimMission', 'track', 'handDone',
-    'addWeekPoints', 'beginMatch', 'refundMatch', 'abandonMatch', 'settleMatch', 'tourneyAbandon', 'addFriend', 'removeFriend']) {
+    'addWeekPoints', 'beginMatch', 'refundMatch', 'abandonMatch', 'settleMatch', 'tourneyAbandon', 'addFriend', 'removeFriend', 'block', 'unblock']) {
     P[name] = (p, ...args) => {
       const r = P0[name](p, ...args);
       if (p && p === prof && (ALWAYS.has(name) || (r && !(Array.isArray(r) && !r.length)))) record(name, args);
@@ -203,6 +203,7 @@
       const r = await post(batch.length ? 'api/act' : 'api/account', { uid, key, acts: batch });
       if (!prof || prof.uid !== uid) return;
       if (!r.profile) { acctFail(r); return; }
+      if (!batch.length) setAdmin(!!r.admin);
       if (r.key) store.set('okey.key', { uid, key: r.key });
       acct.ready = true; acct.fails = 0;
       actQ = actQ.slice(batch.length);
@@ -1038,11 +1039,11 @@
     if (!esli) chatCh = 'all';
     for (const b of document.querySelectorAll('#chatTabs button')) b.classList.toggle('on', b.dataset.ch === chatCh);
     $('#chatInput').placeholder = chatCh === 'team' ? 'Takımına yaz…' : 'Herkese yaz…';
-    const shown = list.filter((m) => (m.ch || 'all') === chatCh);
+    const shown = list.filter((m) => (m.ch || 'all') === chatCh && !(prof && P0.isBlocked(prof, m.fc)));
     const log = $('#chatLog');
     const atBottom = log.scrollHeight - log.scrollTop - log.clientHeight < 40;
     log.innerHTML = shown.length
-      ? shown.map((m) => `<div class="msg fr-${esc(m.fr || 'sade')}${m.seat === snap.me ? ' me' : ''}${m.ch === 'team' ? ' team' : ''}"><small>${m.ch === 'team' ? 'Takım · ' : ''}${esc(m.name)}</small>${esc(m.text)}</div>`).join('')
+      ? shown.map((m) => `<div class="msg fr-${esc(m.fr || 'sade')}${m.seat === snap.me ? ' me' : ''}${m.ch === 'team' ? ' team' : ''}${m.fc && m.seat !== snap.me ? ' act" data-n="' + m.n : ''}"><small>${m.ch === 'team' ? 'Takım · ' : ''}${esc(m.name)}</small>${esc(m.text)}</div>`).join('')
       : `<p class="empty">${chatCh === 'team' ? 'Takım kanalı boş. Burayı sadece eşin görür.' : 'Henüz mesaj yok. İlk mesajı sen yaz!'}</p>`;
     if (atBottom || chatOpen) log.scrollTop = log.scrollHeight;
   }
@@ -1077,6 +1078,17 @@
   });
   $('#chatForm').onsubmit = (e) => { e.preventDefault(); sendChat($('#chatInput').value); };
   $('#chatPanel').addEventListener('pointerdown', (e) => e.stopPropagation());
+  // Başka oyuncunun mesajına dokununca: engelle ya da şikayet et
+  $('#chatLog').addEventListener('click', (e) => {
+    const el = e.target.closest('.msg.act[data-n]');
+    if (!el || !snap) return;
+    const m = (snap.chat || []).find((x) => String(x.n) === el.dataset.n);
+    if (!m || !m.fc) return;
+    sheet(`<h2>${esc(m.name)}</h2><p class="note rp-quote">“${esc(m.text)}”</p>
+      <div class="pc-acts"><button type="button" class="btn" data-act="pblock" data-fc="${esc(m.fc)}" data-name="${esc(m.name)}">🚫 Engelle</button>
+      <button type="button" class="btn" data-act="preport" data-fc="${esc(m.fc)}" data-name="${esc(m.name)}" data-n="${esc(String(m.n))}">⚑ Şikayet et</button></div>`,
+    [['Kapat', '', null]]);
+  });
 
   /* ---------- lobi ---------- */
   function renderLobby() {
@@ -1740,6 +1752,11 @@
     else if (a === 'gift') sendGift(b.dataset.to, b.dataset.id);
     else if (a === 'pfriend') addFriendCode(b.dataset.fc);
     else if (a === 'pgifts') giftSheet(Number(b.dataset.seat));
+    else if (a === 'pblock') blockPlayer(b.dataset.fc, b.dataset.name);
+    else if (a === 'punblock' || a === 'unblk') { P.unblock(prof, b.dataset.fc); saveProfile(); if (a === 'unblk') blockedSheet(); else { closeSheet(); toast('Engel kaldırıldı'); } if (snap) syncChat(snap.chat || []); }
+    else if (a === 'preport') reportSheet(b.dataset.fc, b.dataset.name, b.dataset.n);
+    else if (a === 'rpsend') sendReport(b);
+    else if (a === 'rpdel') adminReports(b.dataset.id);
   });
   $('#sheet').addEventListener('submit', async (e) => {
     if (e.target.id !== 'fAdd') return;
@@ -2221,7 +2238,11 @@
         <span class="pc-lv"><i>Seviye</i>${lv}</span>
         <small>${snap.totals[seat]} puan bu maçta${s.fc && !s.bot ? ` · kod ${esc(s.fc)}` : ''}</small></div></div>
       ${s.bd && s.bd.length ? `<div class="pc-badges">${badgeRow(s.bd)}</div>` : '<p class="note pc-nob">Henüz rozeti yok.</p>'}
-      <div class="pc-acts">${add}<button type="button" class="btn" data-act="pgifts" data-seat="${seat}">🎁 Hediye gönder</button></div>`,
+      <div class="pc-acts">${add}<button type="button" class="btn" data-act="pgifts" data-seat="${seat}">🎁 Hediye gönder</button></div>
+      ${!s.bot && s.fc ? `<div class="pc-acts pc-mod">${P0.isBlocked(prof, s.fc)
+        ? `<button type="button" class="btn" data-act="punblock" data-fc="${esc(s.fc)}">Engeli kaldır</button>`
+        : `<button type="button" class="btn" data-act="pblock" data-fc="${esc(s.fc)}" data-name="${esc(s.name)}">🚫 Engelle</button>`}
+        <button type="button" class="btn" data-act="preport" data-fc="${esc(s.fc)}" data-name="${esc(s.name)}">⚑ Şikayet et</button></div>` : ''}`,
     [['Kapat', '', null]], 'pcsheet');
   }
   async function addFriendCode(fc) {
@@ -2232,6 +2253,53 @@
     if (r.friend) { toast(P.addFriend(prof, r.friend) ? `${r.friend.name} arkadaş eklendi` : 'Zaten arkadaşsınız'); saveProfile(); }
     else if (r.already) toast('Zaten arkadaşsınız');
     else toast(`${r.name || 'Oyuncu'} adlı oyuncuya istek gönderildi.`);
+  }
+  /* ---------- engelleme ve şikayet ---------- */
+  function blockPlayer(fc, name) {
+    if (!prof || !fc) return;
+    confirmSheet(`${name || 'Bu oyuncu'} engellensin mi? Mesajlarını artık görmezsin. Ayarlar → Engellenenler'den kaldırabilirsin.`, 'Engelle', () => {
+      P.block(prof, fc, name); saveProfile();
+      if (snap) syncChat(snap.chat || []);
+      toast(`${name || 'Oyuncu'} engellendi`);
+    });
+  }
+  const REASONS = [['kufur', 'Küfür / hakaret'], ['taciz', 'Taciz / rahatsız etme'], ['hile', 'Hile şüphesi'], ['isim', 'Uygunsuz isim'], ['diger', 'Diğer']];
+  function reportSheet(fc, name, n) {
+    if (OFFLINE) return toast('Şikayet için online sürümde oyna.');
+    const m = n && snap ? (snap.chat || []).find((x) => String(x.n) === String(n)) : null;
+    sheet(`<h2>${esc(name || 'Oyuncu')} için şikayet</h2>
+      ${m ? `<p class="note rp-quote">“${esc(m.text)}”</p>` : ''}
+      <div class="rp-reasons" role="radiogroup" aria-label="Şikayet nedeni">${REASONS.map(([id, t], i) => `<label><input type="radio" name="rpr" value="${id}"${i ? '' : ' checked'}> ${t}</label>`).join('')}</div>
+      <textarea id="rpNote" maxlength="200" rows="2" placeholder="İstersen kısaca anlat (isteğe bağlı)"></textarea>
+      <div class="pc-acts"><button type="button" class="btn gold" data-act="rpsend" data-fc="${esc(fc)}" data-name="${esc(name || '')}" data-text="${esc(m ? m.text : '')}">Şikayeti gönder</button></div>
+      <p class="note">Şikayetin incelenir. Bu oyuncuyu ayrıca engelleyebilirsin.</p>`, [['Vazgeç', '', null]]);
+  }
+  async function sendReport(b) {
+    const r0 = document.querySelector('input[name="rpr"]:checked');
+    b.disabled = true;
+    const r = await post('api/report', { uid: prof.uid, key: acctKey(), fc: b.dataset.fc, name: b.dataset.name, text: b.dataset.text,
+      reason: r0 ? r0.value : 'diger', note: ($('#rpNote') || {}).value || '', room: (snap && snap.code) || '' });
+    if (r && r.ok) { closeSheet(); toast('Şikayetin alındı, teşekkürler'); return; }
+    b.disabled = false;
+    toast((r && r.error) || 'Şikayet şu an gönderilemedi. Biraz sonra tekrar dene.');
+  }
+  function blockedSheet() {
+    const list = (prof && prof.blocked) || [];
+    sheet(`<h2>Engellenenler</h2>${list.length ? `<div class="blist">${list.map((x) => `<div class="brow"><b>${esc(x.name)}</b><small>${esc(x.fc)}</small><button type="button" class="btn" data-act="unblk" data-fc="${esc(x.fc)}">Kaldır</button></div>`).join('')}</div>`
+      : '<p class="note">Engellediğin oyuncu yok. Bir oyuncuyu engellemek için masada adına ya da mesajına dokun.</p>'}`, [['Kapat', '', null]]);
+  }
+  let admin = false;
+  function setAdmin(on) { admin = on; const b = $('#reportsBtn'); if (b) b.hidden = !on; }
+  async function adminReports(remove) {
+    const r = await post('api/reports', { uid: prof.uid, key: acctKey(), remove: remove || '' });
+    if (!r || !r.reports) return toast((r && r.error) || 'Şikayetler açılamadı.');
+    const when = (t) => new Date(t).toLocaleString('tr-TR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+    sheet(`<h2>Şikayetler (${r.reports.length})</h2>${r.reports.length ? `<div class="blist rplist">${r.reports.map((x) => `<div class="brow rprow">
+        <div><b>${esc(x.target.name || '?')}</b> <small>${esc(x.target.fc)}</small> · <em>${esc(x.reasonText)}</em>
+        ${x.text ? `<p class="rp-quote">“${esc(x.text)}”</p>` : ''}${x.note ? `<p>${esc(x.note)}</p>` : ''}
+        <small>${when(x.at)} · şikayet eden: ${esc(x.from.name)} (${esc(x.from.fc)})${x.room ? ' · masa ' + esc(x.room) : ''}</small></div>
+        <button type="button" class="btn" data-act="rpdel" data-id="${esc(x.id)}">Tamam</button></div>`).join('')}</div>`
+      : '<p class="note">Bekleyen şikayet yok.</p>'}`, [['Kapat', '', null]]);
   }
   function giftSheet(seat) {
     const s = snap.seats[seat];
@@ -2481,6 +2549,8 @@
         : 'Misafir hesaptan çıkınca bu hesaba bir daha giremezsin; çiplerin ve seviyen kaybolur. Önce profilinden Google\'a bağlaman önerilir. Emin misin?', 'Çık', logout);
     };
     $('#privacyLink').onclick = (e) => { e.preventDefault(); open(false); showPrivacy(); };
+    $('#blockedBtn').onclick = (e) => { e.stopPropagation(); open(false); blockedSheet(); };
+    $('#reportsBtn').onclick = (e) => { e.stopPropagation(); open(false); adminReports(); };
     $('#deleteBtn').onclick = (e) => {
       e.stopPropagation(); open(false);
       if (!prof) return;
