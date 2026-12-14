@@ -1,0 +1,121 @@
+[
+  {
+    "name": "telefon-800x360",
+    "vw": [],
+    "screen": "800x360",
+    "wide": [],
+    "tiles": 22,
+    "overlap": 0,
+    "tw": "36px",
+    "Z": "1",
+    "W": "800px",
+    "H": "360px",
+    "scroll": false,
+    "lite": false,
+    "errs": [
+      "TypeError: Cannot read properties of null (reading 'clientWidth')"
+    ]
+  },
+  {
+    "name": "buyuk-yazi-692x320",
+    "vw": [],
+    "screen": "692x320",
+    "wide": [],
+    "tiles": 22,
+    "overlap": 0,
+    "tw": "36px",
+    "Z": "0.889",
+    "W": "778px",
+    "H": "360px",
+    "scroll": false,
+    "lite": false,
+    "errs": [
+      "TypeError: Cannot read properties of null (reading 'clientWidth')"
+    ]
+  },
+  {
+    "name": "kucuk-640x300",
+    "vw": [],
+    "screen": "640x300",
+    "wide": [],
+    "tiles": 22,
+    "overlap": 0,
+    "tw": "36px",
+    "Z": "0.833",
+    "W": "768px",
+    "H": "360px",
+    "scroll": false,
+    "lite": false,
+    "errs": [
+      "TypeError: Cannot read properties of null (reading 'clientWidth')"
+    ]
+  },
+  {
+    "name": "genis-915x412",
+    "vw": [],
+    "screen": "915x412",
+    "wide": [],
+    "tiles": 21,
+    "overlap": 0,
+    "tw": "43px",
+    "Z": "1",
+    "W": "915px",
+    "H": "412px",
+    "scroll": false,
+    "lite": false,
+    "errs": [
+      "TypeError: Cannot read properties of null (reading 'clientWidth')"
+    ]
+  },
+  {
+    "name": "dik-360x780",
+    "vw": [],
+    "screen": "360x780",
+    "wide": [],
+    "tiles": 21,
+    "overlap": 0,
+    "tw": "31px",
+    "Z": "1",
+    "W": "780px",
+    "H": "360px",
+    "scroll": false,
+    "lite": false,
+    "errs": [
+      "TypeError: Cannot read properties of null (reading 'clientWidth')"
+    ]
+  },
+  {
+    "name": "tablet-1280x800",
+    "vw": [],
+    "screen": "1280x800",
+    "wide": [],
+    "tiles": 21,
+    "overlap": 0,
+    "tw": "30px",
+    "Z": "1.7",
+    "W": "753px",
+    "H": "471px",
+    "scroll": false,
+    "lite": false,
+    "errs": [
+      "TypeError: Cannot read properties of null (reading 'clientWidth')"
+    ]
+  },
+  {
+    "name": "bilgisayar-1366x768",
+    "vw": [],
+    "screen": "1366x768",
+    "wide": [],
+    "tiles": 21,
+    "overlap": 0,
+    "tw": "33px",
+    "Z": "1.7",
+    "W": "804px",
+    "H": "452px",
+    "scroll": false,
+    "lite": false,
+    "errs": [
+      "TypeError: Cannot read properties of null (reading 'clientWidth')"
+    ]
+  }
+]
