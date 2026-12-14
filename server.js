@@ -8,6 +8,8 @@ const os = require('os');
 const https = require('https');
 const Room = require('./room.js');
 const Profile = require('./profile.js');
+const Accounts = require('./accounts.js');
+const accounts = Accounts.create();
 
 const PORT = process.env.PORT || 3000;
 const rooms = new Map();
@@ -67,7 +69,7 @@ function readBody(req) {
     let data = '';
     req.on('data', (c) => {
       data += c;
-      if (data.length > 10000) { reject(new Error('çok büyük')); req.destroy(); }
+      if (data.length > 150000) { reject(new Error('çok büyük')); req.destroy(); }
     });
     req.on('end', () => {
       try { resolve(JSON.parse(data || '{}') || {}); } catch (e) { reject(e); }
@@ -194,6 +196,11 @@ async function handle(req, res) {
     let body;
     try { body = await readBody(req); } catch { return json(res, 400, { error: 'Geçersiz istek.' }); }
 
+    // Hesabı doğrulanan oyuncunun adı, seviyesi ve haftalık puanı sunucudaki kayıttan alınır
+    if ((url.pathname === '/api/presence' || url.pathname === '/api/leaderboard') && body.key) {
+      const pr = await accounts.peek(body.uid, body.key);
+      if (pr) Object.assign(body, { name: pr.name, level: Profile.levelInfo(pr.xp).level, pic: pr.pic, week: pr.week });
+    }
     if (url.pathname === '/api/presence') {
       const u = touchUser(body);
       if (!u) return json(res, 400, { error: 'Geçersiz oyuncu.' });
@@ -268,7 +275,20 @@ async function handle(req, res) {
       const cred = typeof body.credential === 'string' && body.credential.length < 4000 ? body.credential : '';
       const j = cred && await verifyGoogle(cred);
       if (!j) return json(res, 401, { error: 'Google girişi doğrulanamadı. Tekrar dene.' });
-      return json(res, 200, { uid: 'g' + String(j.sub).replace(/[^0-9A-Za-z]/g, '').slice(0, 30), name: Profile.cleanName(j.given_name || j.name) || 'Oyuncu', email: j.email || '' });
+      const r = await accounts.linkGoogle({ sub: j.sub, name: j.given_name || j.name, email: j.email || '' }, body);
+      return json(res, r.status, r.body);
+    }
+    // Hesap: aç / işlemleri uygula / çark / kod / reklam
+    const ACCOUNT_API = { '/api/account': 'open', '/api/act': 'act', '/api/wheel': 'wheel', '/api/promo': 'promo', '/api/ad/start': 'adStart', '/api/ad/claim': 'adClaim' };
+    if (ACCOUNT_API[url.pathname]) {
+      try {
+        const ip = String(req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0].trim();
+        const r = await accounts[ACCOUNT_API[url.pathname]](body, ip);
+        return json(res, r.status, r.body);
+      } catch (e) {
+        console.error('hesap', e);
+        return json(res, 503, { error: 'Hesap sunucusuna şu an ulaşılamıyor. Biraz sonra tekrar dene.', retry: true });
+      }
     }
     if (url.pathname === '/api/create') {
       if (rooms.size >= 500) return json(res, 503, { error: 'Sunucu dolu, biraz sonra dene.' });
@@ -291,7 +311,7 @@ async function handle(req, res) {
   }
 
   if (req.method === 'GET' && url.pathname === '/api/config') return json(res, 200, { google: GOOGLE_ID });
-  if (url.pathname === '/healthz') return json(res, 200, { ok: true, rooms: rooms.size });
+  if (url.pathname === '/healthz') return json(res, 200, { ok: true, rooms: rooms.size, accounts: accounts.info() });
 
   const file = FILES[url.pathname];
   if (req.method === 'GET' && file) {
@@ -330,5 +350,8 @@ server.listen(PORT, () => {
     for (const i of list || [])
       if (i.family === 'IPv4' && !i.internal) console.log(`Telefondan (aynı Wi-Fi): http://${i.address}:${PORT}`);
 });
+
+// Render yeni sürüm açarken eskisini kapatır: bekleyen hesap kayıtları önce yazılır
+for (const sig of ['SIGTERM', 'SIGINT']) process.once(sig, () => { accounts.flush().finally(() => process.exit(0)); setTimeout(() => process.exit(0), 5000).unref(); });
 
 module.exports = server;

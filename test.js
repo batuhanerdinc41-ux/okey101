@@ -9,20 +9,21 @@ const okey = { c: 0, n: 5 }; // kırmızı 5
 const T = (c, n, copy = 0) => copy * 52 + c * 13 + (n - 1); // c: 0 kırmızı 1 sarı 2 mavi 3 siyah
 const W = T(0, 5), W2 = T(0, 5, 1), FAKE = 104;
 let passed = 0;
+const CODES = require('./promos.js');
 const test = (name, fn) => { fn(); passed++; };
 test('promosyon kodu: bir kez, büyük/küçük harf ve boşluk fark etmez', () => {
   const P = require('./profile.js');
   const p = P.newProfile({ name: 'T' });
   const c0 = p.chips;
-  assert.strictEqual(P.redeemPromo(p, 'yanlis').ok, false);
-  assert.strictEqual(P.redeemPromo(p, '').ok, false);
-  const r = P.redeemPromo(p, '  BatuhanAkile ');
+  assert.strictEqual(P.redeemPromo(p, 'yanlis', CODES).ok, false);
+  assert.strictEqual(P.redeemPromo(p, '', CODES).ok, false);
+  const r = P.redeemPromo(p, '  BatuhanAkile ', CODES);
   assert.ok(r.ok); assert.strictEqual(p.chips, c0 + 100000);
-  assert.strictEqual(P.redeemPromo(p, 'batuhanakile').ok, false);
+  assert.strictEqual(P.redeemPromo(p, 'batuhanakile', CODES).ok, false);
   assert.strictEqual(p.chips, c0 + 100000);
   assert.deepStrictEqual(P.normalize(JSON.parse(JSON.stringify(p))).promos, ['batuhanakile']);
-  assert.strictEqual(P.redeemPromo(P.newProfile({ name: 'U' }), '__proto__').ok, false);
-  assert.strictEqual(P.redeemPromo(P.newProfile({ name: 'U' }), 'constructor').ok, false);
+  assert.strictEqual(P.redeemPromo(P.newProfile({ name: 'U' }), '__proto__', CODES).ok, false);
+  assert.strictEqual(P.redeemPromo(P.newProfile({ name: 'U' }), 'constructor', CODES).ok, false);
 });
 test('profil resmi: geçerli aralıkta kalır, masada görünür', () => {
   const P = require('./profile.js');
@@ -45,7 +46,7 @@ test('promosyon kodu elika58: her girişte 100.000 çip, Elmas yok', () => {
   const p = P.newProfile({ name: 'E' });
   const c0 = p.chips, g0 = p.gems;
   for (let i = 1; i <= 3; i++) {
-    const r = P.redeemPromo(p, i === 2 ? ' ELIKA58 ' : 'elika58');
+    const r = P.redeemPromo(p, i === 2 ? ' ELIKA58 ' : 'elika58', CODES);
     assert.ok(r.ok); assert.strictEqual(p.chips, c0 + 100000 * i); assert.strictEqual(p.gems, g0);
     assert.strictEqual(r.msg, '+100.000 çip');
   }
@@ -56,7 +57,7 @@ test('promosyon kodu batu42: her girişte 500 Elmas, çip yok', () => {
   const p = P.newProfile({ name: 'B' });
   const c0 = p.chips, g0 = p.gems;
   for (let i = 1; i <= 3; i++) {
-    const r = P.redeemPromo(p, i === 2 ? ' BATU42 ' : 'batu42');
+    const r = P.redeemPromo(p, i === 2 ? ' BATU42 ' : 'batu42', CODES);
     assert.ok(r.ok); assert.strictEqual(p.gems, g0 + 500 * i); assert.strictEqual(p.chips, c0);
     assert.strictEqual(r.msg, '+500 Elmas');
   }

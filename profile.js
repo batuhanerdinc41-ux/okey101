@@ -252,7 +252,7 @@
       stats: { matches: 0, wins: 0, hands: 0, handWins: 0, opens: 0, pairsOpens: 0, hazardOpens: 0, hazardHits: 0, hazardWins: 0, gifts: 0, chats: 0, missions: 0, bestStreak: 0, maxChips: 0 },
       lastDaily: 0, streak: 0, rescueAt: 0, lastWheel: 0, promos: [], activeMatch: null, lastHandKey: '', created: Date.now(),
       week: { key: weekKey(Date.now()), pts: 0 }, weekPrev: null, weekRank: 0, tourney: null, tourneyLast: null, tourneyWeek: '', sound: true, pic: -1,
-      gems: 0, owned: { rack: [], frame: [] }, rack: 'ceviz', frame: 'sade', missions: null, badges: {}, loginDay: 0, loginStreak: 0,
+      gems: 0, owned: { rack: [], frame: [] }, rack: 'ceviz', frame: 'sade', missions: null, badges: {}, loginDay: 0, loginStreak: 0, adDay: 0, adCount: 0,
     };
   }
 
@@ -288,6 +288,8 @@
     if (!out.missions || typeof out.missions !== 'object' || !Array.isArray(out.missions.list)) out.missions = null;
     out.loginDay = Math.max(0, Math.floor(Number(p.loginDay) || 0));
     out.loginStreak = Math.max(0, Math.floor(Number(p.loginStreak) || 0));
+    out.adDay = Math.max(0, Math.floor(Number(p.adDay) || 0));
+    out.adCount = Math.max(0, Math.floor(Number(p.adCount) || 0));
     return out;
   }
 
@@ -437,29 +439,61 @@
   const PIC_COUNT = 12;
   function cleanPic(x) { const n = Number(x); return Number.isInteger(n) && n >= 0 && n < PIC_COUNT ? n : -1; }
 
-  /* ---- promosyon kodu: tek seferlik kodlar bir profilde bir kez, tekrar kodları her seferinde ---- */
-  const PROMOS = { batuhanakile: 100000 };
-  const PROMOS_REPEAT = { elika58: { chips: 100000, gems: 0 }, batu42: { chips: 0, gems: 500 } };
+  /* ---- promosyon kodu ----
+     Kodların listesi yalnızca sunucuda durur (promos.js); telefona gönderilmez, bu yüzden kod okunarak bulunamaz.
+     codes = { once: { kod: çip }, repeat: { kod: { chips, gems } } }
+     Tek seferlik kodlar bir hesapta bir kez, tekrar kodları her seferinde çalışır. */
   const promoKey = (s) => String(s || '').toLocaleLowerCase('tr-TR').replace(/İ/g, 'i').replace(/ı/g, 'i').replace(/[^a-z0-9]/g, '');
-  function redeemPromo(p, code) {
+  const has = (o, k) => !!o && Object.prototype.hasOwnProperty.call(o, k);
+  function redeemPromo(p, code, codes) {
     const k = promoKey(code);
     if (!k) return { ok: false, msg: 'Kodu yaz.' };
-    if (Object.prototype.hasOwnProperty.call(PROMOS_REPEAT, k)) {
-      const r = PROMOS_REPEAT[k];
-      p.chips += r.chips;
-      p.gems += r.gems;
+    const once = (codes && codes.once) || {}, repeat = (codes && codes.repeat) || {};
+    if (has(repeat, k)) {
+      const r = repeat[k];
+      const chips = Math.max(0, r.chips | 0), gems = Math.max(0, r.gems | 0);
+      p.chips += chips;
+      p.gems += gems;
       const parts = [];
-      if (r.chips) parts.push(`+${fmt(r.chips)} çip`);
-      if (r.gems) parts.push(`+${fmt(r.gems)} Elmas`);
-      return { ok: true, chips: r.chips, gems: r.gems, msg: parts.join(' ve ') };
+      if (chips) parts.push(`+${fmt(chips)} çip`);
+      if (gems) parts.push(`+${fmt(gems)} Elmas`);
+      return { ok: true, chips, gems, msg: parts.join(' ve ') };
     }
-    const reward = Object.prototype.hasOwnProperty.call(PROMOS, k) ? PROMOS[k] : 0;
+    const reward = has(once, k) ? Math.max(0, once[k] | 0) : 0;
     if (!reward) return { ok: false, msg: 'Geçersiz kod.' };
     if (!Array.isArray(p.promos)) p.promos = [];
     if (p.promos.includes(k)) return { ok: false, msg: 'Bu kodu zaten kullandın.' };
     p.promos.push(k);
     p.chips += reward;
-    return { ok: true, chips: reward, msg: `+${fmt(reward)} çip` };
+    return { ok: true, chips: reward, gems: 0, msg: `+${fmt(reward)} çip` };
+  }
+
+  /* ---- reklam izle, çip kazan: günde AD_DAILY kez, her biri AD_REWARD çip.
+     Ödülü yalnızca sunucu yazar; reklam en az AD_WATCH saniye açık kalmış olmalı. ---- */
+  const AD_REWARD = 2000, AD_DAILY = 5, AD_WATCH = 15;
+  function adStatus(p, now) {
+    const used = p.adDay === dayNo(now) ? p.adCount || 0 : 0;
+    return { left: Math.max(0, AD_DAILY - used), used, reward: AD_REWARD, max: AD_DAILY, wait: dayLeft(now) };
+  }
+  function claimAd(p, now) {
+    if (!adStatus(p, now).left) return null;
+    const d = dayNo(now);
+    p.adCount = p.adDay === d ? (p.adCount || 0) + 1 : 1;
+    p.adDay = d;
+    p.chips += AD_REWARD;
+    return { chips: AD_REWARD, left: AD_DAILY - p.adCount };
+  }
+
+  // Tohumlu rastgele sayı: telefon ve sunucu aynı turnuva eşleşmesini üretsin diye
+  function seeded(seed) {
+    let a = (Number(seed) >>> 0) || 1;
+    return () => {
+      a = (a + 0x6D2B79F5) >>> 0;
+      let t = a;
+      t = Math.imul(t ^ (t >>> 15), t | 1);
+      t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
   }
 
   /* ---- çark ---- */
@@ -681,7 +715,7 @@
   return {
     START_CHIPS, RESCUE_BELOW, WHEEL, WHEEL_W, STAKES, GIFTS, TITLES, tierFor, clampStake, feeMax, dailyReward, need, levelInfo, titleOf, stakeOf, fmt, friendCode, normCode, newUid, cleanName,
     newProfile, normalize, addXp, stakeStatus, stakeError, bestStake, wheelPick, wheelStatus, wheelSpin, beginMatch, refundMatch, abandonMatch, settleMatch, matchOutcome, WIN_X, handDone,
-    dailyStatus, claimDaily, rescueStatus, claimRescue, redeemPromo, PIC_COUNT, cleanPic, addFriend, removeFriend, duration,
+    dailyStatus, claimDaily, rescueStatus, claimRescue, redeemPromo, promoKey, AD_REWARD, AD_DAILY, AD_WATCH, adStatus, claimAd, seeded, PIC_COUNT, cleanPic, addFriend, removeFriend, duration,
     WHEEL_GEM, WHEEL_CHIPS, dayNo, dayLeft, loginGems, loginCheck, RACKS, FRAMES, GEM_PACKS, shopItem, owns, buyItem, equip, ownedCount,
     MISSIONS, MISSION_BONUS_GEMS, missionsFor, missionRoll, missionView, claimMission, track, BADGES, BADGE_IDS, badgeDef, checkBadges, showBadges, cleanBadges, cleanFrame,
     WEEK_POINTS, WEEK_REWARDS, WEEK_MAX, weekStart, weekKey, weekLeft, weekRoll, addWeekPoints, weeklyReward, claimWeekly, rankBoard,

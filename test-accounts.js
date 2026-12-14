@@ -1,0 +1,152 @@
+/* Sunucudaki hesap testleri: `node test-accounts.js` */
+'use strict';
+const assert = require('assert');
+const P = require('./profile.js');
+const Accounts = require('./accounts.js');
+
+let t = Date.UTC(2026, 11, 14, 9, 0, 0);
+const clock = () => t;
+const A = Accounts.create({ store: Accounts.memoryStore(), now: clock, env: {} });
+let passed = 0;
+const test = async (name, fn) => { await fn(); passed++; };
+
+(async () => {
+  await test('ilk bağlantıda telefondaki ilerleme hesaba taşınır, anahtar verilir', async () => {
+    const local = P.newProfile({ name: 'Ali', uid: 'uAAAAAAAAAA1' });
+    local.chips = 54321; local.gems = 70; local.xp = 900; local.pic = 3;
+    const r = await A.open({ uid: local.uid, local }, '1.1.1.1');
+    assert.strictEqual(r.status, 200); assert.ok(r.body.key && r.body.created);
+    assert.strictEqual(r.body.profile.chips, 54321); assert.strictEqual(r.body.profile.gems, 70); assert.strictEqual(r.body.profile.pic, 3);
+    // ikinci kez anahtarsız açmak reddedilir, anahtarla açılır ve telefondaki değer dikkate alınmaz
+    const bad = await A.open({ uid: local.uid, local: Object.assign({}, local, { chips: 9e9 }) });
+    assert.strictEqual(bad.status, 403);
+    const good = await A.open({ uid: local.uid, key: r.body.key, local: Object.assign({}, local, { chips: 9e9 }) });
+    assert.strictEqual(good.body.profile.chips, 54321);
+    global.K1 = r.body.key;
+  });
+  await test('taşımada üst sınır var', async () => {
+    const local = P.newProfile({ name: 'Hile', uid: 'uBBBBBBBBBB1' });
+    local.chips = 9e12; local.gems = 9e9;
+    const r = await A.open({ uid: local.uid, local });
+    assert.strictEqual(r.body.profile.chips, 2000000); assert.strictEqual(r.body.profile.gems, 20000);
+  });
+  const uid = 'uAAAAAAAAAA1';
+  const act = (acts) => A.act({ uid, key: global.K1, acts });
+  await test('günlük bonus sunucu saatiyle bir kez', async () => {
+    const r = await act([{ f: 'claimDaily', a: [0] }, { f: 'claimDaily', a: [0] }]);
+    assert.ok(r.body.results[0] > 0); assert.strictEqual(r.body.results[1], 0);
+    assert.strictEqual(r.body.profile.chips, 54321 + r.body.results[0]);
+  });
+  await test('bilinmeyen işlem ve yanlış anahtar işe yaramaz', async () => {
+    const before = (await act([])).body.profile.chips;
+    const r = await act([{ f: 'chips', a: [1e9] }, { f: '__proto__', a: [] }, { f: 'constructor', a: [] }]);
+    assert.deepStrictEqual(r.body.results, [null, null, null]); assert.strictEqual(r.body.profile.chips, before);
+    const bad = await A.act({ uid, key: 'yanlis', acts: [{ f: 'claimRescue' }] });
+    assert.strictEqual(bad.status, 403);
+  });
+  await test('maç: giriş ücreti düşer, çok hızlı biten maç kayıp sayılır, normal maç ödenir', async () => {
+    let p = (await act([])).body.profile;
+    const c0 = p.chips;
+    let r = await act([{ f: 'beginMatch', a: [1000, 'X'] }, { f: 'settleMatch', a: [{ totals: [-500, 100, 200, 300], me: 0, esli: false, hazard: 0 }] }]);
+    assert.strictEqual(r.body.results[1], null); assert.strictEqual(r.body.profile.chips, c0 - 1000); assert.strictEqual(r.body.profile.activeMatch, null);
+    r = await act([{ f: 'beginMatch', a: [1000, 'Y'] }]);
+    t += 5 * 60000;
+    r = await act([{ f: 'settleMatch', a: [{ totals: [-500, 100, 200, 300], me: 0, esli: false, hazard: 0 }] }]);
+    assert.ok(r.body.results[0].won); assert.strictEqual(r.body.profile.chips, c0 - 1000 + 1000 * P.WIN_X);
+    // çipinden büyük masaya oturamaz
+    r = await act([{ f: 'beginMatch', a: [1e8, 'Z'] }]);
+    assert.strictEqual(r.body.results[0], null); assert.strictEqual(r.body.profile.activeMatch, null);
+  });
+  await test('market: Elmas sunucuda düşer, olmayan ürün giyilemez', async () => {
+    const r = await act([{ f: 'equip', a: ['rack', 'gold'] }, { f: 'buyItem', a: ['rack', 'buzul'] }]);
+    assert.strictEqual(r.body.results[0], false);
+    assert.strictEqual(r.body.profile.rack, 'ceviz');
+  });
+  await test('çark: sonuç sunucuda, günde bir kez', async () => {
+    const r1 = await A.wheel({ uid, key: global.K1 });
+    assert.strictEqual(r1.status, 200); assert.ok(r1.body.result.prize > 0);
+    const r2 = await A.wheel({ uid, key: global.K1 });
+    assert.strictEqual(r2.status, 429);
+  });
+  await test('kodlar sunucuda: elika58 her seferinde, yanlış kod çalışmaz', async () => {
+    const c0 = (await act([])).body.profile.chips;
+    let r = await A.promo({ uid, key: global.K1, code: 'ELIKA58' });
+    assert.ok(r.body.result.ok); assert.strictEqual(r.body.profile.chips, c0 + 100000);
+    r = await A.promo({ uid, key: global.K1, code: 'elika58' });
+    assert.strictEqual(r.body.profile.chips, c0 + 200000);
+    r = await A.promo({ uid, key: global.K1, code: 'batu42' });
+    assert.ok(r.body.result.ok); assert.strictEqual(r.body.result.gems, 500);
+    r = await A.promo({ uid, key: global.K1, code: 'yok' });
+    assert.strictEqual(r.body.result.ok, false);
+  });
+  await test('reklam: en az 15 saniye izlenmeli, günde 5 kez', async () => {
+    let s = await A.adStart({ uid, key: global.K1 });
+    assert.ok(s.body.nonce);
+    let c = await A.adClaim({ uid, key: global.K1, nonce: s.body.nonce });
+    assert.strictEqual(c.status, 400);                       // hemen istenemez
+    const c0 = (await act([])).body.profile.chips;
+    for (let i = 0; i < P.AD_DAILY; i++) {
+      s = await A.adStart({ uid, key: global.K1 });
+      t += P.AD_WATCH * 1000;
+      c = await A.adClaim({ uid, key: global.K1, nonce: s.body.nonce });
+      assert.strictEqual(c.status, 200, JSON.stringify(c.body));
+      assert.strictEqual(c.body.profile.chips, c0 + P.AD_REWARD * (i + 1));
+    }
+    s = await A.adStart({ uid, key: global.K1 });
+    assert.strictEqual(s.status, 429);
+    t += 24 * 3600000;                                       // ertesi gün yenilenir
+    s = await A.adStart({ uid, key: global.K1 });
+    assert.strictEqual(s.status, 200);
+    c = await A.adClaim({ uid, key: global.K1, nonce: 'baska' });
+    assert.strictEqual(c.status, 400);
+  });
+  await test('Google: misafir hesap Google hesabına taşınır, başka telefondan aynı hesap açılır', async () => {
+    const before = (await act([])).body.profile;
+    const g = await A.linkGoogle({ sub: '1234567890', name: 'Ali Veli', email: 'a@b.c' }, { uid, key: global.K1 });
+    assert.strictEqual(g.status, 200); assert.ok(g.body.moved);
+    assert.strictEqual(g.body.uid, 'g1234567890'); assert.strictEqual(g.body.profile.chips, before.chips); assert.strictEqual(g.body.profile.provider, 'google');
+    const old = await A.act({ uid, key: global.K1, acts: [] });
+    assert.strictEqual(old.status, 409);
+    const g2 = await A.linkGoogle({ sub: '1234567890', name: 'Ali Veli' }, {});
+    assert.ok(g2.body.existing); assert.strictEqual(g2.body.profile.chips, before.chips);
+    const r = await A.act({ uid: 'g1234567890', key: g2.body.key, acts: [{ f: 'setName', a: ['Batu'] }] });
+    assert.strictEqual(r.body.profile.name, 'Batu');
+    const r1 = await A.act({ uid: 'g1234567890', key: g.body.key, acts: [] });   // eski telefonun anahtarı da çalışır
+    assert.strictEqual(r1.status, 200);
+    const fake = await A.open({ uid: 'g999999999', local: P.newProfile({ name: 'X', uid: 'g999999999' }) });
+    assert.strictEqual(fake.status, 403);
+  });
+  await test('turnuva: telefon ve sunucu aynı tohumla aynı eşleşmeyi üretir', async () => {
+    const def = P.TOURNEYS[0];
+    const local = P.newProfile({ name: 'Tur', uid: 'uCCCCCCCCCC1' });
+    local.chips = 1e6;
+    const o = await A.open({ uid: local.uid, local });
+    const k = o.body.key;
+    const mine = P.normalize(JSON.parse(JSON.stringify(o.body.profile)));
+    P.tourneyStart(mine, def, t, P.seeded(777));
+    const r = await A.act({ uid: local.uid, key: k, acts: [{ f: 'tourneyStart', a: [def.id, 777] }] });
+    assert.deepStrictEqual(r.body.profile.tourney.field, mine.tourney.field);
+    assert.deepStrictEqual(r.body.profile.tourney.table, mine.tourney.table);
+    assert.strictEqual(r.body.profile.chips, mine.chips);
+  });
+  await test('kayıt kalıcı depoya yazılır: sunucu yeniden başlasa da hesap durur (dosya deposu)', async () => {
+    const os = require('os'), fs = require('fs'), path = require('path');
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'okey-acct-'));
+    const S = Accounts.makeStore({ DATA_DIR: dir });
+    assert.strictEqual(S.kind, 'file');
+    const X = Accounts.create({ store: S, now: clock, env: {} });
+    const local = P.newProfile({ name: 'Kalıcı', uid: 'uDDDDDDDDDD1' });
+    local.chips = 7777;
+    const o = await X.open({ uid: local.uid, local });
+    await X.act({ uid: local.uid, key: o.body.key, acts: [{ f: 'claimDaily' }] });
+    await X.flush();
+    const Y = Accounts.create({ store: Accounts.makeStore({ DATA_DIR: dir }), now: clock, env: {} });
+    const r = await Y.act({ uid: local.uid, key: o.body.key, acts: [] });
+    assert.strictEqual(r.status, 200); assert.ok(r.body.profile.chips > 7777);
+    fs.rmSync(dir, { recursive: true, force: true });
+  });
+  await test('Upstash ayarı varsa Upstash deposu seçilir', async () => {
+    assert.strictEqual(Accounts.makeStore({ UPSTASH_REDIS_REST_URL: 'https://x.upstash.io', UPSTASH_REDIS_REST_TOKEN: 't' }).kind, 'upstash');
+  });
+  console.log(`${passed} hesap testi geçti.`);
+})().catch((e) => { console.error(e); process.exit(1); });

@@ -1,7 +1,30 @@
 /* Telefon arayüzü */
 (function () {
   'use strict';
-  const E = window.Okey, Bot = window.OkeyBot, Room = window.OkeyRoom, P = window.OkeyProfile;
+  const E = window.Okey, Bot = window.OkeyBot, Room = window.OkeyRoom, P0 = window.OkeyProfile;
+  // Profil işlemleri hem telefonda hemen uygulanır hem de sunucuya bildirilir (hesap sunucuda tutulur).
+  // Sunucu aynı kuralı kendi saatiyle tekrar uygular; asıl bakiye sunucudakidir.
+  const P = Object.assign({}, P0);
+  const ALWAYS = new Set(['track', 'handDone', 'addWeekPoints']);
+  for (const name of ['claimDaily', 'claimRescue', 'loginCheck', 'checkBadges', 'weekRoll', 'claimWeekly', 'buyItem', 'equip', 'claimMission', 'track', 'handDone',
+    'addWeekPoints', 'beginMatch', 'refundMatch', 'abandonMatch', 'settleMatch', 'tourneyAbandon', 'addFriend', 'removeFriend']) {
+    P[name] = (p, ...args) => {
+      const r = P0[name](p, ...args);
+      if (p && p === prof && (ALWAYS.has(name) || (r && !(Array.isArray(r) && !r.length)))) record(name, args);
+      return r;
+    };
+  }
+  const seed32 = () => (Math.random() * 4294967296) >>> 0;
+  P.tourneyStart = (p, def, now) => {
+    const seed = seed32(), r = P0.tourneyStart(p, def, now, P0.seeded(seed));
+    if (r && p === prof) record('tourneyStart', [def && def.id, seed]);
+    return r;
+  };
+  P.tourneyFinish = (p, totals, now) => {
+    const seed = seed32(), r = P0.tourneyFinish(p, totals, now, P0.seeded(seed));
+    if (r && p === prof) record('tourneyFinish', [totals, seed]);
+    return r;
+  };
   const $ = (s) => document.querySelector(s);
   const OFFLINE = !!window.OFFLINE_ONLY || location.protocol === 'file:';
   const COLS = 16, SLOTS = 32;
@@ -113,7 +136,88 @@
     try {
       const r = await fetch(url, { method: 'POST', body: JSON.stringify(body) });
       return await r.json();
-    } catch { return { error: 'Sunucuya ulaşılamadı. Biraz sonra tekrar dene.' }; }
+    } catch { return { error: 'Sunucuya ulaşılamadı. Biraz sonra tekrar dene.', retry: true }; }
+  }
+
+  /* ---------- sunucudaki hesap ----------
+     okey.key: { uid, key } sunucunun verdiği gizli anahtar; okey.q: henüz sunucuya iletilmemiş işlemler */
+  let actQ = (Array.isArray(store.get('okey.q')) && store.get('okey.q')) || [];
+  const acct = { busy: false, timer: 0, fails: 0, ready: false };
+  const acctKey = () => { const k = store.get('okey.key'); return k && prof && k.uid === prof.uid ? k.key : ''; };
+  function record(f, a) {
+    if (OFFLINE) return;
+    actQ.push({ f, a: JSON.parse(JSON.stringify(a)) });
+    if (actQ.length > 400) actQ = actQ.slice(-400);
+    store.set('okey.q', actQ);
+    scheduleSync(400);
+  }
+  function scheduleSync(ms) { clearTimeout(acct.timer); acct.timer = setTimeout(syncNow, ms); }
+  // Sunucudaki profili al; yalnızca telefona ait birkaç alan korunur
+  function adopt(sp) {
+    const np = P0.normalize(sp);
+    if (!np || !prof || np.uid !== prof.uid) return;
+    np.lastHandKey = prof.lastHandKey; np.weekRank = prof.weekRank; np.sound = prof.sound;
+    prof = np;
+    store.set('okey.profile', prof);
+    renderMenu();
+  }
+  function acctFail(r) {
+    if (r.missing || r.badKey) {
+      // sunucuda kayıt yok (ilk giriş ya da sunucu kaydı silinmiş): telefondaki ilerlemeyle yeniden aç
+      store.del('okey.key');
+      if (!r.badKey) { scheduleSync(200); return; }
+    }
+    if (r.movedTo) { toast(r.error); return; }
+    acct.fails++;
+    scheduleSync(Math.min(60000, 2000 * 2 ** Math.min(5, acct.fails)));
+  }
+  async function syncNow() {
+    if (OFFLINE || !prof || acct.busy) return;
+    acct.busy = true;
+    try {
+      const uid = prof.uid;
+      let key = acctKey();
+      if (!key) {
+        const r = await post('api/account', { uid, local: prof });
+        if (!prof || prof.uid !== uid) return;
+        if (!r.key) {
+          if (r.profile) { acct.ready = true; adopt(r.profile); }
+          else acctFail(r);
+          return;
+        }
+        store.set('okey.key', { uid, key: r.key });
+        actQ = []; store.set('okey.q', actQ);   // telefondaki son hâl zaten hesaba taşındı
+        acct.ready = true; acct.fails = 0;
+        adopt(r.profile);
+        return;
+      }
+      const batch = actQ.slice(0, 50);
+      const r = await post(batch.length ? 'api/act' : 'api/account', { uid, key, acts: batch });
+      if (!prof || prof.uid !== uid) return;
+      if (!r.profile) { acctFail(r); return; }
+      acct.ready = true; acct.fails = 0;
+      actQ = actQ.slice(batch.length);
+      store.set('okey.q', actQ);
+      if (actQ.length) scheduleSync(50); else adopt(r.profile);
+    } finally { acct.busy = false; }
+  }
+  // Sunucuda yapılması gereken işlemden (çark, kod, reklam) önce bekleyen işlemler gönderilir
+  async function flushQueue() {
+    for (let i = 0; i < 8; i++) {
+      while (acct.busy) await new Promise((res) => setTimeout(res, 120));
+      if (!prof) return false;
+      if (acctKey() && !actQ.length) return true;
+      await syncNow();
+      if (acct.fails && !acctKey()) return false;
+      if (acct.fails > 1) return false;
+    }
+    return !!acctKey() && !actQ.length;
+  }
+  async function serverCall(url, extra) {
+    if (!(await flushQueue())) return { error: 'Sunucuya ulaşılamadı. Biraz sonra tekrar dene.' };
+    const r = await post(url, Object.assign({ uid: prof.uid, key: acctKey() }, extra || {}));
+    if (r.profile && !actQ.length) adopt(r.profile);
+    return r;
   }
 
   async function send(cmd, data) {
@@ -1031,6 +1135,7 @@
     $('#gemsNum').textContent = fmt(prof.gems);
     paintMissionDot();
     $('#dailyDot').hidden = !P.dailyStatus(prof, Date.now()).ready;
+    paintAdDot();
     $('#friendDot').hidden = !(reqs.length || Object.values(friendInfo).some((f) => f && f.room));
     const saved = store.get('okey.local'), so = (saved && saved.options) || {};
     $('#modeClassic').classList.toggle('resume', !!saved && !so.hazard && !so.tourney);
@@ -1108,12 +1213,26 @@
     const st = P.wheelStatus(prof, Date.now());
     $('#wheelMsg').textContent = st.ready ? 'Bugünkü hakkın hazır. Bol şans!' : 'Bugünkü çarkı çevirdin.';
   }
-  function doSpin() {
+  async function doSpin() {
     if (spinning || wheelDone || !prof) return;
-    const r = P.wheelSpin(prof, Date.now());
-    if (!r) return tickWheel();
+    let r;
+    if (OFFLINE) {
+      r = P0.wheelSpin(prof, Date.now());
+      if (!r) return tickWheel();
+      store.set('okey.profile', prof);
+    } else {
+      spinning = true;
+      $('#spinBtn').disabled = true; $('#spinBtn').textContent = 'Bağlanıyor…';
+      const res = await serverCall('api/wheel');
+      spinning = false;
+      if (!res.result) {
+        $('#spinBtn').disabled = false; $('#spinBtn').textContent = 'ÇEVİR';
+        const msg = $('#wheelMsg'); if (msg) msg.textContent = res.error || 'Çark şu an çevrilemedi.';
+        return tickWheel();
+      }
+      r = res.result;                             // çip sunucuda yazıldı; kapatılsa bile kaybolmaz
+    }
     spinning = true;
-    store.set('okey.profile', prof);              // çip hemen yazılır; kapatılsa bile kaybolmaz
     unlockAudio();
     const reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const step = 360 / P.WHEEL.length, jitter = (Math.random() - 0.5) * step * 0.6;
@@ -1142,12 +1261,13 @@
   setInterval(tickWheel, 1000);
 
   /* giriş */
-  let googleOn = false;
+  let googleOn = false, googleLoading = false;
   async function initGoogle() {
-    if (OFFLINE || googleOn) return;
+    if (OFFLINE || googleOn || googleLoading) return;
+    googleLoading = true;
     let cfg;
-    try { cfg = await (await fetch('api/config')).json(); } catch { return; }
-    if (!cfg || !cfg.google) return;
+    try { cfg = await (await fetch('api/config')).json(); } catch { googleLoading = false; return; }
+    if (!cfg || !cfg.google) { googleLoading = false; return; }
     const s = document.createElement('script');
     s.src = 'https://accounts.google.com/gsi/client';
     s.async = true;
@@ -1161,17 +1281,41 @@
     };
     document.head.appendChild(s);
   }
+  // Google ile giriş: hesap Google kimliğine bağlanır, telefon değişse de aynı hesap açılır.
+  // Bu telefonda misafir hesap varsa (Google hesabı ilk kez açılıyorsa) ilerlemesi Google hesabına taşınır.
   async function onGoogle(resp) {
-    const r = await post('api/auth/google', { credential: resp.credential });
-    if (r.error) return toast(r.error);
-    startProfile({ name: r.name, provider: 'google', uid: r.uid, email: r.email });
+    if (prof) await flushQueue();
+    const r = await post('api/auth/google', { credential: resp.credential, uid: prof ? prof.uid : '', key: acctKey() });
+    if (r.error || !r.key || !r.profile) return toast(r.error || 'Google girişi tamamlanamadı.');
+    const np = P0.normalize(r.profile);
+    if (!np) return toast('Google girişi tamamlanamadı.');
+    const first = !prof;
+    store.set('okey.key', { uid: np.uid, key: r.key });
+    actQ = []; store.set('okey.q', actQ);
+    prof = np;
+    store.set('okey.profile', prof);
+    acct.ready = true;
+    closeSheet();
+    show('menu');
+    renderMenu();
+    toast(r.existing ? `Tekrar hoş geldin ${prof.name}!` : r.moved ? 'Hesabın Google hesabına bağlandı.' : `Hoş geldin ${prof.name}! ${fmt(P.START_CHIPS)} çip hediye.`);
+    presence();
+    if (first && invite) openSetup();
+  }
+  // Misafir hesabı Google'a bağlamak için profil ekranındaki düğme
+  function googleLinkInto(el) {
+    if (!el || !googleOn || !window.google) return false;
+    try {
+      window.google.accounts.id.renderButton(el, { theme: 'filled_black', size: 'medium', shape: 'pill', text: 'continue_with', locale: 'tr', width: 240 });
+      return true;
+    } catch { return false; }
   }
   function startProfile(o) {
     prof = P.newProfile(o);
     store.set('okey.profile', prof);
     show('menu');
     toast(`Hoş geldin ${prof.name}! ${fmt(P.START_CHIPS)} çip hediye.`);
-    presence();
+    syncNow().then(presence);
     if (invite) openSetup();
   }
   $('#googleBtn').onclick = () => toast(OFFLINE ? 'Google girişi online sürümde açılır. Misafir olarak girebilirsin.' : 'Google girişi bu sunucuda henüz açık değil. Şimdilik misafir olarak gir.');
@@ -1301,7 +1445,7 @@
     if (!b) return;
     const i = Number(b.dataset.stake), T = P.STAKES[i];
     const err = T ? P.stakeError(prof, T.entry, i) : '';
-    if (err) return toast(err);
+    if (err) return P.stakeStatus(prof, T.entry, i).kind === 'low' ? lowChips(err) : toast(err);
     const cur = stakeSel();
     store.set('okey.stake', T ? { t: i, amt: cur.t === i ? cur.amt : T.entry } : { t: -1, amt: 0 });
     renderSetup();
@@ -1382,14 +1526,21 @@
       <div class="avpick" id="avPick" hidden><span class="avp-t">Bir profil resmi seç</span><div class="avp-grid" role="radiogroup" aria-label="Profil resmi">${picChoices()}</div></div>
       <div class="xpbar big"><i style="width:${Math.round(li.pct * 100)}%"></i></div><p class="note">${li.into}/${li.need} XP · sonraki seviyeye ${li.need - li.into} XP</p>
       <div class="stats"><div><b>${st.matches}</b><small>Maç</small></div><div><b>${st.wins}</b><small>Galibiyet</small></div><div><b>%${rate}</b><small>Başarı</small></div><div><b>${st.hands}</b><small>El</small></div><div><b>${st.cups || 0}</b><small>Kupa</small></div><div><b>${fmt(prof.week.pts)}</b><small>Hafta puanı</small></div><div class="gm"><b>${gemIco('xs')}${fmt(prof.gems)}</b><small>Elmas</small></div></div>
-      <div class="pf-sec"><b>Rozetler</b><small>${Object.keys(prof.badges).length}/${P.BADGES.length} kazanıldı · masada en iyi 6 rozetin görünür</small></div>
-      <div class="bgrid">${badgeGrid()}</div>
+      <button type="button" id="pfBadges" class="pf-sec pf-tog" aria-expanded="false" aria-controls="pfBgrid"><b>Rozetler</b><small>${Object.keys(prof.badges).length}/${P.BADGES.length} kazanıldı · masada en iyi 6 rozetin görünür</small><span class="pf-chev" aria-hidden="true">▾</span></button>
+      <div class="bgrid" id="pfBgrid" hidden>${badgeGrid()}</div>
       <label class="field"><span>Oyuncu adı</span><input id="pfName" maxlength="14" value="${esc(prof.name)}"></label>
-      <p class="note">Arkadaş kodun: <b class="fc">${prof.fc}</b></p>`,
-      [['Kapat', '', null], ['Kaydet', 'gold', () => { const n = P.cleanName($('#pfName').value); if (n) { prof.name = n; saveProfile(); toast('Adın güncellendi'); } }],
-        ['Hesaptan çık', 'red', () => confirmSheet('Çıkış yapınca bu cihazdaki çiplerin, seviyen ve arkadaşların silinir. Emin misin?', 'Çık', logout)]]);
+      <p class="note">Arkadaş kodun: <b class="fc">${prof.fc}</b></p>
+      ${prof.provider !== 'google' && googleOn ? '<div class="pf-google"><small>Hesabını Google\'a bağla: telefon değişse de çiplerin, Elmasın ve seviyen kaybolmaz.</small><div id="pfGoogleBtn"></div></div>' : ''}`,
+      [['Kapat', '', null], ['Kaydet', 'gold', () => { const n = P.cleanName($('#pfName').value); if (n) { prof.name = n; record('setName', [n]); saveProfile(); toast('Adın güncellendi'); } }]]);
+    googleLinkInto($('#pfGoogleBtn'));
+    $('#pfBadges').onclick = () => {
+      const g = $('#pfBgrid'), b = $('#pfBadges'), on = g.hidden;
+      g.hidden = !on; b.setAttribute('aria-expanded', String(on)); b.classList.toggle('open', on);
+      if (on && g.scrollIntoView) g.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    };
     for (const b of document.querySelectorAll('.avp-grid [data-pic]')) b.onclick = () => {
       prof.pic = P.cleanPic(Number(b.dataset.pic));
+      record('setPic', [prof.pic]);
       saveProfile();
       for (const x of document.querySelectorAll('.avp-grid [data-pic]')) { const on = Number(x.dataset.pic) === prof.pic; x.classList.toggle('on', on); x.setAttribute('aria-checked', on); }
       $('#pfAv .av').outerHTML = avatar(prof.name, 0, myPic());
@@ -1411,7 +1562,7 @@
     return one(-1, avatar(prof.name, 0, -1), 'Baş harfim') + AV_ART.map((x, k) => one(k, avatar('', 0, k), x[0])).join('');
   }
   function logout() {
-    store.del('okey.profile'); store.del('okey.local'); store.del('okey.session'); store.del('okey.rack'); store.del('okey.stake');
+    store.del('okey.profile'); store.del('okey.local'); store.del('okey.session'); store.del('okey.rack'); store.del('okey.stake'); store.del('okey.key'); store.del('okey.q'); actQ = [];
     prof = null; friendInfo = {};
     show('login');
   }
@@ -1432,18 +1583,23 @@
     if (P.wheelStatus(prof, Date.now()).ready) buttons.push(['Günlük çark', 'gold', wheelSheet]);
     else if (d.ready) buttons.push(['Günlük bonus', 'gold', dailySheet]);
     if (r.ready) buttons.push([`Acil çip +${r.reward}`, 'gold', () => { const n = P.claimRescue(prof, Date.now()); saveProfile(); toast(`+${n} çip`); }]);
+    if (!OFFLINE && adLeft()) buttons.push([`Reklam izle · +${fmt(P.AD_REWARD)}`, 'gold', watchAd]);
     sheet(`<h2>${fmt(prof.chips)} çip</h2>
       <form class="promo" id="promoForm" autocomplete="off"><label for="promoIn">Promosyon kodu</label>
         <div class="promo-row"><input id="promoIn" type="text" maxlength="32" placeholder="Kodu yaz" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="done"><button class="btn gold" id="promoGo" type="submit">Kullan</button></div>
         <p class="promo-msg" id="promoMsg" role="status" aria-live="polite"></p></form>
       <table><tr><th>Masa</th><th>Giriş</th><th>Çip aralığı</th><th>Seviye</th></tr>${rows}</table>
-      <p class="note">${r.low && !r.ready ? `Çipin bitti. Acil çip ${P.duration(r.wait)} sonra. ` : ''}Çipler oyun içi puandır, gerçek paraya çevrilmez. Hesabın bu cihazda saklanır.</p>`, buttons);
+      <p class="note">${r.low && !r.ready ? `Çipin bitti. Acil çip ${P.duration(r.wait)} sonra. ` : ''}Çipler oyun içi puandır, gerçek paraya çevrilmez.${OFFLINE ? ' Hesabın bu cihazda saklanır.' : ' Hesabın sunucuda saklanır.'}</p>`, buttons);
     const form = $('#promoForm');
-    if (form) form.onsubmit = (e) => {
+    if (form) form.onsubmit = async (e) => {
       e.preventDefault();
-      const res = P.redeemPromo(prof, $('#promoIn').value);
-      const msg = $('#promoMsg');
-      if (res.ok) { saveProfile(); closeSheet(); toast(`Kod kabul edildi: ${res.msg}`); return; }
+      const msg = $('#promoMsg'), go = $('#promoGo');
+      if (OFFLINE) { msg.textContent = 'Kodlar online sürümde çalışır.'; msg.className = 'promo-msg bad'; return; }
+      go.disabled = true; msg.textContent = 'Kontrol ediliyor…'; msg.className = 'promo-msg';
+      const out = await serverCall('api/promo', { code: $('#promoIn').value });
+      go.disabled = false;
+      const res = out.result || { ok: false, msg: out.error || 'Kod şu an kontrol edilemedi.' };
+      if (res.ok) { closeSheet(); toast(`Kod kabul edildi: ${res.msg}`); fanfare(); return; }
       msg.textContent = res.msg; msg.className = 'promo-msg bad';
     };
   }
@@ -1516,7 +1672,7 @@
   async function presence() {
     if (OFFLINE || !prof) return;
     P.weekRoll(prof, Date.now());
-    const r = await post('api/presence', { uid: prof.uid, name: prof.name, level: myLevel(), pic: myPic(), week: prof.week, code: conn && conn.online && snap && snap.code ? snap.code : '', friends: prof.friends.map((f) => f.uid) });
+    const r = await post('api/presence', { uid: prof.uid, key: acctKey(), name: prof.name, level: myLevel(), pic: myPic(), week: prof.week, code: conn && conn.online && snap && snap.code ? snap.code : '', friends: prof.friends.map((f) => f.uid) });
     if (!r || r.error) return;
     if (r.rank) {
       if (prof.weekRank && r.rank < prof.weekRank) banner(`Sıralamada yükseldin: ${r.rank}. sıra`, 'up');
@@ -1616,6 +1772,78 @@
     renderMenu();
     if (r.gems) { setTimeout(() => { banner(`${r.streak}. gün üst üste! +${r.gems} Elmas`, 'up'); ping(); }, 700); return true; }
     return false;
+  }
+
+  /* Reklam izle, çip kazan. Ödülü sunucu verir; reklam en az P.AD_WATCH saniye açık kalmalı.
+     Gerçek reklam ağı bağlanınca showRewarded() onu kullanır; o zamana kadar deneme reklamı gösterilir. */
+  const adLeft = () => (prof ? P.adStatus(prof, Date.now()).left : 0);
+  function paintAdDot() {
+    const d = $('#adDot');
+    if (!d || !prof) return;
+    const n = OFFLINE ? 0 : adLeft();
+    d.hidden = !n; d.textContent = n;
+  }
+  function adSheet(why) {
+    if (OFFLINE) return toast('Reklam izleyerek çip kazanma online sürümde açılır.');
+    const st = P.adStatus(prof, Date.now());
+    const pips = Array.from({ length: st.max }, (_, i) => `<i class="${i < st.used ? 'used' : ''}"></i>`).join('');
+    sheet(`<h2>Reklam izle, çip kazan</h2>${why ? `<p class="ad-why">${esc(why)}</p>` : ''}
+      <div class="ad-offer"><span class="coin big" aria-hidden="true"></span><b>+${fmt(st.reward)} çip</b><small>her reklam için</small></div>
+      <div class="ad-pips" aria-label="Bugün ${st.used}/${st.max} reklam izlendi">${pips}</div>
+      <p class="note">${st.left ? `Bugün ${st.left} hakkın kaldı. Reklamı sonuna kadar izlersen çip hesabına yazılır.` : `Bugünkü hakların bitti. Yeni haklar ${P.duration(st.wait)} sonra.`}</p>`,
+    st.left ? [['Kapat', '', null], [`Reklamı izle · +${fmt(st.reward)}`, 'gold', watchAd]] : [['Kapat', 'gold', null]], 'adsheet');
+  }
+  let adBusy = false;
+  async function watchAd() {
+    if (adBusy || !prof) return;
+    adBusy = true;
+    try {
+      const s = await serverCall('api/ad/start');
+      if (!s.nonce) { toast(s.error || 'Reklam şu an açılamadı.'); return; }
+      const watched = await showRewarded(s.watch || P.AD_WATCH);
+      if (!watched) { toast('Reklam yarıda kapandı, ödül verilmedi.'); return; }
+      const r = await serverCall('api/ad/claim', { nonce: s.nonce });
+      if (!r.result) { toast(r.error || 'Ödül alınamadı.'); return; }
+      fanfare();
+      banner(`Reklam ödülü: +${fmt(r.result.chips)} çip`, 'up');
+      renderMenu();
+    } finally { adBusy = false; }
+  }
+  // Gerçek ödüllü reklam (Google H5 oyun reklamları / AdMob) bağlanınca burası onu çağırır
+  function showRewarded(sec) {
+    return new Promise((resolve) => {
+      const box = $('#adPlayer'), cd = $('#adCd'), bar = $('#adBar'), get = $('#adGet'), close = $('#adClose');
+      let left = sec, done = false;
+      box.hidden = false; get.disabled = true; get.textContent = 'Ödülü al'; close.textContent = 'Kapat';
+      cd.textContent = left; bar.style.transition = 'none'; bar.style.width = '0%';
+      requestAnimationFrame(() => { bar.style.transition = `width ${sec}s linear`; bar.style.width = '100%'; });
+      const tick = setInterval(() => {
+        left--;
+        cd.textContent = Math.max(0, left);
+        if (left <= 0) { clearInterval(tick); done = true; get.disabled = false; cd.textContent = '✓'; ping(); }
+      }, 1000);
+      const end = (ok) => { clearInterval(tick); box.hidden = true; get.onclick = close.onclick = null; resolve(ok); };
+      get.onclick = () => done && end(true);
+      close.onclick = () => (done ? end(true) : confirmAdClose(() => end(false)));
+    });
+  }
+  function confirmAdClose(yes) {
+    const n = $('#adNote');
+    if (n.dataset.warn === '1') { n.dataset.warn = ''; n.textContent = 'Gerçek reklamlar bağlanana kadar bu deneme reklamı gösterilir.'; return yes(); }
+    n.dataset.warn = '1';
+    n.textContent = 'Şimdi kapatırsan ödül verilmez. Yine de kapatmak için bir daha dokun.';
+    setTimeout(() => { if (n.dataset.warn === '1') { n.dataset.warn = ''; n.textContent = 'Gerçek reklamlar bağlanana kadar bu deneme reklamı gösterilir.'; } }, 3500);
+  }
+  $('#dockAd').onclick = () => adSheet();
+  // Çipi yetmeyen oyuncuya reklam ve acil çip seçeneği
+  function lowChips(msg) {
+    if (OFFLINE || !adLeft()) { const r = P.rescueStatus(prof, Date.now()); if (!r.ready) return toast(msg); }
+    const r = P.rescueStatus(prof, Date.now());
+    const buttons = [['Kapat', '', null]];
+    if (r.ready) buttons.push([`Acil çip +${fmt(r.reward)}`, adLeft() && !OFFLINE ? '' : 'gold', () => { const n = P.claimRescue(prof, Date.now()); saveProfile(); toast(`+${fmt(n)} çip`); }]);
+    if (!OFFLINE && adLeft()) buttons.push([`Reklam izle · +${fmt(P.AD_REWARD)}`, 'gold', watchAd]);
+    sheet(`<h2>Çipin yetmiyor</h2><p class="ad-why">${esc(msg)}</p>
+      <p class="note">${!OFFLINE && adLeft() ? `Kısa bir reklam izleyerek ${fmt(P.AD_REWARD)} çip kazanabilirsin. Bugün ${adLeft()} hakkın var.` : 'Acil çip hakkın hazır.'}</p>`, buttons, 'adsheet');
   }
 
   /* Market */
@@ -1808,7 +2036,7 @@
     if (prof.chips < g.price) return toast('Çipin yetmiyor.');
     closeSheet();
     const r = await send('gift', { to: Number(to), id });
-    if (r && r.ok) { prof.chips = Math.max(0, prof.chips - (r.price || g.price)); saveProfile(); progress('gift'); }
+    if (r && r.ok) { prof.chips = Math.max(0, prof.chips - (r.price || g.price)); record('gift', [g.id]); saveProfile(); progress('gift'); }
   }
   // Sahne koordinatları: dik tutulan telefonda sahne döndürülmüş durur
   function toLocal(px, py) {
@@ -2033,9 +2261,15 @@
     pop.addEventListener('click', (e) => {
       e.stopPropagation();
       const row = e.target.closest('.setrow');
-      if (row && !e.target.closest('button')) row.querySelector('button').click();
+      if (row && !e.target.closest('button')) { const b = row.querySelector('button'); if (b) b.click(); }
     });
     document.addEventListener('click', () => { if (!pop.hidden) open(false); });
+    $('#logoutBtn').onclick = (e) => {
+      e.stopPropagation(); open(false);
+      if (!prof) return;
+      confirmSheet(prof.provider === 'google' ? 'Çıkış yapınca bu cihazdan çıkarsın. Hesabın sunucuda durur, Google ile tekrar girebilirsin.'
+        : 'Misafir hesaptan çıkınca bu hesaba bir daha giremezsin; çiplerin ve seviyen kaybolur. Önce profilinden Google\'a bağlaman önerilir. Emin misin?', 'Çık', logout);
+    };
     document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !pop.hidden) open(false); });
   })();
   // Tarayıcılar sesi ancak bir dokunuştan sonra açar: ilk dokunuşta müzik başlar
@@ -2216,7 +2450,7 @@
     [['Kapat', 'gold', null]], 'ranksheet');
     let data = null;
     if (!OFFLINE) {
-      data = await post('api/leaderboard', { uid: prof.uid, name: prof.name, level: myLevel(), pic: myPic(), week: prof.week });
+      data = await post('api/leaderboard', { uid: prof.uid, key: acctKey(), name: prof.name, level: myLevel(), pic: myPic(), week: prof.week });
       if (data && data.error) data = null;
     }
     const body = $('#rkBody');
@@ -2316,7 +2550,8 @@
   if (!prof) { store.del('okey.session'); show('login'); }
   else {
     show('menu');
-    presence();
+    syncNow().then(presence);
+    initGoogle();
     if (!OFFLINE) {
       const session = store.get('okey.session');
       if (invite) $('#code').value = invite;

@@ -1665,3 +1665,53 @@ footer.mine #rack[data-th]:not([data-th="ceviz"]) { box-shadow: inset 0 2px 0 rg
 .mcard.tcard .art, .mcard.hcard .art, .mcard.rcard .art { top: 12px; bottom: 66px; display: flex; align-items: center; justify-content: center; }
 .compact .mcard.tcard .art, .compact .mcard.hcard .art, .compact .mcard.rcard .art { top: 10px; bottom: 58px; }
 .tiny .mcard.tcard .art, .tiny .mcard.hcard .art, .tiny .mcard.rcard .art { top: 8px; bottom: 50px; }
+
+/* v19: reklam izle, çip kazan */
+.dock { grid-template-columns: repeat(7, 1fr); }
+.dock button.adb { border-color: rgba(120,230,160,.55); background: linear-gradient(180deg, rgba(22,96,58,.95), rgba(8,46,26,.95)); color: #d8ffe6; box-shadow: 0 0 14px -4px rgba(80,220,140,.55); }
+.dock button.adb svg { stroke: #8ff0b4; }
+.dock button.adb .dot { background: #2bd47a; color: #052914; }
+.compact .dock button, .tiny .dock button { font-size: 12px; gap: 5px; }
+.tiny .dock svg { width: 18px; height: 18px; }
+#sheet.adsheet { text-align: center; }
+#sheet .ad-why { margin: 4px 0 10px; color: #ffd9a0; font-weight: 600; }
+.ad-offer { display: flex; align-items: center; justify-content: center; gap: 10px; margin: 6px 0 10px; }
+.ad-offer .coin.big { width: 40px; height: 40px; animation: coinspin 1.6s linear infinite; }
+.ad-offer b { font-size: 28px; color: #ffe08a; letter-spacing: .5px; }
+.ad-offer small { color: var(--ink-dim, #c9b99a); }
+.ad-pips { display: flex; justify-content: center; gap: 6px; margin: 2px 0 8px; }
+.ad-pips i { width: 26px; height: 8px; border-radius: 4px; background: linear-gradient(90deg, #36d482, #9df5c0); box-shadow: 0 0 8px -2px #36d482; }
+.ad-pips i.used { background: rgba(255,255,255,.14); box-shadow: none; }
+.adplayer { position: fixed; inset: 0; z-index: 90; display: grid; place-items: center; background: rgba(4,8,6,.92); backdrop-filter: blur(4px); }
+.adplayer[hidden] { display: none; }
+.ad-box { width: min(560px, 92%); border-radius: 18px; overflow: hidden; background: #101a14; border: 1px solid rgba(255,255,255,.12); box-shadow: 0 20px 60px rgba(0,0,0,.6); }
+.ad-top { display: flex; align-items: center; gap: 10px; padding: 9px 14px; font-weight: 700; color: #e9f5ee; font-size: 14px; }
+.ad-tag { padding: 2px 8px; border-radius: 6px; background: #f2c230; color: #2a1b04; font-size: 11px; letter-spacing: .6px; text-transform: uppercase; }
+.ad-cd { margin-left: auto; min-width: 30px; height: 30px; display: grid; place-items: center; border-radius: 50%; border: 2px solid #8ff0b4; color: #8ff0b4; font-size: 13px; }
+.ad-stage { position: relative; height: clamp(110px, 32vh, 190px); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px;
+  background: radial-gradient(120% 90% at 50% 10%, #2a6b45, #0b2a19 60%, #06150d); overflow: hidden; }
+.ad-stage::before { content: ''; position: absolute; inset: -40%; background: conic-gradient(from 0deg, transparent, rgba(255,214,120,.18), transparent 30%); animation: adspin 6s linear infinite; }
+@keyframes adspin { to { transform: rotate(360deg); } }
+.ad-logo { position: relative; font: 200 clamp(30px, 7vh, 46px)/1 'Sora', system-ui, sans-serif; letter-spacing: .35em; color: #ffe9b0; text-shadow: 0 0 18px rgba(255,200,90,.55); text-align: center; }
+.ad-logo small { display: block; margin-top: 4px; font-size: 11px; font-weight: 600; letter-spacing: .5em; color: #9fe0bb; }
+.ad-tiles { position: relative; display: flex; gap: 6px; }
+.ad-tiles .tile { --tw: 30px; animation: adtile 1.8s ease-in-out infinite; }
+.ad-tiles .tile:nth-child(2) { animation-delay: .15s; } .ad-tiles .tile:nth-child(3) { animation-delay: .3s; } .ad-tiles .tile:nth-child(4) { animation-delay: .45s; }
+@keyframes adtile { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-6px); } }
+.ad-line { position: relative; margin: 0; font-size: 13px; color: #e9f5ee; }
+.ad-bar { height: 5px; background: rgba(255,255,255,.08); }
+.ad-bar i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, #36d482, #f2c230); }
+.ad-note { margin: 8px 14px 0; font-size: 12px; color: #a8c4b2; text-align: center; min-height: 16px; }
+.ad-btns { display: flex; justify-content: center; gap: 10px; padding: 10px 14px 14px; }
+.ad-btns .btn[disabled] { opacity: .45; }
+.pf-google { display: flex; flex-direction: column; align-items: center; gap: 6px; margin: 8px 0 4px; padding: 10px; border-radius: 14px; background: rgba(255,255,255,.05); border: 1px solid rgba(255,255,255,.1); }
+.pf-google small { color: #e8dcc2; text-align: center; }
+@media (prefers-reduced-motion: reduce) { .ad-stage::before, .ad-tiles .tile, .ad-offer .coin.big { animation: none; } }
+
+/* v19b: profilde rozetler dokununca açılır; Ayarlar'da hesaptan çık */
+.pf-tog { width: 100%; align-items: center; padding: 10px 12px; border-radius: 12px; border: 1px solid rgba(255,214,120,.28); background: rgba(255,255,255,.05); color: inherit; cursor: pointer; font: inherit; }
+.pf-tog .pf-chev { margin-left: auto; color: var(--gold-hi); font-size: 14px; transition: transform .2s; }
+.pf-tog.open .pf-chev { transform: rotate(180deg); }
+.bgrid[hidden] { display: none; }
+.setout { margin-top: 4px; padding: 9px 10px; border-radius: 11px; border: 1px solid rgba(255,110,90,.45); background: rgba(120,24,16,.55); color: #ffd2c8; font: 700 14px/1 var(--body); cursor: pointer; text-align: center; }
+.setout:active { transform: translateY(1px); }

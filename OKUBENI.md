@@ -39,3 +39,13 @@ Tarayıcıda çalışan, ana ekrana eklenince uygulama gibi tam ekran açılan b
 - **Rozetler:** 14 rozet (bronz, gümüş, altın, elmas). Profilde hepsi ilerlemesiyle görünür; masada oyuncu kartında en iyi 6 rozet görünür.
 - **elika58** kodu her girişte +100.000 çip verir.
 - **batu42** kodu her girişte +500 Elmas verir.
+- Kodların listesi yalnızca sunucuda, `promos.js` dosyasında durur; telefona gönderilmez.
+
+## Hesaplar (sunucuda)
+- Çip, Elmas, satın alınanlar, görevler, rozetler, seviye ve kod kullanımı sunucuda tutulur (`accounts.js`).
+- Telefon her işlemi sunucuya bildirir, sunucu aynı kuralı kendi saatiyle uygular. Asıl bakiye sunucudakidir.
+- Kalıcı kayıt: Render'da `UPSTASH_REDIS_REST_URL` ve `UPSTASH_REDIS_REST_TOKEN` ortam değişkenleri varsa Upstash Redis kullanılır.
+  Yoksa sunucunun diskine yazılır; Render'ın ücretsiz planında bu kayıt sunucu yeniden başlayınca silinir.
+- Google ile giriş için Render'da `GOOGLE_CLIENT_ID` tanımlanmalı.
+- Reklam izle, çip kazan: günde 5 kez, her biri 2.000 çip. Gerçek reklam ağı bağlanana kadar deneme reklamı gösterilir.
+- Testler: `npm test` (oyun kuralları + hesap testleri).

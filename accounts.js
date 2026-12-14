@@ -1,0 +1,337 @@
+/* Sunucudaki hesaplar: çip, Elmas, satın alınanlar, görevler, rozetler, seviye ve kod kullanımı burada tutulur.
+   Telefon her işlemi buraya bildirir; sunucu aynı kuralı (profile.js) kendi saatiyle uygular ve
+   sonucu telefona geri yollar. Telefonun söylediği bakiyeye hiçbir zaman güvenilmez.
+
+   Kalıcı kayıt:
+   - UPSTASH_REDIS_REST_URL ve UPSTASH_REDIS_REST_TOKEN ortam değişkenleri varsa Upstash Redis (ücretsiz plan yeter)
+   - yoksa sunucunun diskindeki data/ klasörü (Render'ın ücretsiz planında sunucu yeniden başlayınca silinir) */
+'use strict';
+const crypto = require('crypto');
+const fs = require('fs');
+const path = require('path');
+const P = require('./profile.js');
+const CODES = require('./promos.js');
+
+const UID_RE = /^[A-Za-z0-9_-]{6,40}$/;
+const sha = (s) => crypto.createHash('sha256').update(String(s)).digest('hex');
+const num = (x, lo, hi) => Math.min(hi, Math.max(lo, Math.floor(Number(x) || 0)));
+// Telefondaki eski ilerleme hesaba taşınırken üst sınır (elle değiştirilmiş kayıtlar bakiyeyi şişirmesin diye)
+const MIGRATE_CAP = { chips: 2000000, gems: 20000, xp: 2000000 };
+// Bu tarihten sonra açılan yeni hesaplar telefondaki eski ilerlemeyi taşımaz, sıfırdan başlar
+const MIGRATE_UNTIL = Date.UTC(2027, 2, 1);
+const NEW_PER_IP_HOUR = 30;
+// En kısa süreler (ms): bir el, bir maç. Yalnızca otomatik testlerde ACCOUNT_TEST_FAST=1 ile sıfırlanır.
+const LIM = { hand: 6000, match: 20000 };
+const TRACK_EVENTS = new Set(['hand', 'handWin', 'match', 'matchWin', 'open', 'pairsOpen', 'hazardOpen', 'hazardHit', 'hazardWin', 'gift', 'chat', 'tourneyStage', 'wheel', 'daily']);
+
+function memoryStore() {
+  const m = new Map();
+  return { kind: 'memory', async get(k) { return m.has(k) ? JSON.parse(m.get(k)) : null; }, async set(k, v) { m.set(k, JSON.stringify(v)); } };
+}
+function makeStore(env) {
+  const url = String(env.UPSTASH_REDIS_REST_URL || '').trim().replace(/\/+$/, ''), token = String(env.UPSTASH_REDIS_REST_TOKEN || '').trim();
+  if (url && token) {
+    const cmd = async (args) => {
+      const r = await fetch(url, { method: 'POST', headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' }, body: JSON.stringify(args) });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok || j.error) throw new Error('Upstash: ' + (j.error || r.status));
+      return j.result;
+    };
+    return { kind: 'upstash', async get(k) { const v = await cmd(['GET', k]); return v ? JSON.parse(v) : null; }, async set(k, v) { await cmd(['SET', k, JSON.stringify(v)]); } };
+  }
+  const dir = env.DATA_DIR || path.join(__dirname, 'data');
+  try { fs.mkdirSync(dir, { recursive: true }); } catch { return memoryStore(); }
+  const file = (k) => path.join(dir, k.replace(/[^A-Za-z0-9_-]/g, '_') + '.json');
+  return {
+    kind: 'file',
+    async get(k) { try { return JSON.parse(await fs.promises.readFile(file(k), 'utf8')); } catch { return null; } },
+    async set(k, v) { const f = file(k); await fs.promises.writeFile(f + '.tmp', JSON.stringify(v)); await fs.promises.rename(f + '.tmp', f); },
+  };
+}
+
+// Telefonun gönderdiği tek bir işlemi sunucu kuralıyla uygular. m: sunucunun bu hesap için tuttuğu zaman bilgisi
+const totals4 = (x) => (Array.isArray(x) && x.length === 4 ? x.map((v) => num(v, -1000000, 1000000)) : null);
+const ACTIONS = {
+  claimDaily: (p, a, t) => P.claimDaily(p, t),
+  claimRescue: (p, a, t) => P.claimRescue(p, t),
+  loginCheck: (p, a, t) => P.loginCheck(p, t),
+  checkBadges: (p, a, t) => P.checkBadges(p, t),
+  weekRoll: (p, a, t) => P.weekRoll(p, t),
+  claimWeekly: (p) => P.claimWeekly(p),
+  buyItem: (p, a) => P.buyItem(p, a[0] === 'frame' ? 'frame' : 'rack', String(a[1] || '').slice(0, 30)),
+  equip: (p, a) => P.equip(p, a[0] === 'frame' ? 'frame' : 'rack', String(a[1] || '').slice(0, 30)),
+  claimMission: (p, a, t) => P.claimMission(p, String(a[0] || '').slice(0, 30), t),
+  track: (p, a, t) => (TRACK_EVENTS.has(a[0]) ? P.track(p, a[0], num(a[1] === undefined ? 1 : a[1], 0, 20), t) : null),
+  handDone(p, a, t, m) {                       // bir el en az birkaç saniye sürer
+    if (t - (m.handAt || 0) < LIM.hand) return null;
+    m.handAt = t;
+    return P.handDone(p, !!a[0], num(a[1], 0, 4 * P.WEEK_POINTS.hazardHit));
+  },
+  addWeekPoints(p, a, t, m) {                  // yalnızca çipsiz maç sonu puanı
+    if (t - (m.wpAt || 0) < LIM.hand) return null;
+    m.wpAt = t;
+    return P.addWeekPoints(p, num(a[0], 0, P.WEEK_POINTS.match + P.WEEK_POINTS.matchWin), t);
+  },
+  beginMatch(p, a, t, m) {
+    const entry = num(a[0], 0, 1e9);
+    if (p.activeMatch || !entry || p.chips < entry) return null;
+    m.matchAt = t;
+    return P.beginMatch(p, entry, String(a[1] || '').slice(0, 40));
+  },
+  refundMatch: (p) => P.refundMatch(p),
+  abandonMatch: (p) => P.abandonMatch(p),
+  settleMatch(p, a, t, m) {
+    const o = a[0] || {}, totals = totals4(o.totals);
+    if (!p.activeMatch) return null;
+    // bir maç en az bir el sürer; anında "kazandım" diyen işlem kayıp sayılır
+    if (!totals || t - (m.matchAt || 0) < LIM.match) { P.abandonMatch(p); return null; }
+    return P.settleMatch(p, { totals, me: num(o.me, 0, 3), esli: !!o.esli, hazard: num(o.hazard, 0, 8) });
+  },
+  tourneyStart(p, a, t, m) {
+    const r = P.tourneyStart(p, P.tourneyDef(String(a[0] || '')), t, P.seeded(a[1]));
+    if (r) m.tAt = t;
+    return r;
+  },
+  tourneyFinish(p, a, t, m) {
+    const totals = totals4(a[0]);
+    if (!p.tourney || !totals || t - (m.tAt || 0) < LIM.match) return null;
+    m.tAt = t;
+    return P.tourneyFinish(p, totals, t, P.seeded(a[1]));
+  },
+  tourneyAbandon: (p) => P.tourneyAbandon(p),
+  addFriend(p, a) {
+    const f = a[0] || {}, uid = String(f.uid || '');
+    if (!UID_RE.test(uid)) return false;
+    return P.addFriend(p, { uid, name: f.name, fc: P.friendCode(uid) });
+  },
+  removeFriend: (p, a) => P.removeFriend(p, String(a[0] || '')),
+  setName(p, a) { const n = P.cleanName(a[0]); if (n) p.name = n; return !!n; },
+  setPic(p, a) { p.pic = P.cleanPic(a[0]); return true; },
+  gift(p, a) {                                  // masada hediye: yalnızca çip düşer
+    const g = P.GIFTS.find((x) => x.id === a[0]);
+    if (!g || p.chips < g.price) return null;
+    p.chips -= g.price;
+    return g.price;
+  },
+};
+
+function create(opts = {}) {
+  const env = opts.env || process.env;
+  if (env.ACCOUNT_TEST_FAST === '1') { LIM.hand = 0; LIM.match = 0; }
+  const store = opts.store || makeStore(env);
+  const now = opts.now || Date.now;
+  const cache = new Map();   // uid -> kayıt
+  const dirty = new Set();
+  const locks = new Map();
+  const ads = new Map();     // uid -> { nonce, at }
+  const promoTries = new Map();
+  let timer = null, lastError = '';
+
+  const key = (uid) => 'acct:' + uid;
+  async function load(uid) {
+    if (cache.has(uid)) { const r = cache.get(uid); cache.delete(uid); cache.set(uid, r); return r; }
+    const rec = await store.get(key(uid));
+    if (!rec || !rec.prof) return null;
+    rec.prof = P.normalize(rec.prof);
+    rec.meta = rec.meta || {};
+    cache.set(uid, rec);
+    if (cache.size > 5000) for (const k of cache.keys()) { if (cache.size <= 4000) break; if (!dirty.has(k)) cache.delete(k); }
+    return rec;
+  }
+  function save(rec) {
+    cache.set(rec.uid, rec);
+    dirty.add(rec.uid);
+    if (!timer) { timer = setTimeout(flush, 1500); if (timer.unref) timer.unref(); }
+  }
+  async function flush() {
+    timer = null;
+    const list = [...dirty];
+    dirty.clear();
+    for (const uid of list) {
+      const rec = cache.get(uid);
+      if (!rec) continue;
+      try { await store.set(key(uid), rec); lastError = ''; }
+      catch (e) { lastError = String(e.message || e); dirty.add(uid); }
+    }
+    if (dirty.size && !timer) { timer = setTimeout(flush, 10000); if (timer.unref) timer.unref(); }
+  }
+  // Aynı hesaba gelen istekler sırayla işlenir
+  function locked(uid, fn) {
+    const prev = locks.get(uid) || Promise.resolve();
+    const run = prev.then(fn, fn);
+    const tail = run.catch(() => {});
+    locks.set(uid, tail);
+    tail.then(() => { if (locks.get(uid) === tail) locks.delete(uid); });
+    return run;
+  }
+  const fail = (status, error, extra) => ({ status, body: Object.assign({ error }, extra || {}) });
+  const ok = (body) => ({ status: 200, body });
+  const view = (rec) => rec.prof;
+
+  async function authed(b) {
+    const uid = String(b.uid || '');
+    if (!UID_RE.test(uid)) return { err: fail(400, 'Geçersiz oyuncu.') };
+    const rec = await load(uid);
+    if (!rec) return { err: fail(404, 'Hesap bulunamadı.', { missing: true }) };
+    if (rec.movedTo) return { err: fail(409, 'Bu hesap Google hesabına taşındı. Google ile giriş yap.', { movedTo: true }) };
+    if (!b.key || !rec.keys.includes(sha(b.key))) return { err: fail(403, 'Hesap doğrulanamadı.', { badKey: true }) };
+    return { rec };
+  }
+
+  // Telefondaki eski ilerleme ilk bağlantıda hesaba taşınır (makul sınırlarla)
+  function migrate(local, uid, extra) {
+    let src = local && typeof local === 'object' ? local : {};
+    if (now() > MIGRATE_UNTIL && !(extra && extra.provider === 'google')) src = { name: src.name, pic: src.pic };
+    const p = P.normalize(Object.assign({}, src, { uid })) || P.newProfile({ uid, name: src.name });
+    p.chips = Math.min(MIGRATE_CAP.chips, p.chips);
+    p.gems = Math.min(MIGRATE_CAP.gems, p.gems);
+    p.xp = Math.min(MIGRATE_CAP.xp, p.xp);
+    Object.assign(p, extra || {});
+    return p;
+  }
+
+  // Hesabı aç: yoksa telefondaki profilden oluştur ve gizli anahtarı ver
+  const created = new Map();   // ip -> yeni hesap zamanları
+  function open(b, ip) {
+    const uid = String(b.uid || '');
+    if (!UID_RE.test(uid)) return Promise.resolve(fail(400, 'Geçersiz oyuncu.'));
+    return locked(uid, async () => {
+      const rec = await load(uid);
+      if (rec) {
+        const a = await authed(b);
+        if (a.err) return a.err;
+        return ok({ profile: view(a.rec) });
+      }
+      if (uid[0] === 'g') return fail(403, 'Google hesabı için Google ile giriş yap.', { badKey: true });
+      const t = now(), list = (created.get(ip || '') || []).filter((x) => t - x < 3600000);
+      if (list.length >= NEW_PER_IP_HOUR) return fail(429, 'Çok fazla yeni hesap açıldı. Biraz sonra tekrar dene.');
+      list.push(t);
+      created.set(ip || '', list);
+      if (created.size > 20000) created.clear();
+      const k = crypto.randomBytes(24).toString('base64url');
+      const fresh = { uid, keys: [sha(k)], prof: migrate(b.local, uid, { provider: 'guest' }), meta: { created: now(), matchAt: now() - 3600000 } };
+      save(fresh);
+      return ok({ key: k, profile: view(fresh), created: true });
+    });
+  }
+
+  function act(b) {
+    const acts = Array.isArray(b.acts) ? b.acts.slice(0, 60) : [];
+    return locked(String(b.uid || ''), async () => {
+      const a = await authed(b);
+      if (a.err) return a.err;
+      const rec = a.rec, t = now(), results = [];
+      for (const x of acts) {
+        const fn = x && Object.prototype.hasOwnProperty.call(ACTIONS, x.f) ? ACTIONS[x.f] : null;
+        let r = null;
+        if (fn) { try { r = fn(rec.prof, Array.isArray(x.a) ? x.a : [], t, rec.meta); } catch { r = null; } }
+        results.push(r === undefined ? null : r);
+      }
+      save(rec);
+      return ok({ profile: view(rec), results });
+    });
+  }
+
+  function wheel(b) {
+    return locked(String(b.uid || ''), async () => {
+      const a = await authed(b);
+      if (a.err) return a.err;
+      const r = P.wheelSpin(a.rec.prof, now(), crypto.randomInt(0, 2 ** 32) / 2 ** 32);
+      if (!r) return fail(429, 'Bugünkü çarkı çevirdin.', { profile: view(a.rec) });
+      save(a.rec);
+      return ok({ result: r, profile: view(a.rec) });
+    });
+  }
+
+  function promo(b) {
+    return locked(String(b.uid || ''), async () => {
+      const a = await authed(b);
+      if (a.err) return a.err;
+      const t = now(), tries = (promoTries.get(a.rec.uid) || []).filter((x) => t - x < 60000);
+      if (tries.length >= 10) return fail(429, 'Çok fazla deneme. Bir dakika sonra tekrar dene.');
+      tries.push(t);
+      promoTries.set(a.rec.uid, tries);
+      const r = P.redeemPromo(a.rec.prof, String(b.code || '').slice(0, 40), CODES);
+      if (r.ok) save(a.rec);
+      return ok({ result: r, profile: view(a.rec) });
+    });
+  }
+
+  function adStart(b) {
+    return locked(String(b.uid || ''), async () => {
+      const a = await authed(b);
+      if (a.err) return a.err;
+      const t = now(), st = P.adStatus(a.rec.prof, t);
+      if (!st.left) return fail(429, `Bugünkü ${P.AD_DAILY} reklam hakkını kullandın. Yarın yenilenir.`, { status: st });
+      const nonce = crypto.randomBytes(12).toString('base64url');
+      ads.set(a.rec.uid, { nonce, at: t });
+      return ok({ nonce, watch: P.AD_WATCH, status: st });
+    });
+  }
+  function adClaim(b) {
+    return locked(String(b.uid || ''), async () => {
+      const a = await authed(b);
+      if (a.err) return a.err;
+      const t = now(), e = ads.get(a.rec.uid);
+      if (!e || e.nonce !== b.nonce) return fail(400, 'Reklam bulunamadı. Yeniden dene.');
+      if (t - e.at < (P.AD_WATCH - 1) * 1000) return fail(400, 'Reklam bitmeden ödül alınamaz.');
+      ads.delete(a.rec.uid);
+      const r = P.claimAd(a.rec.prof, t);
+      if (!r) return fail(429, 'Bugünkü reklam hakların bitti.', { profile: view(a.rec) });
+      save(a.rec);
+      return ok({ result: r, profile: view(a.rec), status: P.adStatus(a.rec.prof, t) });
+    });
+  }
+
+  // Google ile giriş: hesap Google kimliğine bağlanır, telefon değişse de aynı hesap açılır.
+  // Bu telefondaki misafir hesap varsa ilerlemesi Google hesabına taşınır (Google hesabı ilk kez açılıyorsa).
+  function linkGoogle(g, b) {
+    const gid = 'g' + String(g.sub || '').replace(/[^0-9A-Za-z]/g, '').slice(0, 30);
+    if (!UID_RE.test(gid)) return Promise.resolve(fail(400, 'Google hesabı okunamadı.'));
+    return locked(gid, async () => {
+      const k = crypto.randomBytes(24).toString('base64url');
+      let rec = await load(gid);
+      if (rec) {
+        rec.keys = [sha(k), ...rec.keys].slice(0, 5);
+        if (g.email) rec.prof.email = String(g.email).slice(0, 120);
+        save(rec);
+        return ok({ uid: gid, key: k, profile: view(rec), existing: true });
+      }
+      let base = null, moved = false;
+      const guestUid = String(b.uid || '');
+      if (UID_RE.test(guestUid) && guestUid[0] !== 'g') {
+        const guest = await load(guestUid);
+        if (guest && !guest.movedTo && b.key && guest.keys.includes(sha(b.key))) {
+          base = JSON.parse(JSON.stringify(guest.prof));
+          guest.movedTo = gid;
+          guest.keys = [];
+          save(guest);
+          moved = true;
+        }
+      }
+      const name = (base && base.name) || P.cleanName(g.name) || 'Oyuncu';
+      const prof = base ? migrate(base, gid, { provider: 'google', email: String(g.email || '').slice(0, 120) })
+        : P.newProfile({ name, provider: 'google', uid: gid, email: String(g.email || '').slice(0, 120) });
+      prof.fc = P.friendCode(gid);
+      rec = { uid: gid, keys: [sha(k)], prof, meta: { created: now(), matchAt: now() - 3600000 } };
+      save(rec);
+      return ok({ uid: gid, key: k, profile: view(rec), moved });
+    });
+  }
+
+  // Sıralama ve arkadaş listesi için: anahtar doğruysa sunucudaki profili verir
+  async function peek(uid, k) {
+    if (!UID_RE.test(String(uid || '')) || !k) return null;
+    try {
+      const rec = await load(String(uid));
+      return rec && !rec.movedTo && rec.keys.includes(sha(k)) ? rec.prof : null;
+    } catch { return null; }
+  }
+
+  return {
+    open, act, wheel, promo, adStart, adClaim, linkGoogle, peek, flush,
+    info: () => ({ storage: store.kind, cached: cache.size, pending: dirty.size, error: lastError }),
+  };
+}
+
+module.exports = { create, ACTIONS, memoryStore, makeStore };
