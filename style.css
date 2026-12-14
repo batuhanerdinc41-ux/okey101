@@ -971,3 +971,26 @@ input[type=range] { width: 100%; accent-color: var(--gold); height: 26px; margin
 @keyframes starTw { 0%, 100% { opacity: 0; transform: scale(.4); } 50% { opacity: 1; transform: scale(1); } }
 @keyframes starShoot { 0% { opacity: 0; transform: translate(0, 0) rotate(28deg); } 15% { opacity: 1; } 100% { opacity: 0; transform: translate(150px, 80px) rotate(28deg); } }
 @media (prefers-reduced-motion: reduce) { .splash-sky i { animation: none; opacity: .8; } .splash-sky b { display: none; } .splash-mark, .splash-mark .shine, #splash::before { animation: none; } .splash-by, .splash-bar { opacity: 1; animation: none; } .splash-bar i { animation: none; width: 100%; } }
+
+/* v9: orta masa — iki yarıda şeffaf ALAZ filigranı, daha derin keçe; ıstaka biraz inceldi */
+#table { background:
+    radial-gradient(60% 90% at 50% 45%, rgba(40,120,88,.34), transparent 72%),
+    linear-gradient(180deg, rgba(5,22,16,.66), rgba(4,16,12,.5)); }
+#melds { container-type: inline-size; }
+#melds::before, #melds::after { content: 'ALAZ'; position: absolute; top: 50%; transform: translateY(-50%); z-index: 0; pointer-events: none; text-align: center;
+  width: calc((100% - 94px) / 2); font: 800 min(calc((100cqw - 94px) / 7.2), calc(var(--H, 380px) * .3), 96px) / 1 var(--display, serif);
+  letter-spacing: .06em; color: rgba(255,244,214,.10); -webkit-text-stroke: 1px rgba(232,206,140,.16); text-shadow: 0 2px 0 rgba(0,0,0,.18); white-space: nowrap; overflow: hidden; }
+#melds::before { left: 0; } #melds::after { right: 0; }
+.zone { z-index: 1; }
+#rack { --row: calc(var(--tw) * 1.24 + 5px); }
+.slot .tile { height: calc(var(--tw) * 1.24); }
+
+/* v9b: açılan taşlar biraz küçük, hepsi görünsün */
+.meld { --tw: calc(min(20px, calc(var(--rt, 36px) * .55)) * var(--mk, 1)); gap: 1px; padding: 1px 2px; }
+.compact .meld { --tw: calc(min(18px, calc(var(--rt, 36px) * .5)) * var(--mk, 1)); }
+.tiny .meld { --tw: calc(min(14px, calc(var(--rt, 36px) * .45)) * var(--mk, 1)); }
+.zlist { gap: 3px; padding-top: 10px; }
+
+/* v9c: her yarıda tek bir ALAZ okunsun: bölüm çizgileri silik, filigran biraz daha belirgin */
+.zone.zM, .zone.zR { border-left: 1px dashed rgba(232,206,140,.12); }
+#melds::before, #melds::after { color: rgba(255,244,214,.15); -webkit-text-stroke: 1px rgba(232,206,140,.22); letter-spacing: .1em; }

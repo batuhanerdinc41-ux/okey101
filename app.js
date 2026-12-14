@@ -161,6 +161,15 @@
       root.setProperty('--tw', tw + 'px');
       root.setProperty('--rt', tw + 'px');
     }
+    // Masaya açılan perlerin hepsi görünsün: bir bölüm taşarsa per taşlarını ölçekle küçült
+    let mk = 1;
+    root.setProperty('--mk', mk);
+    const lists = [...document.querySelectorAll('.zlist')];
+    const over = () => lists.some((z) => z.scrollHeight > z.clientHeight + 1);
+    for (let i = 0; i < 9 && mk > 0.55 && over(); i++) {
+      mk = Math.round((mk - 0.06) * 100) / 100;
+      root.setProperty('--mk', mk);
+    }
   }
 
   let lastVh = 0;
