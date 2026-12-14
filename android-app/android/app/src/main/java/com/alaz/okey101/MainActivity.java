@@ -5,6 +5,9 @@ import android.os.SystemClock;
 import android.webkit.WebView;
 import androidx.activity.EdgeToEdge;
 import androidx.core.splashscreen.SplashScreen;
+import androidx.core.view.WindowCompat;
+import androidx.core.view.WindowInsetsCompat;
+import androidx.core.view.WindowInsetsControllerCompat;
 import com.getcapacitor.BridgeActivity;
 import com.getcapacitor.WebViewListener;
 
@@ -20,6 +23,7 @@ public class MainActivity extends BridgeActivity {
         splash.setKeepOnScreenCondition(() -> !pageReady && SystemClock.uptimeMillis() - started < 3000);
         super.onCreate(savedInstanceState);
         EdgeToEdge.enable(this);
+        hideSystemBars();
         if (getBridge() == null || getBridge().getWebView() == null) { pageReady = true; return; }
         WebView wv = getBridge().getWebView();
         wv.setBackgroundColor(0xFF0B1D3A);
@@ -35,5 +39,18 @@ public class MainActivity extends BridgeActivity {
                 webView.postDelayed(() -> pageReady = true, 150);
             }
         });
+    }
+
+    // Oyun tam ekran: üstteki saat şeridi ve sağdaki gezinme tuşları gizlenir, kenardan kaydırınca kısa süre görünür
+    private void hideSystemBars() {
+        WindowInsetsControllerCompat c = WindowCompat.getInsetsController(getWindow(), getWindow().getDecorView());
+        if (c == null) return;
+        c.setSystemBarsBehavior(WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+        c.hide(WindowInsetsCompat.Type.systemBars());
+    }
+
+    @Override public void onWindowFocusChanged(boolean hasFocus) {
+        super.onWindowFocusChanged(hasFocus);
+        if (hasFocus) hideSystemBars();
     }
 }

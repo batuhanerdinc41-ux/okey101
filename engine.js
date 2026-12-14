@@ -240,7 +240,7 @@
       openValue: 0,
       penalties: [],
     }));
-    return {
+    const st = {
       options: Object.assign({}, DEFAULTS, opts.options),
       deck,
       indicator,
@@ -258,6 +258,8 @@
       result: null,
       hazard: opts.options && opts.options.hazard ? pickHazard(deck, indicator, okey, rng) : null,
     };
+    keepUndo(st);
+    return st;
   }
 
   /* ---------- Hamleler ---------- */
@@ -305,6 +307,13 @@
     return hazardLanded(state, seat, [...built.used]);
   }
 
+  // Geri topla: oyuncu taş çektikten sonraki hâl saklanır; atmadan önce masaya indirdiklerini geri alabilir
+  function keepUndo(state) {
+    const copy = {};
+    for (const k of Object.keys(state)) if (k !== 'undo') copy[k] = state[k];
+    state.undo = JSON.stringify(copy);
+  }
+
   function apply(state, seat, action) {
     if (state.phase !== 'playing') return fail('El bitti.');
     if (seat !== state.turn) return fail('Sıra sende değil.');
@@ -317,6 +326,7 @@
         if (!state.deck.length) return fail('Yerde taş kalmadı.');
         p.hand.push(state.deck.pop());
         state.stage = 'play';
+        keepUndo(state);
         return { ok: true };
       }
       case 'takeDiscard': {
@@ -327,6 +337,7 @@
         p.hand.push(id);
         state.taken = id;
         state.stage = 'play';
+        keepUndo(state);
         return { ok: true };
       }
       case 'returnDiscard': {
@@ -345,6 +356,16 @@
         state.stage = 'draw';
         p.hand.push(state.deck.pop());
         state.stage = 'play';
+        keepUndo(state);
+        return { ok: true };
+      }
+      case 'undo': {
+        if (state.stage !== 'play' || !state.acted) return fail('Geri toplanacak taş yok.');
+        if (!state.undo) return fail('Bu elin başında geri toplama yok.');
+        const back = JSON.parse(state.undo);
+        if (back.turn !== seat || back.turnNo !== state.turnNo) return fail('Geri toplanacak taş yok.');
+        for (const k of Object.keys(state)) if (k !== 'undo' && !(k in back)) delete state[k];
+        Object.assign(state, back);
         return { ok: true };
       }
       case 'open': {
@@ -427,6 +448,7 @@
           state.stage = 'draw';
           state.taken = null;
           state.acted = false;
+          state.undo = null;
         }
         return { ok: true, penalty };
       }
@@ -491,6 +513,7 @@
       stage: state.stage,
       taken: seat === state.turn ? state.taken : null,
       canReturn: seat === state.turn && state.taken !== null && !state.acted,
+      canUndo: seat === state.turn && state.stage === 'play' && !!state.acted && !!state.undo,
       phase: state.phase,
       result: state.result,
       minSeries: minSeries(state),

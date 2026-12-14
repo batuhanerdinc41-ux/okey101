@@ -438,6 +438,29 @@ test('okey ve işlek atma cezası', () => {
   E.apply(g, 0, { type: 'discard', tileId: W });
   assert.strictEqual(g.players[0].penalties.length, 1);
 });
+test('geri topla: bu elde indirilen taşlar ıstakaya döner', () => {
+  const g = fixed([...big.flat(), W, T(3, 9)]);
+  g.stage = 'draw';
+  g.deck.push(T(3, 9, 1));
+  assert.ok(E.apply(g, 0, { type: 'drawDeck' }).ok);
+  const before = g.players[0].hand.slice().sort((a, b) => a - b);
+  assert.ok(!E.view(g, 0).canUndo);
+  assert.ok(!E.apply(g, 0, { type: 'undo' }).ok);
+  assert.ok(E.apply(g, 0, { type: 'open', kind: 'series', melds: big }).ok);
+  assert.ok(E.view(g, 0).canUndo);
+  assert.ok(!E.view(g, 1).canUndo);
+  assert.ok(E.apply(g, 0, { type: 'undo' }).ok);
+  assert.deepStrictEqual(g.players[0].hand.slice().sort((a, b) => a - b), before);
+  assert.strictEqual(g.melds.length, 0);
+  assert.strictEqual(g.players[0].opened, null);
+  assert.strictEqual(g.stage, 'play');
+  assert.ok(!E.view(g, 0).canUndo);
+  // yeniden açıp attıktan sonra geri toplama yok
+  assert.ok(E.apply(g, 0, { type: 'open', kind: 'series', melds: big }).ok);
+  assert.ok(E.apply(g, 0, { type: 'discard', tileId: T(3, 9) }).ok);
+  assert.ok(!E.view(g, 0).canUndo);
+  assert.ok(!E.apply(g, 1, { type: 'undo' }).ok);
+});
 test('yandan alınan taş kullanılmadan atılamaz', () => {
   const g = fixed([T(1, 1), T(2, 2)]);
   g.stage = 'draw';
@@ -644,7 +667,7 @@ const N = Number(process.env.ROUNDS || 300);
 for (let i = 1; i <= N; i++) {
   const rng = seeded(i * 7919);
   const g = E.createRound({ starter: i % 4, rng, options: { katlamali: i % 5 === 0, esli: i % 7 === 0, hazard: i % 3 === 0 } });
-  let steps = 0;
+  let steps = 0, undoneTurn = -1;
   while (g.phase === 'playing') {
     const seat = g.turn;
     const t0 = process.hrtime.bigint();
@@ -652,6 +675,13 @@ for (let i = 1; i <= N; i++) {
     stats.slowest = Math.max(stats.slowest, Number(process.hrtime.bigint() - t0) / 1e6);
     const r = E.apply(g, seat, a);
     assert.ok(r.ok, `tur ${i}: ${JSON.stringify(a)} -> ${r.error}`);
+    // geri topla: bu eldeki bütün indirmeler geri alınır, bot eline yeniden karar verir
+    if (['open', 'lay', 'add'].includes(a.type) && g.phase === 'playing' && undoneTurn !== g.turnNo && rng() < 0.3) {
+      assert.ok(E.apply(g, seat, { type: 'undo' }).ok, `tur ${i}: geri toplama`);
+      assert.ok(!g.acted && g.stage === 'play');
+      undoneTurn = g.turnNo;
+      stats.undos = (stats.undos || 0) + 1;
+    }
     if (a.type === 'open') stats[a.kind]++;
     if (a.type === 'add') stats.adds++;
     if (a.type === 'lay') stats.lays++;

@@ -243,6 +243,7 @@
         drawDeck: `${name} yerden çekti`,
         takeDiscard: `${name} yandan aldı`,
         returnDiscard: `${name} taşı geri bıraktı`,
+        undo: `${name} indirdiği taşları geri topladı`,
         lay: `${name} per indirdi`,
         add: res.gotOkey ? `${name} okeyi aldı!` : `${name} taş işledi`,
         discard: `${name} taş attı`,

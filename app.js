@@ -249,7 +249,14 @@
     if (res && res.ok === false && res.error) { toast(res.error); wantSlot = null; }
     return res;
   }
-  const act = (action) => send('action', { action });
+  // Geri topla: elin ilk indirişinden önceki ıstaka düzeni
+  let rackBeforeLay = null;
+  const act = (action) => {
+    if (action && ['open', 'lay', 'add'].includes(action.type) && snap && snap.game && !snap.game.canUndo) rackBeforeLay = rack.slice();
+    if (action && action.type === 'undo') wantUndoRack = rackBeforeLay;
+    return send('action', { action });
+  };
+  let wantUndoRack = null;
 
   /* ---------- ekranlar ---------- */
   function show(id) {
@@ -465,6 +472,17 @@
 
   function syncRack() {
     const hand = snap.game.hand;
+    if (wantUndoRack) {
+      const back = wantUndoRack;
+      const ids = back.filter((x) => x !== null);
+      if (ids.length === hand.length && ids.every((id) => hand.includes(id))) {
+        rack = back.slice(); wantUndoRack = null; rackBeforeLay = null;
+        if (selected !== null && !hand.includes(selected)) selected = null;
+        saveRack();
+        return;
+      }
+      if (!snap.game.canUndo && hand.length >= ids.length) wantUndoRack = null;
+    }
     let vacated = null;
     rack = rack.map((id, i) => (id !== null && !hand.includes(id) ? ((vacated = i), null) : id));
     const added = hand.filter((id) => !rack.includes(id));
@@ -691,6 +709,7 @@
     $('#openSeries').disabled = !canPlay || (me.opened === 'pairs');
     $('#openPairs').disabled = !canPlay || (me.opened === 'series' && !anyPairs);
     $('#returnBtn').hidden = !(canPlay && g.canReturn);
+    $('#undoBtn').hidden = !(canPlay && g.canUndo);
     $('#discardBtn').disabled = !canPlay || selected === null;
     const help = !!snap.options.yardimli;
     $('#autoAddBtn').hidden = !help;
@@ -858,6 +877,7 @@
     if (m && selected !== null) act({ type: 'add', meldId: Number(m.dataset.meld), tileId: selected });
   });
   $('#returnBtn').onclick = () => act({ type: 'returnDiscard' });
+  $('#undoBtn').onclick = () => { selected = null; act({ type: 'undo' }); };
   $('#sortSeries').onclick = () => {
     const okey = snap.game.okey;
     const best = Bot.bestSets(snap.game.hand, okey, { mode: 'value' });
@@ -897,8 +917,12 @@
     if (opened) act({ type: 'lay', melds: pairs }); else act({ type: 'open', kind: 'pairs', melds: pairs }).then((r) => opensDone(r, 'pairs'));
   };
   // El açılınca görev ilerlemesi: aç, çiftten aç, hazard taşıyla aç
+  let openCountedFor = '';
   function opensDone(r, kind) {
     if (!r || !r.ok || !r.opened) return;
+    // geri toplayıp yeniden açınca görev iki kez sayılmasın
+    if (rackKey && openCountedFor === rackKey) return;
+    openCountedFor = rackKey;
     progress('open', 1, true);
     if (kind === 'pairs') progress('pairsOpen', 1, true);
     if (r.hazard && r.hazard.hits && r.hazard.hits.length) progress('hazardOpen', 1, true);
