@@ -160,22 +160,50 @@
     return u;
   }
 
-  function chooseDiscard(state, seat) {
+  function discardScores(state, seat) {
     const p = state.players[seat];
     const okey = state.okey;
-    if (p.hand.length === 1) return p.hand[0];
     const inMeld = new Set(
       p.opened === 'pairs' ? [] : bestSets(p.hand, okey, { mode: 'cover' }).melds.flat()
     );
-    let best = null, bestScore = Infinity;
-    for (const id of p.hand) {
+    return p.hand.map((id) => {
       let s = usefulness(id, p.hand, okey) - ident(id, okey).n * 0.1;
       if (inMeld.has(id)) s += 30;
       if (isWild(id, okey)) s += 1000;
       else if (E.findTarget(state, id)) s += 100;
-      if (s < bestScore) { bestScore = s; best = id; }
+      return { id, s };
+    }).sort((a, b) => a.s - b.s);
+  }
+
+  function chooseDiscard(state, seat) {
+    const p = state.players[seat];
+    if (p.hand.length === 1) return p.hand[0];
+    return discardScores(state, seat)[0].id;
+  }
+
+  /* Zorluk: Kolay ve Orta botlar bazen fırsat kaçırır, atacağı taşı daha gelişigüzel seçer */
+  const LEVELS = ['kolay', 'orta', 'zor'];
+  const WEAK = { kolay: { take: 0.65, open: 0.5, lay: 0.55, pool: 5 }, orta: { take: 0.25, open: 0.2, lay: 0.2, pool: 2 } };
+  function looseDiscard(state, seat, w, rng) {
+    const p = state.players[seat];
+    if (p.hand.length === 1) return p.hand[0];
+    const list = discardScores(state, seat);
+    const safe = list.filter((x) => x.s < 100);          // okeyi ve işlenebilen taşı yine atmaz
+    const pool = (safe.length ? safe : list).slice(0, w.pool);
+    return pool[Math.floor(rng() * pool.length)].id;
+  }
+  function act(state, seat, level, rng) {
+    const a = nextAction(state, seat);
+    const w = WEAK[level];
+    if (!w) return a;
+    rng = typeof rng === 'function' ? rng : Math.random;
+    if (state.stage === 'draw') return a.type === 'takeDiscard' && rng() < w.take ? { type: 'drawDeck' } : a;
+    if (state.taken === null) {
+      if ((a.type === 'open' && rng() < w.open) || ((a.type === 'lay' || a.type === 'add') && rng() < w.lay))
+        return { type: 'discard', tileId: looseDiscard(state, seat, w, rng) };
     }
-    return best;
+    if (a.type === 'discard') return { type: 'discard', tileId: looseDiscard(state, seat, w, rng) };
+    return a;
   }
 
   function findAdd(state, seat, only) {
@@ -256,7 +284,7 @@
     return { type: 'discard', tileId: chooseDiscard(state, seat) };
   }
 
-  const api = { nextAction, autoAction, bestSets, findPairs, chooseDiscard };
+  const api = { nextAction, act, LEVELS, autoAction, bestSets, findPairs, chooseDiscard };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.OkeyBot = api;
 })(typeof self !== 'undefined' ? self : this);

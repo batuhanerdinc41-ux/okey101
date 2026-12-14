@@ -102,7 +102,7 @@
       <b>Hazard 101</b><small>Renkli taşlar ortalığı katlar</small><span class="live new" aria-hidden="true">YENİ</span>
     </button>
     <button id="modeRank" type="button" class="mcard rcard">
-      <span class="art" aria-hidden="true"><span class="podium">
+      <span class="art" aria-hidden="true"><span class="rklogo">
         <svg viewBox="0 0 90 80"><defs>
           <linearGradient id="rkA" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#bfe3ff"/><stop offset=".25" stop-color="#5fb2ff"/><stop offset="1" stop-color="#1b4f8f"/></linearGradient>
           <linearGradient id="rkB" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff3bf"/><stop offset=".3" stop-color="#ffc93c"/><stop offset="1" stop-color="#9a6206"/></linearGradient>
@@ -165,6 +165,12 @@
       <label><input type="radio" name="homeMode" value="1" checked> Yardımlı</label>
       <label><input type="radio" name="homeMode" value="0"> Yardımsız</label>
     </div>
+    <div class="mode bots" role="radiogroup" aria-label="Bot seviyesi">
+      <span>Botlar</span>
+      <label><input type="radio" name="botLevel" value="kolay"> Kolay</label>
+      <label><input type="radio" name="botLevel" value="orta" checked> Orta</label>
+      <label><input type="radio" name="botLevel" value="zor"> Zor</label>
+    </div>
     <button id="resume" class="btn gold" hidden>Yarım kalan oyuna devam et</button>
     <div id="online">
       <button id="create" class="btn gold">Online masa kur</button>
@@ -191,6 +197,7 @@
       <label class="wide">Masa<select id="oStake"><option value="0">Serbest (çipsiz)</option></select></label>
       <label class="wide" id="oFeeRow" hidden>Giriş ücreti<input type="range" id="oFee" aria-label="Giriş ücreti"><small id="oFeeVal"></small></label>
       <label class="wide">Oyun modu<select id="oMode"><option value="1">Yardımlı</option><option value="0">Yardımsız</option></select></label>
+      <label class="wide">Bot seviyesi<select id="oBot"><option value="kolay">Kolay</option><option value="orta" selected>Orta</option><option value="zor">Zor</option></select></label>
       <label>El sayısı<select id="oRounds"><option>1</option><option>3</option><option selected>5</option><option>7</option><option>9</option><option>11</option></select></label>
       <label>Hamle süresi<select id="oTime"><option value="0">Sınırsız</option><option value="30">30 sn</option><option value="45">45 sn</option><option value="60" selected>60 sn</option><option value="90">90 sn</option><option value="120">120 sn</option></select></label>
       <label class="check"><input type="checkbox" id="oKat"> Katlamalı</label>

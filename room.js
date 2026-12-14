@@ -61,6 +61,7 @@
         esli: !!o.esli,
         yardimli: o.yardimli === undefined ? true : !!o.yardimli,
         hazard: !!o.hazard,
+        bot: ['kolay', 'orta', 'zor'].includes(o.bot) ? o.bot : 'orta',
         tourney: typeof o.tourney === 'string' ? o.tourney.replace(/[^a-z0-9:-]/gi, '').slice(0, 40) : '',
         ...this.sanitizeStake(o),
       };
@@ -318,7 +319,7 @@
       const g = this.game;
       if (!g || g.phase !== 'playing' || !this.seats[g.turn].bot) return;
       const seat = g.turn;
-      let res = this.perform(seat, Bot.nextAction(g, seat));
+      let res = this.perform(seat, Bot.act ? Bot.act(g, seat, this.options.bot, this.rng) : Bot.nextAction(g, seat));
       if (!res.ok) res = this.perform(seat, Bot.autoAction(g, seat));
       this.changed();
     }

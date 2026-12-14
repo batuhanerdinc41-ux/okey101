@@ -610,6 +610,35 @@ test('el ve maç haftalık puan yazar', () => {
   assert.strictEqual(p.week.pts, h.points);
 });
 
+test('bot seviyeleri: kurallara uyar, Kolay daha az açar ve daha az kazanır', () => {
+  const play = (level) => {
+    let opened = 0, wins = 0;
+    for (let i = 1; i <= 80; i++) {
+      const rng = seeded(i * 104729);
+      const g = E.createRound({ starter: i % 4, rng, options: { hazard: i % 4 === 0 } });
+      let steps = 0;
+      while (g.phase === 'playing') {
+        const seat = g.turn;
+        const a = Bot.act(g, seat, seat === 0 ? level : 'zor', rng);
+        const r = E.apply(g, seat, a);
+        assert.ok(r.ok, `${level} ${i}: ${JSON.stringify(a)} -> ${r.error}`);
+        assert.ok(++steps < 1500, 'oyun kilitlendi');
+      }
+      if (g.players[0].opened) opened++;
+      if (g.result.winner === 0) wins++;
+    }
+    return { opened, wins };
+  };
+  const k = play('kolay'), o = play('orta'), z = play('zor');
+  assert.ok(k.opened < z.opened, `kolay ${k.opened} < zor ${z.opened}`);
+  assert.ok(k.wins <= o.wins + 2 && o.wins <= z.wins + 4, JSON.stringify({ k, o, z }));
+  assert.deepStrictEqual(Bot.LEVELS, ['kolay', 'orta', 'zor']);
+  const R = require('./room.js');
+  const room = new (R.Room || R)({ options: { bot: 'bilinmez' } });
+  assert.strictEqual(room.options.bot, 'orta');
+  console.log('  seviye karşılaştırması (80 el, açılan / kazanılan):', { kolay: k, orta: o, zor: z });
+});
+
 const stats = { rounds: 0, winners: 0, series: 0, pairs: 0, adds: 0, lays: 0, takes: 0, slowest: 0 };
 const N = Number(process.env.ROUNDS || 300);
 for (let i = 1; i <= N; i++) {

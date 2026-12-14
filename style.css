@@ -1623,8 +1623,8 @@ footer.mine #rack[data-th]:not([data-th="ceviz"]) { box-shadow: inset 0 2px 0 rg
 
 /* v17: lobide alevli kupa ve canlı sıralama logosu */
 .mcard.tcard .art, .mcard.rcard .art { top: 8px; }
-.trophy, .podium { position: relative; display: block; width: 104px; height: 104px; }
-.mcard .art .trophy svg, .mcard .art .podium svg { fill: initial; stroke: none; width: 100%; height: 100%; }
+.trophy, .rklogo { position: relative; display: block; width: 104px; height: 104px; }
+.mcard .art .trophy svg, .mcard .art .rklogo svg { fill: initial; stroke: none; width: 100%; height: 100%; }
 .trophy .tr-fire { position: absolute; inset: -6px 0 0 0; width: 100%; height: 100%; filter: blur(.4px) drop-shadow(0 0 10px rgba(255,120,20,.65)); }
 .trophy .tr-cup { position: absolute; left: 50%; bottom: 0; width: 66%; height: 78%; transform: translateX(-50%); filter: drop-shadow(0 6px 8px rgba(0,0,0,.6)) drop-shadow(0 0 6px rgba(255,200,80,.35)); }
 .trophy .f { transform-box: fill-box; transform-origin: 50% 100%; mix-blend-mode: screen; }
@@ -1641,25 +1641,25 @@ footer.mine #rack[data-th]:not([data-th="ceviz"]) { box-shadow: inset 0 2px 0 rg
 @keyframes trShine { 0%, 55% { transform: skewX(-20deg) translateX(0); } 100% { transform: skewX(-20deg) translateX(110px); } }
 .mcard.tcard { background: radial-gradient(90% 55% at 50% 12%, rgba(255,120,30,.28), transparent 70%), radial-gradient(120% 90% at 50% 0%, #4a3a12, #22190a 62%, #120d05); }
 
-.podium svg { overflow: visible; filter: drop-shadow(0 6px 8px rgba(0,0,0,.5)); }
-.podium text { font: 700 13px/1 var(--display); fill: rgba(255,255,255,.92); paint-order: stroke; stroke: rgba(0,0,0,.25); stroke-width: 1.5px; }
-.podium .rk-bar { transform-box: fill-box; transform-origin: 50% 100%; animation: rkBar 4.2s ease-in-out infinite; }
-.podium .b1 { animation-delay: .15s; } .podium .b3 { animation-delay: .3s; }
+.rklogo svg { overflow: visible; filter: drop-shadow(0 6px 8px rgba(0,0,0,.5)); }
+.rklogo text { font: 700 13px/1 var(--display); fill: rgba(255,255,255,.92); paint-order: stroke; stroke: rgba(0,0,0,.25); stroke-width: 1.5px; }
+.rklogo .rk-bar { transform-box: fill-box; transform-origin: 50% 100%; animation: rkBar 4.2s ease-in-out infinite; }
+.rklogo .b1 { animation-delay: .15s; } .rklogo .b3 { animation-delay: .3s; }
 @keyframes rkBar { 0% { transform: scaleY(.15); opacity: .4; } 18% { transform: scaleY(1.06); opacity: 1; } 24%, 86% { transform: scaleY(1); opacity: 1; } 100% { transform: scaleY(.15); opacity: .4; } }
-.podium .rk-crown { transform-box: fill-box; transform-origin: 50% 100%; animation: rkCrown 4.2s ease-in-out infinite; filter: drop-shadow(0 0 4px rgba(255,210,80,.8)); }
+.rklogo .rk-crown { transform-box: fill-box; transform-origin: 50% 100%; animation: rkCrown 4.2s ease-in-out infinite; filter: drop-shadow(0 0 4px rgba(255,210,80,.8)); }
 @keyframes rkCrown { 0%, 16% { transform: translateY(26px) scale(.4); opacity: 0; } 26% { transform: translateY(-3px) scale(1.1); opacity: 1; } 34%, 60% { transform: translateY(0) rotate(-4deg); } 47% { transform: translateY(-3px) rotate(4deg); } 86% { transform: translateY(0); opacity: 1; } 100% { transform: translateY(26px) scale(.4); opacity: 0; } }
-.podium .rk-line { stroke-dasharray: 110; animation: rkLine 4.2s ease-in-out infinite; }
-.podium .rk-arrow { stroke-dasharray: 22; animation: rkArrow 4.2s ease-in-out infinite; }
+.rklogo .rk-line { stroke-dasharray: 110; animation: rkLine 4.2s ease-in-out infinite; }
+.rklogo .rk-arrow { stroke-dasharray: 22; animation: rkArrow 4.2s ease-in-out infinite; }
 @keyframes rkLine { 0%, 20% { stroke-dashoffset: 110; opacity: 1; } 45%, 86% { stroke-dashoffset: 0; opacity: 1; } 100% { stroke-dashoffset: 0; opacity: 0; } }
 @keyframes rkArrow { 0%, 42% { stroke-dashoffset: 22; opacity: 1; } 52%, 86% { stroke-dashoffset: 0; opacity: 1; } 100% { opacity: 0; } }
-.podium .rk-tw { transform-box: fill-box; transform-origin: center; animation: rkTw 2.2s ease-in-out infinite; opacity: 0; }
-.podium .t2 { animation-delay: .7s; } .podium .t3 { animation-delay: 1.4s; }
+.rklogo .rk-tw { transform-box: fill-box; transform-origin: center; animation: rkTw 2.2s ease-in-out infinite; opacity: 0; }
+.rklogo .t2 { animation-delay: .7s; } .rklogo .t3 { animation-delay: 1.4s; }
 @keyframes rkTw { 0%, 100% { opacity: 0; transform: scale(.3) rotate(0); } 50% { opacity: 1; transform: scale(1.2) rotate(45deg); } }
 .mcard.rcard { background: radial-gradient(80% 50% at 50% 14%, rgba(95,178,255,.22), transparent 70%), radial-gradient(120% 90% at 50% 0%, #123c5c, #0a2236 62%, #061320); }
 
-.compact .trophy, .compact .podium { width: 84px; height: 84px; }
-.tiny .trophy, .tiny .podium { width: 64px; height: 64px; }
-@media (prefers-reduced-motion: reduce) { .trophy *, .podium * { animation: none !important; } .trophy .em { display: none; } }
+.compact .trophy, .compact .rklogo { width: 84px; height: 84px; }
+.tiny .trophy, .tiny .rklogo { width: 64px; height: 64px; }
+@media (prefers-reduced-motion: reduce) { .trophy *, .rklogo * { animation: none !important; } .trophy .em { display: none; } }
 
 /* v18: Turnuva, Hazard ve Sıralama logoları yazının üstündeki boşlukta ortada, biraz aşağıda */
 .mcard.tcard .art, .mcard.hcard .art, .mcard.rcard .art { top: 12px; bottom: 66px; display: flex; align-items: center; justify-content: center; }

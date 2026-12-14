@@ -97,7 +97,7 @@
     extra = extra || {};
     const room = new Room({
       code: '',
-      options: saved ? saved.options : Object.assign({ turnTime: 0, rounds: 5, yardimli: homeMode(), hazard: setupMode === 'hazard', stake: (sel && sel.amt) || 0, table: sel ? sel.t : -1 }, extra.options || {}),
+      options: saved ? saved.options : Object.assign({ turnTime: 0, rounds: 5, yardimli: homeMode(), bot: botLevel(), hazard: setupMode === 'hazard', stake: (sel && sel.amt) || 0, table: sel ? sel.t : -1 }, extra.options || {}),
       botNames: extra.botNames,
       autoNext: 0,
       onChange: (r) => {
@@ -995,7 +995,7 @@
     const teams = snap.options.esli
       ? `<p class="note">Takım A (${n(0)} &amp; ${n(2)}): <b>${snap.totals[0] + snap.totals[2]}</b> · Takım B (${n(1)} &amp; ${n(3)}): <b>${snap.totals[1] + snap.totals[3]}</b></p>` : '';
     sheet(`<h2>Skor tablosu</h2><div class="scroll"><table class="scores"><tr><th></th>${head}</tr>${rows}${live}<tr class="total"><td>Toplam</td>${tot}</tr></table></div>${teams}
-      <p class="note">${snap.round}/${snap.options.rounds}. el · ${snap.options.yardimli ? 'Yardımlı' : 'Yardımsız'} mod · en az puan kazanır</p>`, [['Kapat', 'gold', null]]);
+      <p class="note">${snap.round}/${snap.options.rounds}. el · ${snap.options.yardimli ? 'Yardımlı' : 'Yardımsız'} mod${snap.seats && snap.seats.some((s) => s && s.bot) ? ` · ${BOT_NAMES[snap.options.bot] || 'Orta'} botlar` : ''} · en az puan kazanır</p>`, [['Kapat', 'gold', null]]);
   }
   $('#scoreBtn').onclick = showScores;
   $('#reactBtn').onclick = () => ($('#reactions').hidden = !$('#reactions').hidden);
@@ -1090,7 +1090,7 @@
       const st = i === snap.me ? 'sen' : i === snap.host ? 'masa sahibi' : s.connected ? 'hazır' : 'koptu';
       return `<div class="${cls}"><b>${esc(s.name)}</b><small>${i + 1}. koltuk · ${st}</small>${team}</div>`;
     }).join('');
-    $('#oRounds').value = o.rounds; $('#oTime').value = o.turnTime;
+    $('#oRounds').value = o.rounds; $('#oTime').value = o.turnTime; $('#oBot').value = o.bot || 'orta';
     $('#oStake').value = String(o.stake ? (o.table >= 0 ? o.table + 1 : (P.STAKES.indexOf(P.tierFor(o.stake)) + 1)) : 0);
     paintFee(o);
     $('#oKat').checked = o.katlamali; $('#oEs').checked = o.esli; $('#oHaz').checked = !!o.hazard; $('#oMode').value = o.yardimli ? '1' : '0';
@@ -1120,7 +1120,7 @@
     if (T) stake = P.clampStake(T, snap.options.table === ti ? Number($('#oFee').value) || snap.options.stake : T.entry);
     const err = stake ? P.stakeError(prof, stake, ti) : '';
     if (err) { toast(err); return renderLobby(); }
-    send('options', { options: { stake, table: T ? ti : -1, rounds: Number($('#oRounds').value), turnTime: Number($('#oTime').value), katlamali: $('#oKat').checked, esli: $('#oEs').checked, hazard: $('#oHaz').checked, yardimli: $('#oMode').value === '1' } });
+    send('options', { options: { stake, table: T ? ti : -1, rounds: Number($('#oRounds').value), turnTime: Number($('#oTime').value), bot: $('#oBot').value, katlamali: $('#oKat').checked, esli: $('#oEs').checked, hazard: $('#oHaz').checked, yardimli: $('#oMode').value === '1' } });
   };
   $('#startBtn').onclick = () => send('start');
   $('#seats').addEventListener('click', (e) => {
@@ -1161,6 +1161,14 @@
     return v;
   };
   if (store.get('okey.mode') === 0) document.querySelector('input[name=homeMode][value="0"]').checked = true;
+  const BOT_NAMES = { kolay: 'Kolay', orta: 'Orta', zor: 'Zor' };
+  const botLevel = () => {
+    const el = document.querySelector('input[name=botLevel]:checked');
+    const v = el && BOT_NAMES[el.value] ? el.value : 'orta';
+    store.set('okey.bot', v);
+    return v;
+  };
+  { const sv = store.get('okey.bot'); const el = BOT_NAMES[sv] && document.querySelector(`input[name=botLevel][value="${sv}"]`); if (el) el.checked = true; }
 
   function renderMenu() {
     if (!prof) return;
@@ -1539,7 +1547,7 @@
   $('#create').onclick = async () => {
     const sel = stakeSel();
     $('#create').disabled = true;
-    const r = await post('api/create', { ...myLook(), name: myName(), uid: prof && prof.uid, level: prof ? myLevel() : 1, pic: myPic(), options: { yardimli: homeMode(), hazard: setupMode === 'hazard', stake: sel.amt, table: sel.t } });
+    const r = await post('api/create', { ...myLook(), name: myName(), uid: prof && prof.uid, level: prof ? myLevel() : 1, pic: myPic(), options: { yardimli: homeMode(), bot: botLevel(), hazard: setupMode === 'hazard', stake: sel.amt, table: sel.t } });
     $('#create').disabled = false;
     if (r.error) return toast(r.error);
     connect(r.code, r.token);
@@ -1581,7 +1589,7 @@
       if (prof.activeMatch) P.abandonMatch(prof);
       saveProfile();
       store.del('okey.local'); store.del('okey.rack');
-      startSolo({ yardimli: homeMode(), hazard: setupMode === 'hazard', stake: (sel && sel.amt) || 0, table: sel ? sel.t : -1, rounds: 5 }, () => localConn(myName(), null, sel));
+      startSolo({ yardimli: homeMode(), bot: botLevel(), hazard: setupMode === 'hazard', stake: (sel && sel.amt) || 0, table: sel ? sel.t : -1, rounds: 5 }, () => localConn(myName(), null, sel));
     };
     const saved = savedGame();
     if (saved && saved.options && saved.options.tourney && prof.tourney) confirmSheet('Yarım kalan turnuva masan silinecek. Turnuva menüsünden masayı yeniden başlatabilirsin. Devam edilsin mi?', 'Yeni oyun', start);
