@@ -1288,3 +1288,12 @@ input[type=range] { width: 100%; accent-color: var(--gold); height: 26px; margin
 .pc-acts { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
 .pc-acts .btn[disabled] { opacity: .6; cursor: default; }
 .player[data-seat] { cursor: pointer; }
+/* v2.1: Klasik kartında taşlar büyük ve ışık halkası içinde */
+.mcard.on .art { --tw: clamp(38px, 7.5vh, 64px); top: 16%; gap: 10px; }
+.mcard.on .art::before { content: ''; position: absolute; left: 50%; top: 50%; width: 260px; height: 160px; translate: -50% -50%; z-index: -1; border-radius: 50%;
+  background: radial-gradient(closest-side, rgba(255,224,138,.35), rgba(60,196,137,.15) 60%, transparent); animation: halo 3s ease-in-out infinite; }
+@keyframes halo { 50% { opacity: .55; scale: 1.08; } }
+.mcard.hcard.resume small { max-width: calc(100% - 84px); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tiny .mcard.on .art { --tw: 30px; top: 10px; }
+.pod.empty { opacity: .38; filter: grayscale(.6); }
+.pod.empty .av { display: grid; place-items: center; border-radius: 50%; background: rgba(255,255,255,.12); color: var(--muted); font-weight: 700; }
