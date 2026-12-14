@@ -1,0 +1,22 @@
+name: Ekran testi
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  shots:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: python3 build.py
+      - run: npm install --no-save playwright@1.49.1 && npx playwright install --with-deps chromium
+      - run: node .github/scripts/ekran-testi.js ekran
+      - name: Görüntüleri ekran-testi dalına koy
+        run: |
+          cd ekran
+          git init -q && git checkout -q -b ekran-testi
+          git add . && git -c user.name="ci" -c user.email="ci@local" commit -q -m "ekran testi ${GITHUB_SHA::7}"
+          git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" ekran-testi

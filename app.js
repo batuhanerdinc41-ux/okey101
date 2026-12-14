@@ -311,7 +311,7 @@
     }
   }
 
-  let lastVh = 0;
+  let lastVh = 0, STAGE_Z = 1;
   // Aynı karede gelen birçok yeniden çizim tek bir ölçümde toplanır (her çizimde ağır ölçüm yapılmaz)
   let fitQueued = false;
   function scheduleFit() {
@@ -332,11 +332,21 @@
     if (typing && lastVh && vh < lastVh * 0.8 && vw === layout.vw) return;
     lastVh = vh; layout.vw = vw;
     const rot = vh > vw;
-    const W = rot ? vh : vw, H = rot ? vw : vh;
+    const PW = rot ? vh : vw, PH = rot ? vw : vh;
+    // Otomatik ölçek: sahne her telefonda aynı oranda çizilir. Kısa ekranlarda (360px altı) sahne
+    // 360px yüksekliğe göre kurulup küçültülür, büyük ekranlarda (tablet) 440px'e göre kurulup büyütülür.
+    // Böylece taşlar ve yazılar sıkışmaz, birbirine girmez.
+    let Z = PH < 360 ? PH / 360 : PH > 440 ? PH / 440 : 1;
+    Z = Math.min(Z, PW / 680, 1.7);
+    Z = Math.max(0.6, Math.round(Z * 1000) / 1000);
+    STAGE_Z = Z;
+    const W = Math.round(PW / Z), H = Math.round(PH / Z);
     document.body.classList.toggle('rot', rot);
     const root = document.documentElement.style;
     root.setProperty('--W', W + 'px');
     root.setProperty('--H', H + 'px');
+    root.setProperty('--Hp', PH + 'px');
+    root.setProperty('--Z', Z);
     // Çentik payları için kenarlardan yer bırak
     const notch = rot ? (vh > 700 ? 80 : 0) : (vw > 700 && vh < 500 ? 90 : 0);
     document.body.classList.toggle('compact', H < 430);
@@ -721,7 +731,7 @@
   setInterval(tickTimer, 250);
 
   /* ---------- sürükle / dokun ---------- */
-  const toStage = (x, y) => (document.body.classList.contains('rot') ? [y, window.innerWidth - x] : [x, y]);
+  const toStage = (x, y) => (document.body.classList.contains('rot') ? [y / STAGE_Z, (window.innerWidth - x) / STAGE_Z] : [x / STAGE_Z, y / STAGE_Z]);
 
   document.addEventListener('pointerdown', (e) => {
     unlockAudio();
@@ -2336,7 +2346,8 @@
   // Sahne koordinatları: dik tutulan telefonda sahne döndürülmüş durur
   function toLocal(px, py) {
     const r = $('#stage').getBoundingClientRect();
-    return document.body.classList.contains('rot') ? [py - r.top, r.right - px] : [px - r.left, py - r.top];
+    const z = STAGE_Z || 1;
+    return document.body.classList.contains('rot') ? [(py - r.top) / z, (r.right - px) / z] : [(px - r.left) / z, (py - r.top) / z];
   }
   function plateEl(seat) {
     const g = snap.game;

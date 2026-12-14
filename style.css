@@ -1765,3 +1765,17 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 .lite .splash-sky i { opacity: .8; animation: none !important; } .lite .splash-sky b { display: none; }
 .lite .tile { box-shadow: inset 0 1px 0 #fff, 0 calc(var(--tw) * .065) 0 #a8966c; }
 .lite .zlist { -webkit-overflow-scrolling: auto; }
+
+/* ===================== v30: otomatik ölçek + Android'de akıcılık ===================== */
+/* Sahne mantıksal boyutta (--W x --H) çizilir, ekrana --Z oranında ölçeklenir */
+body.playing #stage { transform-origin: 0 0; transform: scale(var(--Z, 1)); }
+body.playing.rot #stage { transform-origin: 0 0; transform: translateX(var(--Hp, var(--H))) rotate(90deg) scale(var(--Z, 1)); }
+/* Taş rakamları taşın dışına taşmasın */
+.tile { overflow: hidden; }
+.tile b { max-width: 100%; text-align: center; }
+
+/* Android: ağır boyama efektleri hareketsiz (v20 hafif moduna ek) */
+.lite #game::before { display: none; }
+.lite #melds::before, .lite #melds::after { filter: none !important; }
+.lite #rack[data-th]::before { animation: none !important; }
+.lite .gem, .lite .mcard.on .art, .lite .mcard .art { filter: none !important; }
