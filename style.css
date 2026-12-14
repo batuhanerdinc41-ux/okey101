@@ -1392,3 +1392,6 @@ input[type=range] { width: 100%; accent-color: var(--gold); height: 26px; margin
     linear-gradient(180deg, rgba(246,214,150,.5), rgba(214,170,92,.42)) 0 0 / 100% 100% no-repeat;
   -webkit-background-clip: text; background-clip: text;
 }
+
+/* v15: filigran biraz daha şeffaf */
+#melds::before, #melds::after { opacity: .55; }
