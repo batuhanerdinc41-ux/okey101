@@ -21,3 +21,12 @@ Tarayıcıda çalışan, ana ekrana eklenince uygulama gibi tam ekran açılan b
 
 ## Test
 `node test.js` ile kural testleri ve bot simülasyonu çalıştırılabilir.
+
+## v2.1 düzeltmeleri
+- **Ödül kuralı (Klasik 101):** kazanan masa ücretinin 4 katını kazanır, 2. olan çip kaybetmez, 3. ve 4. masa ücreti kadar kaybeder. Örnek 9.000'lik masa: kazanan +36.000, 2. olan 0, diğerleri −9.000.
+- **Ödül kuralı (Hazard 101):** son elin ortalık çarpanı geçerli. Örnek 25.000'lik masa ×6: kazanan +150.000, diğer herkes −150.000 (çip sıfırın altına inmez).
+- Sıralama penceresi küçük yatay ekranlarda üst üste binmiyor; podyum solda, liste sağda.
+- Klasik 101 kartı öne çıkarıldı (ışıltı, hareketli taşlar, "En popüler" rozeti).
+- Oyunda bir oyuncuya dokununca bilgi kartı: isim, seviye, arkadaş ekle, hediye gönder.
+- Her zaman yatay: telefon dik tutulsa da sahne döner; Android'de ilk dokunuşta tam ekran + yatay kilit denenir.
+- Arka plan müziği: hicaz makamında, tarayıcıda üretilen saz + darbuka döngüsü. Menüdeki nota düğmesi ve oyun içi ☰ menüsünden açılıp kapanır.

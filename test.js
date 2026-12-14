@@ -25,6 +25,18 @@ test('promosyon kodu: bir kez, büyük/küçük harf ve boşluk fark etmez', () 
   assert.strictEqual(P.redeemPromo(P.newProfile({ name: 'U' }), 'constructor').ok, false);
 });
 
+test('masada oyuncu bilgisi: seviye ve arkadaş kodu, botlara sabit seviye', () => {
+  const r = new Room({ code: '', options: {}, autoNext: 0 });
+  r.join('Ali', '', { level: 17, fc: 'AB12-CD34' });
+  r.join('Veli<', '', { level: 'x', fc: 'kötü' });
+  r.start(0);
+  const s = r.snapshot(0).seats;
+  assert.strictEqual(s[0].level, 17); assert.strictEqual(s[0].fc, 'AB12-CD34');
+  assert.strictEqual(s[1].level, 1); assert.strictEqual(s[1].fc, '');
+  assert.ok(s[2].bot && s[2].level >= 4 && s[2].level <= 38 && s[2].fc === '');
+  assert.strictEqual(r.snapshot(1).seats[2].level, s[2].level);
+  r.destroy();
+});
 test('hediye: fiyat sırası, sunucu doğrulaması ve oyun sonuna kadar kalma', () => {
   const P = require('./profile.js');
   const prices = P.GIFTS.map((g) => g.price);
@@ -124,34 +136,55 @@ test('çark: 24 saatte bir, 3.000-60.000, ağırlıklar', () => {
   const ev = P.WHEEL.reduce((a, v, i) => a + v * P.WHEEL_W[i], 0) / P.WHEEL_W.reduce((a, b) => a + b, 0);
   assert.ok(ev > 8000 && ev < 14000);
 });
-test('tekli maç: kazanan havuzu alır, çip korunur', () => {
-  const a = P.newProfile({ name: 'A' }), start = a.chips;
-  P.beginMatch(a, 2500, 'x');
-  assert.strictEqual(a.chips, start - 2500);
-  const r = P.settleMatch(a, { totals: [10, 40, 50, 60], me: 0, esli: false });
-  assert.ok(r.won);
-  assert.strictEqual(r.payout, 10000);
-  assert.strictEqual(a.chips, start + 7500);
-  assert.strictEqual(a.activeMatch, null);
-  assert.strictEqual(a.stats.wins, 1);
-  const b = P.newProfile({ name: 'B' });
-  P.beginMatch(b, 2500, 'x');
-  const r2 = P.settleMatch(b, { totals: [10, 40, 50, 60], me: 1, esli: false });
-  assert.ok(!r2.won && r2.net === -2500 && b.chips === 2500);
+test('klasik maç: kazanan masa x4, 2. olan kaybetmez, diğerleri masa kadar kaybeder', () => {
+  const play = (me, totals, opts = {}) => {
+    const p = P.newProfile({ name: 'A' }); p.chips = 100000;
+    P.beginMatch(p, 9000, 'x');
+    assert.strictEqual(p.chips, 91000);
+    const r = P.settleMatch(p, Object.assign({ totals, me, esli: false }, opts));
+    return { r, chips: p.chips, p };
+  };
+  const w = play(0, [10, 40, 50, 60]);
+  assert.ok(w.r.won && w.r.net === 36000 && w.chips === 136000 && w.r.place === 1);
+  assert.strictEqual(w.p.activeMatch, null);
+  assert.strictEqual(w.p.stats.wins, 1);
+  const s2 = play(1, [10, 40, 50, 60]);
+  assert.ok(!s2.r.won && s2.r.net === 0 && s2.chips === 100000 && s2.r.place === 2);
+  const s3 = play(2, [10, 40, 50, 60]);
+  assert.ok(s3.r.net === -9000 && s3.chips === 91000);
+  assert.strictEqual(play(3, [10, 40, 50, 60]).chips, 91000);
+  // ikinciler berabere: ikisi de kaybetmez
+  assert.strictEqual(play(2, [10, 40, 40, 60]).r.net, 0);
+  // birinciler berabere: ödül bölünür
+  assert.strictEqual(play(0, [20, 20, 90, 90]).r.net, 18000);
+  // dördü de berabere: kimse kazanmaz, kaybetmez
+  assert.strictEqual(play(3, [50, 50, 50, 50]).chips, 100000);
 });
-test('berabere tekli: havuz paylaşılır; eşli: kazanan takım yarıyı alır', () => {
-  const a = P.newProfile({ name: 'A' });
-  P.beginMatch(a, 2500, 'x');
-  assert.strictEqual(P.settleMatch(a, { totals: [20, 20, 90, 90], me: 0, esli: false }).payout, 5000);
-  const t = P.newProfile({ name: 'T' });
-  P.beginMatch(t, 2500, 'x');
-  assert.strictEqual(P.settleMatch(t, { totals: [10, 80, 20, 70], me: 2, esli: true }).payout, 5000);
-  const u = P.newProfile({ name: 'U' });
-  P.beginMatch(u, 2500, 'x');
-  assert.strictEqual(P.settleMatch(u, { totals: [10, 80, 20, 70], me: 1, esli: true }).payout, 0);
-  const v = P.newProfile({ name: 'V' });
-  P.beginMatch(v, 2500, 'x');
-  assert.strictEqual(P.settleMatch(v, { totals: [50, 50, 50, 50], me: 3, esli: true }).payout, 2500);
+test('hazard maç: masa x son ortalık çarpanı kazanılır ve kaybedilir', () => {
+  const play = (me, chips) => {
+    const p = P.newProfile({ name: 'H' }); p.chips = chips;
+    P.beginMatch(p, 25000, 'x');
+    return { r: P.settleMatch(p, { totals: [10, 40, 50, 60], me, esli: false, hazard: 6 }), chips: p.chips };
+  };
+  const w = play(0, 200000);
+  assert.ok(w.r.won && w.r.net === 150000 && w.chips === 350000);
+  const l2 = play(1, 200000);   // hazardda 2. olan da kaybeder
+  assert.ok(l2.r.net === -150000 && l2.chips === 50000);
+  const poor = play(3, 60000);  // çip eksiye inmez
+  assert.ok(poor.chips === 0 && poor.r.net === -60000);
+});
+test('eşli maç: kazanan takım masa x2 (hazardda x çarpan), kaybeden masa kadar', () => {
+  const run = (me, totals, hazard) => {
+    const p = P.newProfile({ name: 'T' }); p.chips = 50000;
+    P.beginMatch(p, 2500, 'x');
+    P.settleMatch(p, { totals, me, esli: true, hazard });
+    return p.chips;
+  };
+  assert.strictEqual(run(2, [10, 80, 20, 70]), 55000);
+  assert.strictEqual(run(1, [10, 80, 20, 70]), 47500);
+  assert.strictEqual(run(3, [50, 50, 50, 50]), 50000);
+  assert.strictEqual(run(0, [10, 80, 20, 70], 3), 57500);
+  assert.strictEqual(run(1, [10, 80, 20, 70], 3), 42500);
 });
 test('maç terki ve iade', () => {
   const p = P.newProfile({ name: 'A' });

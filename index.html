@@ -47,13 +47,15 @@
     <button id="meBtn" type="button" aria-label="Profil"></button>
     <button id="wheelBtn" type="button" aria-label="Günlük çark"><svg viewBox="-50 -50 100 100" aria-hidden="true"><defs><linearGradient id="wgoldm" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff2b8"/><stop offset=".5" stop-color="#ffcf4a"/><stop offset="1" stop-color="#d9962a"/></linearGradient></defs><circle r="49" fill="#2a1b04"/><g id="miniWheel"></g></svg><span class="wtxt"><b>ÇARK</b><small id="wheelState">Hazır!</small></span></button>
     <button id="soundBtn" type="button" class="chip sndbtn" aria-label="Sesi kapat" aria-pressed="true"></button>
+    <button id="musicBtn" type="button" class="chip musbtn" aria-label="Müziği kapat" aria-pressed="true"></button>
     <button id="chipsBtn" type="button" aria-label="Çipler"><span class="coin" aria-hidden="true"></span><b id="chipsNum">0</b><u aria-hidden="true">+</u></button>
   </div>
   <section class="modes" aria-label="Oyun modları">
     <button id="modeClassic" type="button" class="mcard on">
       <span class="art" aria-hidden="true"><span class="tile c0"><b>1</b><i></i></span><span class="tile c3"><b>0</b><i></i></span><span class="tile c2"><b>1</b><i></i></span></span>
-      <b>Klasik 101</b><small>Seri, çift, okey. Asıl oyun.</small>
-      <span class="play"><span class="p-new">Oyna</span><span class="p-resume">Devam et</span></span>
+      <span class="big101" aria-hidden="true">101</span><span class="live pop" aria-hidden="true">★ EN POPÜLER</span>
+      <b>Klasik 101</b><small>Seri, çift, okey. Kazanana masa ×4!</small>
+      <span class="play"><span class="p-new">Oyna</span><span class="p-resume">Devam et</span><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M3 1.5 9.5 6 3 10.5z"/></svg></span>
     </button>
     <button id="modeTourney" type="button" class="mcard tcard">
       <span class="art" aria-hidden="true"><svg viewBox="0 0 48 48"><path d="M14 8h20v10a10 10 0 0 1-20 0zM14 12H8v4a6 6 0 0 0 6 6M34 12h6v4a6 6 0 0 1-6 6M24 28v8M16 40h16"/></svg></span>
@@ -104,7 +106,7 @@
     </div>
     <p id="offlineNote" class="note" hidden>Bu deneme sürümünde botlara karşı oynanır. Online oyun, yayındaki sürümde açılır.</p>
     <button id="practice" class="btn">Botlara karşı oyna</button>
-    <p class="note fine">Giriş ücretini herkes öder, kazanan havuzu alır. Çipler yalnızca oyun içi puandır, gerçek paraya çevrilmez.</p>
+    <p class="note fine" id="prizeRule">Kazanan masa ×4 alır, 2. olan çip kaybetmez, diğerleri masa kadar kaybeder. Çipler yalnızca oyun içi puandır, gerçek paraya çevrilmez.</p>
     <p id="a2hs" class="note" hidden>Tam ekran için: Safari'de Paylaş → <b>Ana Ekrana Ekle</b>.</p>
   </div>
 </main>

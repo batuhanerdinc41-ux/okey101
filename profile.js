@@ -328,36 +328,53 @@
     p.activeMatch = null;
     return lost;
   }
-  // totals: 4 koltuğun toplam puanı (az olan kazanır). me: benim koltuğum.
-  function settleMatch(p, { totals, me, esli }) {
-    const m = p.activeMatch;
-    if (!m) return null;
-    const pot = m.entry * 4;
-    let won = false, payout = 0;
+  // Ödül kuralı (oyuncunun isteği):
+  //  Klasik: kazanan masa ×4 kazanır, 2. olan bir şey kaybetmez, diğerleri masa kadar kaybeder.
+  //  Hazard: kazanan masa × son ortalık çarpanı kazanır, diğer herkes masa × çarpan kaybeder.
+  //  Eşli: kazanan takımın oyuncuları klasikte masa ×2, hazardda masa × çarpan kazanır; kaybedenler masa (× çarpan) kaybeder.
+  //  Giriş ücreti masaya otururken düşer; kayıp ondan büyükse fark çipten düşer (çip eksiye inmez).
+  const WIN_X = 4;
+  function matchOutcome(totals, me, esli, hazardMult, entry) {
+    const hz = hazardMult > 0 ? Math.max(1, hazardMult | 0) : 0;
     if (esli) {
       const a = totals[0] + totals[2], b = totals[1] + totals[3];
-      if (a === b) payout = m.entry;                       // berabere: bahis iadesi
-      else {
-        const winTeam = a < b ? 0 : 1;
-        won = me % 2 === winTeam;
-        payout = won ? pot / 2 : 0;
-      }
-    } else {
-      const best = Math.min(...totals);
-      const winners = totals.map((t, i) => (t === best ? i : -1)).filter((i) => i >= 0);
-      won = winners.includes(me);
-      payout = won ? Math.floor(pot / winners.length) : 0;
+      if (a === b) return { place: 0, won: false, net: 0, draw: true };
+      const won = me % 2 === (a < b ? 0 : 1);
+      const x = hz || 2;
+      return { place: won ? 1 : 3, won, net: won ? entry * x : -entry * (hz || 1) };
     }
-    payout = Math.floor(payout);
-    p.chips += payout;
+    const order = totals.slice().sort((x, y) => x - y);
+    const best = order[0];
+    const winners = totals.filter((t) => t === best).length;
+    const mine = totals[me];
+    if (mine === best) {
+      if (winners === 4) return { place: 0, won: false, net: 0, draw: true };
+      const prize = hz ? entry * hz : entry * WIN_X;
+      return { place: 1, won: true, net: Math.floor(prize / winners) };
+    }
+    const second = order.find((t) => t > best);
+    if (!hz && mine === second) return { place: 2, won: false, net: 0 };
+    return { place: 1 + order.indexOf(mine), won: false, net: -entry * (hz || 1) };
+  }
+  // totals: 4 koltuğun toplam puanı (az olan kazanır). me: benim koltuğum. hazard: son elin ortalık çarpanı (Hazard 101 değilse 0)
+  function settleMatch(p, { totals, me, esli, hazard }) {
+    const m = p.activeMatch;
+    if (!m) return null;
+    const o = matchOutcome(totals, me, esli, hazard || 0, m.entry);
+    // ödenen giriş iade edilir, sonra kazanç eklenir ya da kayıp düşülür
+    p.chips += m.paid;
+    let net = o.net;
+    if (net < 0) net = -Math.min(-net, p.chips);
+    p.chips += net;
+    const payout = m.paid + net;
     p.activeMatch = null;
     p.stats.matches++;
-    if (won) p.stats.wins++;
-    const xp = 20 + (won ? 60 : 0);
+    if (o.won) p.stats.wins++;
+    const xp = 20 + (o.won ? 60 : 0);
     const levelUps = addXp(p, xp);
-    const points = WEEK_POINTS.match + (won ? WEEK_POINTS.matchWin : 0);
+    const points = WEEK_POINTS.match + (o.won ? WEEK_POINTS.matchWin : 0);
     addWeekPoints(p, points);
-    return { entry: m.entry, paid: m.paid, payout, net: payout - m.paid, won, xp, levelUps, points };
+    return { entry: m.entry, paid: m.paid, payout, net, won: o.won, place: o.place, draw: !!o.draw, hazard: hazard || 0, xp, levelUps, points };
   }
   function handDone(p, won, extra) {
     p.stats.hands++;
@@ -452,7 +469,7 @@
 
   return {
     START_CHIPS, RESCUE_BELOW, WHEEL, WHEEL_W, STAKES, GIFTS, TITLES, tierFor, clampStake, feeMax, dailyReward, need, levelInfo, titleOf, stakeOf, fmt, friendCode, normCode, newUid, cleanName,
-    newProfile, normalize, addXp, stakeStatus, stakeError, bestStake, wheelPick, wheelStatus, wheelSpin, beginMatch, refundMatch, abandonMatch, settleMatch, handDone,
+    newProfile, normalize, addXp, stakeStatus, stakeError, bestStake, wheelPick, wheelStatus, wheelSpin, beginMatch, refundMatch, abandonMatch, settleMatch, matchOutcome, WIN_X, handDone,
     dailyStatus, claimDaily, rescueStatus, claimRescue, redeemPromo, addFriend, removeFriend, duration,
     WEEK_POINTS, WEEK_REWARDS, WEEK_MAX, weekStart, weekKey, weekLeft, weekRoll, addWeekPoints, weeklyReward, claimWeekly, rankBoard,
     TOURNEYS, T_STAGES, T_PRIZE, tourneyDef, tourneyPrize, tourneyStatus, tourneyStart, tourneyOpponents, tourneyFinish, tourneyAbandon, placeOf,

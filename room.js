@@ -10,6 +10,9 @@
   const BOT_NAMES = ['Ayşe', 'Mehmet', 'Zeynep', 'Kemal'];
   const clean = (name) => String(name || '').replace(/[<>&"'\\\u0000-\u001f]/g, '').trim().slice(0, 14) || 'Oyuncu';
 
+  // Botların seviyesi isimden sabit türetilir (her açılışta aynı görünür)
+  const botLevel = (name) => { let h = 7; for (const c of String(name)) h = (h * 31 + c.charCodeAt(0)) % 9973; return 4 + (h % 35); };
+
   class Room {
     constructor({ code = '', options = {}, onChange = () => {}, rng, newToken, botDelay = 900, autoNext = 45000, botNames }) {
       this.botNames = Array.isArray(botNames) && botNames.length ? botNames.map(clean) : BOT_NAMES;
@@ -72,14 +75,16 @@
       if (this.events.length > 8) this.events.shift();
     }
 
-    join(name, token) {
+    join(name, token, info) {
       const existing = token ? this.seatOf(token) : -1;
       if (existing >= 0) return { seat: existing, token };
       let seat = this.seats.findIndex((s) => !s);
       if (seat < 0) seat = this.seats.findIndex((s) => s.bot); // bot yerine otur
       if (seat < 0) return { error: 'Masa dolu.' };
       const t = this.newToken();
-      this.seats[seat] = { name: clean(name), token: t, bot: false, connected: true };
+      const lv = info && Number(info.level), fc = info && String(info.fc || '');
+      this.seats[seat] = { name: clean(name), token: t, bot: false, connected: true,
+        level: lv >= 1 && lv <= 999 ? Math.floor(lv) : 1, fc: /^[A-Z0-9]{4}-[A-Z0-9]{4}$/.test(fc) ? fc : '' };
       this.turnKey = ''; // bot yerine oturana süre baştan başlar
       if (!this.humans().some((s) => s === this.seats[this.host])) this.host = seat;
       this.log(seat, `${this.seats[seat].name} masaya katıldı`);
@@ -321,7 +326,7 @@
         status: this.status,
         me: seat,
         host: this.host,
-        seats: this.seats.map((s) => s && { name: s.name, bot: s.bot, connected: s.connected }),
+        seats: this.seats.map((s) => s && { name: s.name, bot: s.bot, connected: s.connected, level: s.bot ? botLevel(s.name) : (s.level || 1), fc: s.bot ? '' : (s.fc || '') }),
         options: this.options,
         round: this.round,
         totals: this.totals,

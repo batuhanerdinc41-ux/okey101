@@ -23,6 +23,20 @@
   // Tüm ekranlar yatay sahnede çizilir; telefon dik tutulsa bile sahne döner
   document.body.classList.add('playing');
   document.documentElement.classList.add('lock');
+  // Destekleyen telefonlarda (Android) ilk dokunuşta tam ekran + yatay kilit; desteklemeyenlerde (iPhone) sahne CSS ile döner
+  (function lockLandscape() {
+    const so = screen.orientation;
+    if (!so || typeof so.lock !== 'function' || !matchMedia('(pointer: coarse)').matches) return;
+    const tryLock = () => {
+      const standalone = matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches;
+      const de = document.documentElement;
+      const full = standalone || document.fullscreenElement || !de.requestFullscreen
+        ? Promise.resolve() : de.requestFullscreen({ navigationUI: 'hide' });
+      Promise.resolve(full).then(() => so.lock('landscape')).catch(() => {});
+    };
+    window.addEventListener('pointerup', tryLock, { once: true, capture: true });
+    document.addEventListener('fullscreenchange', () => { if (document.fullscreenElement) so.lock('landscape').catch(() => {}); });
+  })();
 
   /* ---------- bağlantılar ---------- */
   function onlineConn(code, token) {
@@ -89,7 +103,7 @@
       room.options = room.sanitize(room.options || {});
       room.changed();
     } else {
-      room.join(name);
+      room.join(name, '', { level: prof ? myLevel() : 1, fc: prof ? prof.fc : '' });
       room.start(0);
     }
     return self;
@@ -790,6 +804,7 @@
     const fee = prof && prof.activeMatch && snap.status !== 'matchEnd' ? ` ${P.fmt(prof.activeMatch.paid)} çip giriş ücretin yanar.` : '';
     const tour = snap.options.tourney && prof && prof.tourney && snap.status !== 'matchEnd' ? ' Turnuvadan çekilmiş sayılırsın, giriş ücreti iade edilmez.' : '';
     buttons.splice(1, 0, [soundOn ? 'Sesi kapat 🔇' : 'Sesi aç 🔊', '', toggleSound]);
+    buttons.splice(2, 0, [musicOn ? 'Müziği kapat' : 'Müziği aç 🎵', '', toggleMusic]);
     buttons.push(['Masadan kalk', 'red', () => confirmSheet((conn && conn.online ? 'Masadan kalkarsan yerine bot oynar.' : 'Bu oyun silinecek.') + fee + tour, 'Kalk', leave)]);
     const mode = [snap.options.hazard ? 'Hazard 101' : 'Klasik 101', snap.options.tourney ? 'Turnuva' : ''].filter(Boolean).join(' · ');
     sheet(`<h2>${mode}</h2>${snap.code ? `<p class="note">Masa kodu: <b>${snap.code}</b></p>` : ''}`, buttons);
@@ -922,9 +937,9 @@
     const r = $('#oFee');
     r.min = t.entry; r.max = Math.max(top, o.stake); r.step = t.step; r.value = o.stake;
     r.disabled = !host || r.max === r.min;
-    $('#oFeeVal').textContent = `${fmt(o.stake)} çip · havuz ${fmt(o.stake * 4)}`;
+    $('#oFeeVal').textContent = `${fmt(o.stake)} çip · kazanana ${o.hazard ? '× ortalık' : fmt(o.stake * 4)}`;
   }
-  $('#oFee').addEventListener('input', () => { $('#oFeeVal').textContent = `${fmt(Number($('#oFee').value))} çip · havuz ${fmt(Number($('#oFee').value) * 4)}`; });
+  $('#oFee').addEventListener('input', () => { $('#oFeeVal').textContent = `${fmt(Number($('#oFee').value))} çip · kazanana ${$('#oHaz') && $('#oHaz').checked ? '× ortalık' : fmt(Number($('#oFee').value) * 4)}`; });
   $('#opts').onchange = () => {
     const ti = Number($('#oStake').value) - 1, T = P.STAKES[ti];
     let stake = 0;
@@ -1148,7 +1163,7 @@
     reward = { xp: h.xp, levelUps: h.levelUps.slice(), won: r.winner === g.me, match: null, points: h.points, tourney: null };
     if (snap.status === 'matchEnd') {
       if (!prof.activeMatch && !snap.options.tourney) { const pts = P.WEEK_POINTS.match + (Math.min(...snap.totals) === snap.totals[g.me] ? P.WEEK_POINTS.matchWin : 0); P.addWeekPoints(prof, pts); reward.points += pts; }
-      const m = P.settleMatch(prof, { totals: snap.totals, me: g.me, esli: !!snap.options.esli });
+      const m = P.settleMatch(prof, { totals: snap.totals, me: g.me, esli: !!snap.options.esli, hazard: snap.options.hazard ? (r.hazard || (g.hazard && g.hazard.mult) || 1) : 0 });
       if (m) { reward.match = m; reward.xp += m.xp; reward.levelUps.push(...m.levelUps); reward.points += m.points; }
       if (snap.options.tourney && prof.tourney && snap.options.tourney === tourneyMatchKey(prof.tourney)) {
         reward.tourney = P.tourneyFinish(prof, snap.totals, Date.now());
@@ -1163,7 +1178,9 @@
     const rows = [];
     if (m && m.entry) {
       const cls = m.net > 0 ? 'up' : m.net < 0 ? 'down' : '';
-      rows.push(`<div class="rw ${cls}"><span>${m.payout === m.entry && !m.won ? 'Berabere: giriş iade' : m.won ? 'Havuz kazandın' : 'Havuz rakibe gitti'}</span><b>${m.net > 0 ? '+' : ''}${fmt(m.net)} çip</b></div>`);
+      const why = m.draw ? 'Berabere: giriş iade' : m.won ? (m.hazard ? `Kazandın · masa ×${m.hazard} ortalık` : `Kazandın · masa ×${P.WIN_X}`)
+        : m.place === 2 && !m.hazard ? '2. oldun: çipin korundu' : m.hazard ? `Kaybettin · masa ×${m.hazard} ortalık` : 'Kaybettin · masa ücreti';
+      rows.push(`<div class="rw ${cls}"><span>${why}</span><b>${m.net > 0 ? '+' : ''}${fmt(m.net)} çip</b></div>`);
     }
     rows.push(`<div class="rw"><span>Deneyim</span><b>+${reward.xp} XP</b></div>`);
     if (reward.points) rows.push(`<div class="rw wk"><span>Haftalık puan</span><b>+${reward.points}</b></div>`);
@@ -1181,6 +1198,7 @@
     toast(msg);
   }
 
+  const prizeText = (v) => setupMode === 'hazard' ? `Kazanan ${fmt(v)} × son ortalık çarpanı alır` : `Kazanan ${fmt(v * P.WIN_X)} çip alır`;
   /* masa seçimi */
   const stakeSel = () => {
     let s = store.get('okey.stake');
@@ -1197,6 +1215,9 @@
     if (!prof) return;
     $('#setupTitle').textContent = setupMode === 'hazard' ? 'Hazard 101' : 'Klasik 101';
     $('#hazardInfo').hidden = setupMode !== 'hazard';
+    $('#prizeRule').textContent = setupMode === 'hazard'
+      ? 'Hazard 101: kazanan masa × son ortalık çarpanı kadar alır, diğer herkes o kadar kaybeder. Çipler yalnızca oyun içi puandır, gerçek paraya çevrilmez.'
+      : 'Kazanan masa ×4 alır, 2. olan çip kaybetmez, diğerleri masa kadar kaybeder. Çipler yalnızca oyun içi puandır, gerçek paraya çevrilmez.';
     $('#setup').classList.toggle('hzmode', setupMode === 'hazard');
     const sel = stakeSel(), best = P.bestStake(prof);
     $('#stakeHint').textContent = `Çipin ${fmt(prof.chips)} · Seviye ${myLevel()} · ` + (best ? `Sana uygun: ${best.name}` : 'Şimdilik Serbest masa uygun');
@@ -1216,7 +1237,7 @@
       const top = P.feeMax(T, prof.chips), r = $('#feeRange');
       r.min = T.entry; r.max = top; r.step = T.step; r.value = sel.amt; r.disabled = top <= T.entry;
       $('#feeVal').textContent = fmt(sel.amt);
-      $('#feeNote').textContent = `Havuz ${fmt(sel.amt * 4)} çip · ${T.name} sınırı ${T.max === null ? fmt(T.entry) + '+' : fmt(T.entry) + ' – ' + fmt(T.max)}`;
+      $('#feeNote').textContent = `${prizeText(sel.amt)} · ${T.name} sınırı ${T.max === null ? fmt(T.entry) + '+' : fmt(T.entry) + ' – ' + fmt(T.max)}`;
     }
     $('#resume').hidden = !store.get('okey.local');
   }
@@ -1233,7 +1254,7 @@
   $('#feeRange').addEventListener('input', () => {
     const v = Number($('#feeRange').value);
     $('#feeVal').textContent = fmt(v);
-    $('#feeNote').textContent = `Havuz ${fmt(v * 4)} çip`;
+    $('#feeNote').textContent = prizeText(v);
   });
   $('#feeRange').addEventListener('change', () => {
     const cur = stakeSel(), T = P.STAKES[cur.t];
@@ -1256,14 +1277,14 @@
   async function joinCode(code) {
     code = String(code).replace(/\D/g, '');
     if (code.length !== 5) return toast('Masa kodu 5 haneli.');
-    const r = await post('api/join', { code, name: myName() });
+    const r = await post('api/join', { code, name: myName(), uid: prof && prof.uid, level: prof ? myLevel() : 1 });
     if (r.error) return toast(r.error);
     connect(r.code, r.token);
   }
   $('#create').onclick = async () => {
     const sel = stakeSel();
     $('#create').disabled = true;
-    const r = await post('api/create', { name: myName(), options: { yardimli: homeMode(), hazard: setupMode === 'hazard', stake: sel.amt, table: sel.t } });
+    const r = await post('api/create', { name: myName(), uid: prof && prof.uid, level: prof ? myLevel() : 1, options: { yardimli: homeMode(), hazard: setupMode === 'hazard', stake: sel.amt, table: sel.t } });
     $('#create').disabled = false;
     if (r.error) return toast(r.error);
     connect(r.code, r.token);
@@ -1376,6 +1397,8 @@
     else if (a === 'join') { closeSheet(); joinCode(b.dataset.code); }
     else if (a === 'acc' || a === 'rej') respondFriend(b.dataset.uid, a === 'acc');
     else if (a === 'gift') sendGift(b.dataset.to, b.dataset.id);
+    else if (a === 'pfriend') addFriendCode(b.dataset.fc);
+    else if (a === 'pgifts') giftSheet(Number(b.dataset.seat));
   });
   $('#sheet').addEventListener('submit', async (e) => {
     if (e.target.id !== 'fAdd') return;
@@ -1475,8 +1498,34 @@
   $('#stage').addEventListener('click', (e) => {
     const p = e.target.closest('.player[data-seat]');
     if (!p || !snap || !snap.game || drag || !$('#overlay').hidden) return;
-    giftSheet(Number(p.dataset.seat));
+    playerCard(Number(p.dataset.seat));
   });
+  // Oyuncu bilgi kartı: isim, seviye, arkadaş ekle, hediye
+  function playerCard(seat) {
+    const s = snap.seats[seat];
+    if (!s || seat === snap.game.me || !prof) return;
+    const lv = s.level || 1;
+    const friend = s.fc && prof.friends.some((f) => f.fc === s.fc);
+    const tag = s.bot ? '<span class="pc-tag bot">Bilgisayar</span>' : '<span class="pc-tag">Oyuncu</span>';
+    const add = s.bot ? '<button type="button" class="btn" disabled>Bilgisayar oyuncusu eklenemez</button>'
+      : friend ? '<button type="button" class="btn" disabled>✓ Arkadaşın</button>'
+      : s.fc ? `<button type="button" class="btn gold" data-act="pfriend" data-fc="${esc(s.fc)}">＋ Arkadaş ekle</button>`
+      : '<button type="button" class="btn" disabled>Arkadaş kodu yok</button>';
+    sheet(`<div class="pcard">${avatar(s.name, seat)}<div class="pc-info"><b>${esc(s.name)}</b>${tag}
+        <span class="pc-lv"><i>Seviye</i>${lv}</span>
+        <small>${snap.totals[seat]} puan bu maçta${s.fc && !s.bot ? ` · kod ${esc(s.fc)}` : ''}</small></div></div>
+      <div class="pc-acts">${add}<button type="button" class="btn" data-act="pgifts" data-seat="${seat}">🎁 Hediye gönder</button></div>`,
+    [['Kapat', '', null]], 'pcsheet');
+  }
+  async function addFriendCode(fc) {
+    if (OFFLINE) return toast('Arkadaş eklemek için online sürümde oyna.');
+    const r = await post('api/friend/add', { uid: prof.uid, name: prof.name, level: myLevel(), target: fc });
+    if (!r || r.error) return toast((r && r.error) || 'Şu an eklenemedi, biraz sonra dene.');
+    closeSheet();
+    if (r.friend) { toast(P.addFriend(prof, r.friend) ? `${r.friend.name} arkadaş eklendi` : 'Zaten arkadaşsınız'); saveProfile(); }
+    else if (r.already) toast('Zaten arkadaşsınız');
+    else toast(`${r.name || 'Oyuncu'} adlı oyuncuya istek gönderildi.`);
+  }
   function giftSheet(seat) {
     const s = snap.seats[seat];
     if (!s || seat === snap.game.me || !prof) return;
@@ -1596,9 +1645,120 @@
     store.set('okey.sound', soundOn ? 1 : 0);
     paintSound();
     if (soundOn) { unlockAudio(); chime(); }
+    if (typeof syncMusic === 'function') syncMusic();
     toast(soundOn ? 'Oyun sesleri açık' : 'Oyun sesleri kapalı');
   }
   for (const b of document.querySelectorAll('.sndbtn')) b.addEventListener('click', (e) => { e.stopPropagation(); toggleSound(); });
+
+  /* ---------- arka plan müziği: hicaz makamında saz + darbuka döngüsü (tarayıcıda üretilir) ---------- */
+  let musicOn = store.get('okey.music') !== 0;
+  const music = (() => {
+    const BPM = 96, E8 = 60 / BPM / 2;                       // sekizlik süre
+    // Hicaz (Re): Re Mi♭ Fa# Sol La Si♭ Do Re
+    const HZ = [293.66, 311.13, 369.99, 392, 440, 466.16, 523.25, 587.33];
+    // 8 ölçü × 8 sekizlik; -1 = es, 10+n = bir oktav aşağı
+    const MEL = [
+      4, 3, 2, 1, 0, -1, 0, 1,    2, 3, 4, -1, 5, 4, 3, 2,
+      4, 5, 6, 7, 6, 5, 4, 3,     2, 1, 0, -1, -1, -1, 0, -1,
+      7, -1, 6, 5, 6, -1, 5, 4,   5, 4, 3, 2, 3, -1, 4, -1,
+      2, 3, 4, 5, 4, 3, 2, 1,     0, -1, 1, 2, 1, -1, 0, -1,
+    ];
+    const DRUM = ['D', 'T', '', 'T', 'D', '', 'T', 't'];     // maksum: düm tek . tek düm . tek tek
+    let bus = null, timer = 0, step = 0, next = 0, drone = null, noise = null;
+    const ensure = () => {
+      if (!audio) return false;
+      if (!bus) {
+        bus = audio.createGain(); bus.gain.value = 0;
+        const lp = audio.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 3800;
+        bus.connect(lp).connect(audio.destination);
+        const len = audio.sampleRate * 0.3; noise = audio.createBuffer(1, len, audio.sampleRate);
+        const d = noise.getChannelData(0); for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+      }
+      return true;
+    };
+    function pluck(fr, t, len, vol) {                         // saz benzeri tel: testere + hızlı kapanan filtre
+      const o = audio.createOscillator(), f = audio.createBiquadFilter(), g = audio.createGain();
+      o.type = 'sawtooth'; o.frequency.setValueAtTime(fr * 1.004, t); o.frequency.exponentialRampToValueAtTime(fr, t + 0.06);
+      f.type = 'lowpass'; f.Q.value = 6; f.frequency.setValueAtTime(fr * 9, t); f.frequency.exponentialRampToValueAtTime(fr * 1.6, t + len);
+      g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.008); g.gain.exponentialRampToValueAtTime(0.0001, t + len);
+      o.connect(f).connect(g).connect(bus); o.start(t); o.stop(t + len + 0.03);
+    }
+    function drum(kind, t) {
+      if (kind === 'D') {                                     // düm: tok bas
+        const o = audio.createOscillator(), g = audio.createGain();
+        o.type = 'sine'; o.frequency.setValueAtTime(115, t); o.frequency.exponentialRampToValueAtTime(52, t + 0.2);
+        g.gain.setValueAtTime(0.55, t); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.26);
+        o.connect(g).connect(bus); o.start(t); o.stop(t + 0.28);
+      }
+      const s = audio.createBufferSource(), f = audio.createBiquadFilter(), g = audio.createGain();
+      s.buffer = noise; f.type = kind === 'D' ? 'lowpass' : 'bandpass'; f.frequency.value = kind === 'D' ? 600 : 3200; f.Q.value = 1.2;
+      const v = kind === 'T' ? 0.32 : kind === 't' ? 0.16 : 0.12, l = kind === 'D' ? 0.09 : 0.06;
+      g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(0.0001, t + l);
+      s.connect(f).connect(g).connect(bus); s.start(t); s.stop(t + l + 0.02);
+    }
+    function startDrone(t) {                                  // alttan Re–La dem sesi
+      drone = [146.83, 220].map((fr, i) => {
+        const o = audio.createOscillator(), g = audio.createGain();
+        o.type = i ? 'triangle' : 'sine'; o.frequency.value = fr;
+        g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(i ? 0.05 : 0.09, t + 2);
+        o.connect(g).connect(bus); o.start(t); return o;
+      });
+    }
+    function tick() {
+      while (next < audio.currentTime + 0.25) {
+        const i = step % MEL.length, n = MEL[i], round = Math.floor(step / MEL.length);
+        if (n >= 0) {
+          const fr = HZ[n] * (round % 2 && i >= 32 ? 2 : 1);  // her ikinci turda nakarat bir oktav yukarı
+          const long = MEL[(i + 1) % MEL.length] < 0;
+          pluck(fr, next, long ? E8 * 2.2 : E8 * 1.3, 0.16);
+          if (i % 8 === 0) pluck(fr / 2, next, E8 * 2, 0.07);
+        }
+        const d = DRUM[step % 8];
+        if (d) drum(d, next);
+        step++; next += E8 * (step % 2 ? 1.04 : 0.96);        // hafif sallantı (swing)
+      }
+    }
+    return {
+      play() {
+        if (timer || !ensure()) return;
+        audio.resume && audio.resume();
+        const t = audio.currentTime + 0.05;
+        bus.gain.cancelScheduledValues(t); bus.gain.setValueAtTime(bus.gain.value || 0.0001, t); bus.gain.linearRampToValueAtTime(0.22, t + 1.5);
+        step = 0; next = t + 0.1; startDrone(t);
+        timer = setInterval(tick, 90); tick();
+      },
+      stop() {
+        if (!timer) return;
+        clearInterval(timer); timer = 0;
+        const t = audio.currentTime;
+        bus.gain.cancelScheduledValues(t); bus.gain.setValueAtTime(bus.gain.value, t); bus.gain.linearRampToValueAtTime(0, t + 0.4);
+        if (drone) { for (const o of drone) try { o.stop(t + 0.45); } catch {} drone = null; }
+      },
+      get playing() { return !!timer; },
+    };
+  })();
+  function syncMusic() {
+    const want = musicOn && soundOn && !document.hidden;
+    if (want && audio) music.play(); else music.stop();
+    for (const b of document.querySelectorAll('.musbtn')) {
+      b.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/>' + (musicOn ? '' : '<path d="M3 3l18 18"/>') + '</svg>';
+      b.setAttribute('aria-pressed', String(musicOn));
+      b.setAttribute('aria-label', musicOn ? 'Müziği kapat' : 'Müziği aç');
+      b.classList.toggle('off', !musicOn);
+    }
+  }
+  function toggleMusic() {
+    musicOn = !musicOn;
+    store.set('okey.music', musicOn ? 1 : 0);
+    if (musicOn && !soundOn) { soundOn = true; store.set('okey.sound', 1); paintSound(); }
+    unlockAudio(); syncMusic();
+    toast(musicOn ? 'Müzik açık' : 'Müzik kapalı');
+  }
+  for (const b of document.querySelectorAll('.musbtn')) b.addEventListener('click', (e) => { e.stopPropagation(); toggleMusic(); });
+  // Tarayıcılar sesi ancak bir dokunuştan sonra açar: ilk dokunuşta müzik başlar
+  window.addEventListener('pointerup', () => { unlockAudio(); syncMusic(); }, { once: true, capture: true });
+  document.addEventListener('visibilitychange', syncMusic);
+  syncMusic();
 
   // Kısa melodiler: [frekans, gecikme(sn), süre(sn)]
   function tune(notes, type = 'triangle', vol = 0.07) {
@@ -1788,7 +1948,7 @@
     const pod = [top[1], top[0], top[2]].map((x, k) => x ? `<div class="pod p${x.r}${x.me ? ' me' : ''}" style="--k:${k}">${x.r === 1 ? '<span class="crown" aria-hidden="true">👑</span>' : ''}${avatar(x.name, x.r)}<b>${esc(x.name)}</b><small>${fmt(x.pts)}</small><span class="col"><i>${x.r}</i></span></div>` : '<div class="pod empty"></div>').join('');
     const rest = top.slice(3).map((x, i) => `<div class="rrow${x.me ? ' me' : ''}" style="--i:${i}"><span class="pl">${x.r}</span>${avatar(x.name, x.r)}<b>${esc(x.name)}</b><small>Sv ${x.level}</small><span class="pt">${fmt(x.pts)}</span></div>`).join('');
     const mine = data.rank > 50 ? `<div class="rrow me pinned"><span class="pl">${data.rank}</span>${avatar(prof.name, 0)}<b>${esc(prof.name)}</b><small>Sv ${myLevel()}</small><span class="pt">${fmt(pts)}</span></div>` : '';
-    body.innerHTML = `<div class="podium">${pod}</div><div class="rlist">${rest}</div>${mine}<p class="note sm">${data.total} oyuncu puan topladı${data.rank ? ` · sen ${data.rank}. sıradasın` : ''}.</p>`;
+    body.innerHTML = `<div class="rk-grid"><div class="podium">${pod}</div><div class="rk-side">${rest ? `<div class="rlist">${rest}</div>` : '<p class="note sm">İlk üçten sonrası henüz boş.</p>'}${mine}</div></div><p class="note sm">${data.total} oyuncu puan topladı${data.rank ? ` · sen ${data.rank}. sıradasın` : ''}.</p>`;
   }
   // Hafta değiştiyse geçen haftanın ödülünü göster
   function weeklyCheck() {

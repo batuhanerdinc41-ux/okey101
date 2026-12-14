@@ -103,6 +103,11 @@ function boardView(uid) {
   };
 }
 
+// Masada görünen seviye ve arkadaş kodu (kod, oyuncunun kimliğinden sunucuda türetilir)
+function seatInfo(b) {
+  const uid = String(b.uid || '');
+  return { level: Number(b.level) || 1, fc: /^[A-Za-z0-9_-]{6,40}$/.test(uid) ? Profile.friendCode(uid) : '' };
+}
 function touchUser(b) {
   const uid = String(b.uid || '');
   if (!/^[A-Za-z0-9_-]{6,40}$/.test(uid)) return null;
@@ -265,13 +270,13 @@ async function handle(req, res) {
     if (url.pathname === '/api/create') {
       if (rooms.size >= 500) return json(res, 503, { error: 'Sunucu dolu, biraz sonra dene.' });
       const room = createRoom(body.options || {});
-      const j = room.join(body.name);
+      const j = room.join(body.name, '', seatInfo(body));
       return json(res, 200, { code: room.code, token: j.token });
     }
     const room = rooms.get(String(body.code));
     if (!room) return json(res, 404, { error: 'Masa bulunamadı. Kodu kontrol et.', gone: true });
     if (url.pathname === '/api/join') {
-      const j = room.join(body.name, body.token);
+      const j = room.join(body.name, body.token, seatInfo(body));
       return j.error ? json(res, 409, j) : json(res, 200, { code: room.code, token: j.token });
     }
     if (url.pathname === '/api/cmd') {
