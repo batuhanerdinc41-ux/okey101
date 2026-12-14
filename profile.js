@@ -103,11 +103,14 @@
   }
 
   // Bu masa bu oyuncuya uygun mu? kind: ok | level | low | high
+  function effMax(s) { const nx = STAKES[STAKES.indexOf(s) + 1]; return s.max === null ? null : (nx ? Math.max(s.max, nx.entry - 1) : s.max); }
   function check(p, s) {
-    const lv = levelInfo(p.xp).level;
-    if (lv < s.minLevel) return 'level';
+    // Seviye girişi engellemez; çipin hangi aralıktaysa o masaya girilir.
+    // Masalar arasındaki boşluk, alttaki masaya dahildir (yoksa oyuncu hiçbir masaya giremezdi).
+    const i = STAKES.indexOf(s), nx = STAKES[i + 1];
+    const top = s.max === null ? null : (nx ? Math.max(s.max, nx.entry - 1) : s.max);
     if (p.chips < s.entry) return 'low';
-    if (s.max !== null && p.chips > s.max) return 'high';
+    if (top !== null && p.chips > top) return 'high';
     return 'ok';
   }
   // Seviyesi ve çipi tutan en yüksek masa
@@ -123,7 +126,7 @@
     const hint = b ? ` Sana uygun masa: ${b.name}.` : ' Şimdilik Serbest masada oyna.';
     const msg = kind === 'level' ? `${s.name} ${s.minLevel}. seviyede açılır.`
       : kind === 'low' ? `Çipin yetersiz. ${s.name} için en az ${fmt(s.entry)} çip gerekir.` + hint
-      : kind === 'high' ? `Burası için fazla iyisin. ${s.name} ${fmt(s.max)} çipe kadar.` + hint : '';
+      : kind === 'high' ? `Burası için fazla iyisin. ${s.name} ${fmt(effMax(s))} çipe kadar.` + hint : '';
     return { ok: kind === 'ok', kind, msg };
   }
   const stakeError = (p, entry) => stakeStatus(p, entry).msg;

@@ -595,7 +595,7 @@ body.rot #stage { --sat: env(safe-area-inset-right, 0px); --sar: env(safe-area-i
     linear-gradient(135deg, rgba(255,255,255,.02) 25%, transparent 25% 50%, rgba(255,255,255,.02) 50% 75%, transparent 75%) 0 0 / 18px 18px,
     radial-gradient(75% 100% at 27% 50%, #17386c, #0b1d3a 58%, #050c18 100%); }
 #login .brand { flex: 0 0 auto; display: grid; place-items: center; }
-.logoimg { display: block; width: auto; height: min(calc(var(--H, 380px) - 30px), 340px); aspect-ratio: 1; border-radius: 15.8%; -webkit-user-drag: none; filter: drop-shadow(0 16px 30px rgba(0,0,0,.6)); }
+.logoimg { display: block; width: auto; height: min(calc(var(--H, 380px) - 90px), 190px); aspect-ratio: 1; image-rendering: auto; border-radius: 15.8%; -webkit-user-drag: none; filter: drop-shadow(0 16px 30px rgba(0,0,0,.6)); }
 #login .panel { width: min(330px, 46vw); flex: 0 1 auto; gap: 8px; }
 #login .panel h2 { margin: 0; font-size: 24px; }
 #login .field { gap: 0; }
@@ -873,3 +873,22 @@ body.rot #stage { --sat: env(safe-area-inset-right, 0px); --sar: env(safe-area-i
 .tiny .stats div { padding: 5px 2px; }
 .tiny .fcode-box { padding: 6px 10px; gap: 3px; } .tiny .fcode { font-size: 24px; }
 .tiny .day { padding: 4px 0; }
+
+html, body { background: #0a1528; }
+.tiny #login .logoimg { height: min(calc(var(--H, 320px) - 70px), 150px); }
+#login .panel { width: min(330px, 46vw); }
+
+/* v6: giriş ekranı sahne genişliğine göre; Zeynep (sol) ile Ayşe (sağ) aynı hizada */
+#login { gap: calc(var(--W, 700px) * .07); padding-left: max(28px, calc(var(--W, 700px) * .06)); padding-right: max(28px, calc(var(--W, 700px) * .06)); justify-content: center; }
+#login .brand { margin-right: 0; }
+#login .panel { width: min(340px, calc(var(--W, 700px) * .5)); flex: 0 1 auto; gap: 10px; }
+#login .panel h2 { font-size: 26px; margin-bottom: 2px; }
+#login .sso { padding: 12px 16px; font-size: 16px; white-space: nowrap; }
+#login .sso.apple em { position: static; margin-left: 8px; }
+#login .or { margin: 2px 0; }
+#login .gift { margin-top: 2px; line-height: 1.35; white-space: normal; }
+#login .credit { margin-top: 4px; }
+.compact #login .sso { padding: 9px 14px; }
+.tiny #login .sso { padding: 7px 12px; font-size: 14px; }
+.tiny #login .panel { width: min(320px, calc(var(--W, 568px) * .56)); gap: 7px; }
+aside.left { justify-content: flex-end; }
