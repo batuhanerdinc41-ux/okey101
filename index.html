@@ -46,10 +46,16 @@
     <img class="minilogo" src="logo.webp" alt="" draggable="false">
     <button id="meBtn" type="button" aria-label="Profil"></button>
     <button id="wheelBtn" type="button" aria-label="Günlük çark"><svg viewBox="-50 -50 100 100" aria-hidden="true"><defs><linearGradient id="wgoldm" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff2b8"/><stop offset=".5" stop-color="#ffcf4a"/><stop offset="1" stop-color="#d9962a"/></linearGradient></defs><circle r="49" fill="#2a1b04"/><g id="miniWheel"></g></svg><span class="wtxt"><b>ÇARK</b><small id="wheelState">Hazır!</small></span></button>
-    <button id="soundBtn" type="button" class="chip sndbtn" aria-label="Sesi kapat" aria-pressed="true"></button>
-    <button id="musicBtn" type="button" class="chip musbtn" aria-label="Müziği kapat" aria-pressed="true"></button>
     <button id="gemsBtn" type="button" aria-label="Elmas"><i class="gem" aria-hidden="true"><svg viewBox="0 0 24 24"><path class="g1" d="M6.5 3h11L22 9l-10 12L2 9z"/><path class="g2" d="M2 9h20L12 21z"/><path class="g3" d="M6.5 3L9 9l3-6 3 6 2.5-6"/><path class="g4" d="M9 9l3 12 3-12"/></svg></i><b id="gemsNum">0</b><u aria-hidden="true">+</u></button>
     <button id="chipsBtn" type="button" aria-label="Çipler"><span class="coin" aria-hidden="true"></span><b id="chipsNum">0</b><u aria-hidden="true">+</u></button>
+    <div class="setwrap">
+      <button id="setBtn" type="button" aria-label="Ayarlar" aria-haspopup="true" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
+      <div id="setPop" role="menu" aria-label="Ayarlar" hidden>
+        <b class="sp-title">Ayarlar</b>
+        <div class="setrow"><span>Oyun sesleri</span><button id="soundBtn" type="button" class="chip sndbtn" aria-label="Sesi kapat" aria-pressed="true"></button></div>
+        <div class="setrow"><span>Müzik</span><button id="musicBtn" type="button" class="chip musbtn" aria-label="Müziği kapat" aria-pressed="true"></button></div>
+      </div>
+    </div>
   </div>
   <section class="modes" aria-label="Oyun modları">
     <button id="modeClassic" type="button" class="mcard on">
@@ -59,7 +65,34 @@
       <span class="play"><span class="p-new">Oyna</span><span class="p-resume">Devam et</span><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M3 1.5 9.5 6 3 10.5z"/></svg></span>
     </button>
     <button id="modeTourney" type="button" class="mcard tcard">
-      <span class="art" aria-hidden="true"><svg viewBox="0 0 48 48"><path d="M14 8h20v10a10 10 0 0 1-20 0zM14 12H8v4a6 6 0 0 0 6 6M34 12h6v4a6 6 0 0 1-6 6M24 28v8M16 40h16"/></svg></span>
+      <span class="art" aria-hidden="true"><span class="trophy">
+        <svg class="tr-fire" viewBox="0 0 100 100"><defs>
+          <radialGradient id="trF1" cx=".5" cy=".85" r=".75"><stop offset="0" stop-color="#ffdf6b"/><stop offset=".45" stop-color="#ff7a1a"/><stop offset="1" stop-color="#c1200a" stop-opacity="0"/></radialGradient>
+          <radialGradient id="trF2" cx=".5" cy=".9" r=".7"><stop offset="0" stop-color="#fff6c4"/><stop offset=".5" stop-color="#ffc23a"/><stop offset="1" stop-color="#ff6a00" stop-opacity="0"/></radialGradient></defs>
+          <path class="f f1" fill="url(#trF1)" d="M50 98C24 94 14 72 24 50c2 10 8 14 8 14-4-18 6-34 16-48 2 14 10 20 12 30 2-6 2-12 0-18 14 14 24 32 20 52-2 10-10 16-14 18 6-8 4-16 0-20 0 12-6 18-16 20z"/>
+          <path class="f f2" fill="url(#trF1)" d="M22 98C8 88 8 72 16 60c0 8 4 12 4 12 0-12 6-20 12-26-2 14 6 22 6 34 0 10-6 16-16 18z"/>
+          <path class="f f3" fill="url(#trF1)" d="M78 98c14-10 14-26 6-38 0 8-4 12-4 12 0-12-6-20-12-26 2 14-6 22-6 34 0 10 6 16 16 18z"/>
+          <path class="f f4" fill="url(#trF2)" d="M50 98c-14-2-20-14-14-28 2 6 6 8 6 8-2-12 4-22 10-30 0 10 6 14 8 22 4 14-2 26-10 28z"/>
+        </svg>
+        <i class="em e1"></i><i class="em e2"></i><i class="em e3"></i><i class="em e4"></i><i class="em e5"></i>
+        <svg class="tr-cup" viewBox="0 0 64 76"><defs>
+          <linearGradient id="trG" x1="0" x2="1"><stop offset="0" stop-color="#8a5a08"/><stop offset=".18" stop-color="#e6ad2e"/><stop offset=".38" stop-color="#fff3bf"/><stop offset=".55" stop-color="#ffd45a"/><stop offset=".8" stop-color="#c98a14"/><stop offset="1" stop-color="#6e4604"/></linearGradient>
+          <linearGradient id="trW" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4a2c12"/><stop offset="1" stop-color="#1c0f05"/></linearGradient>
+          <clipPath id="trClip"><path d="M15 9h34v13c0 12-7 20-17 21-10-1-17-9-17-21z"/></clipPath></defs>
+          <path d="M16 13H9c-3.5 0-5 4-3.8 7.5 1.7 5 6.5 8.5 11.8 9.5" fill="none" stroke="url(#trG)" stroke-width="3.4" stroke-linecap="round"/>
+          <path d="M48 13h7c3.5 0 5 4 3.8 7.5-1.7 5-6.5 8.5-11.8 9.5" fill="none" stroke="url(#trG)" stroke-width="3.4" stroke-linecap="round"/>
+          <path d="M15 9h34v13c0 12-7 20-17 21-10-1-17-9-17-21z" fill="url(#trG)"/>
+          <ellipse cx="32" cy="9" rx="17" ry="3.4" fill="#fff0b0" stroke="#b77c12" stroke-width="1"/>
+          <ellipse cx="32" cy="9.6" rx="13.5" ry="1.9" fill="#a8700c" opacity=".55"/>
+          <path d="M32 15.5l2 4.2 4.6.6-3.4 3.2.9 4.6-4.1-2.3-4.1 2.3.9-4.6-3.4-3.2 4.6-.6z" fill="#fff8dc" stroke="#b07a10" stroke-width=".6"/>
+          <g clip-path="url(#trClip)"><rect class="shine" x="-30" y="0" width="12" height="50" fill="#fff" opacity=".55" transform="skewX(-20)"/></g>
+          <path d="M20.5 13c-.8 8 .4 17 5 24" fill="none" stroke="#fff" stroke-width="1.6" stroke-linecap="round" opacity=".5"/>
+          <path d="M29 43h6l-.8 8h-4.4z" fill="url(#trG)"/>
+          <ellipse cx="32" cy="51.5" rx="6.5" ry="2.2" fill="url(#trG)"/>
+          <path d="M22 54h20l2.5 6h-25z" fill="url(#trG)"/>
+          <rect x="16" y="60" width="32" height="13" rx="2" fill="url(#trW)" stroke="#8a5a08" stroke-width=".8"/>
+          <rect x="24" y="63.5" width="16" height="5.5" rx="1" fill="url(#trG)"/>
+        </svg></span></span>
       <b>Turnuva</b><small id="tourneyHint">16 kişilik eleme</small><span class="live" aria-hidden="true">CANLI</span>
     </button>
     <button id="modeHazard" type="button" class="mcard hcard">
@@ -67,7 +100,23 @@
       <b>Hazard 101</b><small>Renkli taşlar ortalığı katlar</small><span class="live new" aria-hidden="true">YENİ</span>
     </button>
     <button id="modeRank" type="button" class="mcard rcard">
-      <span class="art" aria-hidden="true"><svg viewBox="0 0 48 48"><path d="M6 40h36M10 40V26h8v14M20 40V12h8v28M30 40V20h8v20"/></svg></span>
+      <span class="art" aria-hidden="true"><span class="podium">
+        <svg viewBox="0 0 90 80"><defs>
+          <linearGradient id="rkA" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#bfe3ff"/><stop offset=".25" stop-color="#5fb2ff"/><stop offset="1" stop-color="#1b4f8f"/></linearGradient>
+          <linearGradient id="rkB" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff3bf"/><stop offset=".3" stop-color="#ffc93c"/><stop offset="1" stop-color="#9a6206"/></linearGradient>
+          <linearGradient id="rkC" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffd9b8"/><stop offset=".3" stop-color="#e0894a"/><stop offset="1" stop-color="#7a3d12"/></linearGradient>
+          <linearGradient id="rkL" x1="0" x2="1"><stop offset="0" stop-color="#7fdcff" stop-opacity="0"/><stop offset="1" stop-color="#bff1ff"/></linearGradient></defs>
+          <path class="rk-line" d="M6 52 L22 44 L34 48 L50 30 L62 34 L82 12" fill="none" stroke="url(#rkL)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+          <path class="rk-arrow" d="M74 11 L83 11.5 L80 20" fill="none" stroke="#bff1ff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+          <g class="rk-bar b2"><rect x="8" y="46" width="22" height="30" rx="2.5" fill="url(#rkA)"/><text x="19" y="66" text-anchor="middle">2</text></g>
+          <g class="rk-bar b1"><rect x="34" y="34" width="22" height="42" rx="2.5" fill="url(#rkB)"/><text x="45" y="57" text-anchor="middle">1</text></g>
+          <g class="rk-bar b3"><rect x="60" y="54" width="22" height="22" rx="2.5" fill="url(#rkC)"/><text x="71" y="70" text-anchor="middle">3</text></g>
+          <rect x="4" y="76" width="82" height="3" rx="1.5" fill="#0b2a4a"/>
+          <g class="rk-crown"><path d="M37 30l-2-12 6 5 4-8 4 8 6-5-2 12z" fill="url(#rkB)" stroke="#9a6206" stroke-width=".8" stroke-linejoin="round"/><circle cx="45" cy="15" r="1.6" fill="#fff3bf"/></g>
+          <path class="rk-tw t1" d="M14 30l1 3 3 1-3 1-1 3-1-3-3-1 3-1z" fill="#fff"/>
+          <path class="rk-tw t2" d="M68 40l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8z" fill="#fff"/>
+          <path class="rk-tw t3" d="M58 16l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8z" fill="#fff"/>
+        </svg></span></span>
       <b>Sıralama</b><small id="rankHint">Haftalık liderlik</small><span id="rankTimer" class="live" aria-hidden="true"></span>
     </button>
   </section>

@@ -2024,6 +2024,20 @@
     toast(musicOn ? 'Müzik açık' : 'Müzik kapalı');
   }
   for (const b of document.querySelectorAll('.musbtn')) b.addEventListener('click', (e) => { e.stopPropagation(); toggleMusic(); });
+  // Menüdeki Ayarlar butonu: ses ve müzik burada
+  (() => {
+    const btn = $('#setBtn'), pop = $('#setPop');
+    if (!btn || !pop) return;
+    const open = (on) => { pop.hidden = !on; btn.setAttribute('aria-expanded', String(on)); btn.classList.toggle('on', on); };
+    btn.addEventListener('click', (e) => { e.stopPropagation(); open(pop.hidden); });
+    pop.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const row = e.target.closest('.setrow');
+      if (row && !e.target.closest('button')) row.querySelector('button').click();
+    });
+    document.addEventListener('click', () => { if (!pop.hidden) open(false); });
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !pop.hidden) open(false); });
+  })();
   // Tarayıcılar sesi ancak bir dokunuştan sonra açar: ilk dokunuşta müzik başlar
   window.addEventListener('pointerup', () => { unlockAudio(); syncMusic(); }, { once: true, capture: true });
   document.addEventListener('visibilitychange', syncMusic);

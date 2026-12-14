@@ -1088,7 +1088,6 @@ input[type=range] { width: 100%; accent-color: var(--gold); height: 26px; margin
 .mcard.on.resume::before { display: none; }
 .mcard.rcard { background: radial-gradient(120% 90% at 50% 0%, #123c5c, #0a2236 62%, #061320); border-color: rgba(74,163,255,.45); }
 .mcard.rcard .art { color: #8cc6ff; }
-.mcard.rcard .art svg path { stroke-dasharray: 140; animation: barsup 2.4s ease-out both; }
 @keyframes barsup { from { stroke-dashoffset: 140; } to { stroke-dashoffset: 0; } }
 .mcard.rcard .live { color: #dff0ff; background: rgba(74,163,255,.3); font-variant-numeric: tabular-nums; }
 .mcard:not(.soon):active { transform: translateY(1px) scale(.99); }
@@ -1455,7 +1454,7 @@ input[type=range] { width: 100%; accent-color: var(--gold); height: 26px; margin
 .rkprev .tile { position: relative; z-index: 1; }
 .rkprev { --shelf-pv: linear-gradient(180deg, transparent 43px, var(--l1) 43px, var(--l1) 45px, var(--l2) 45px, var(--l3) 48px, var(--l4) 54px); }
 /* ıstaka temaları: ortak değişkenler */
-#rack[data-th], .rkprev { --l1: #2e1a09; --l2: #b27a45; --l3: #8a5a2e; --l4: #5b3618;
+:where(#rack[data-th]), .rkprev { --l1: #2e1a09; --l2: #b27a45; --l3: #8a5a2e; --l4: #5b3618;
   --skin: repeating-linear-gradient(91deg, rgba(255,230,190,.05) 0 2px, transparent 2px 9px, rgba(40,20,5,.08) 9px 10px, transparent 10px 23px), linear-gradient(180deg, #9a6434 0%, #85552a 45%, #6d4320 80%, #573418 100%); }
 #rack[data-th]:not([data-th="ceviz"]) {
   --shelf: linear-gradient(180deg, transparent calc(5px + var(--row) - 7px), var(--l1) calc(5px + var(--row) - 7px), var(--l1) calc(5px + var(--row) - 5px),
@@ -1587,3 +1586,77 @@ footer.mine #rack[data-th]:not([data-th="ceviz"]) { box-shadow: inset 0 2px 0 rg
 /* çark: Elmas dilimleri */
 .wlegend span.gm { color: #bff1ff; }
 .wmsg .won.gm { display: inline-flex; align-items: center; gap: 6px; color: #bff1ff; }
+
+
+/* v17: Ayarlar butonu (ses + müzik) */
+.setwrap { position: relative; flex: none; }
+#setBtn { width: 44px; height: 44px; display: grid; place-items: center; border-radius: 14px; color: var(--gold-hi); background: rgba(0,0,0,.38); border: 1px solid rgba(227,178,90,.5); transition: transform .12s ease, background .15s; }
+#setBtn svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; transition: transform .35s ease; }
+#setBtn.on { background: rgba(227,178,90,.18); }
+#setBtn.on svg { transform: rotate(60deg); }
+#setBtn:active { transform: scale(.94); }
+#setPop { position: absolute; top: calc(100% + 8px); right: 0; z-index: 60; min-width: 210px; padding: 10px; border-radius: 16px; display: flex; flex-direction: column; gap: 6px;
+  background: linear-gradient(180deg, rgba(26,48,40,.98), rgba(10,24,19,.98)); border: 1px solid rgba(227,178,90,.4); box-shadow: 0 16px 34px -8px rgba(0,0,0,.75); animation: popIn .16s ease-out; }
+#setPop[hidden] { display: none; }
+#setPop .sp-title { font: 700 13px/1 var(--display); letter-spacing: .08em; text-transform: uppercase; color: var(--gold-hi); padding: 2px 4px 4px; }
+.setrow { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 6px 6px 6px 10px; border-radius: 11px; background: rgba(255,255,255,.05); cursor: pointer; font-size: 14px; font-weight: 600; }
+.setrow .chip { width: 40px; height: 34px; border-radius: 10px; color: var(--gold-hi); flex: none; }
+@keyframes popIn { from { opacity: 0; transform: translateY(-6px) scale(.97); } to { opacity: 1; transform: none; } }
+.compact #setBtn { width: 40px; height: 40px; border-radius: 12px; }
+.tiny #setBtn { width: 36px; height: 36px; }
+.tiny #setBtn svg { width: 19px; height: 19px; }
+
+/* v17: oyunda sol üst butonlar büyük ve kolay basılır, alttaki yazı küçük */
+#game .hbtns { gap: 7px; }
+#game .hbtns .chip { width: 44px; height: 40px; border-radius: 12px; }
+#game .hbtns .chip svg.ic, #game .hbtns .chip.sndbtn svg { width: 22px; height: 22px; }
+.compact #game .hbtns .chip { width: 40px; height: 36px; }
+.compact #game .hbtns .chip svg.ic, .compact #game .hbtns .chip.sndbtn svg { width: 20px; height: 20px; }
+.tiny #game .hbtns { gap: 5px; }
+.tiny #game .hbtns .chip { width: 36px; height: 32px; }
+.tiny #game .hbtns .chip svg.ic, .tiny #game .hbtns .chip.sndbtn svg { width: 18px; height: 18px; }
+#game .hl #ticker { font-size: 10.5px !important; line-height: 1.2 !important; padding: 2px 8px !important; max-height: 2.6em; }
+.compact #game .hl #ticker { font-size: 10px !important; padding: 1px 7px !important; }
+.tiny #game .hl #ticker { font-size: 9.5px !important; }
+.who small { overflow: hidden; text-overflow: ellipsis; }
+
+
+/* v17: lobide alevli kupa ve canlı sıralama logosu */
+.mcard.tcard .art, .mcard.rcard .art { top: 8px; }
+.trophy, .podium { position: relative; display: block; width: 104px; height: 104px; }
+.mcard .art .trophy svg, .mcard .art .podium svg { fill: initial; stroke: none; width: 100%; height: 100%; }
+.trophy .tr-fire { position: absolute; inset: -6px 0 0 0; width: 100%; height: 100%; filter: blur(.4px) drop-shadow(0 0 10px rgba(255,120,20,.65)); }
+.trophy .tr-cup { position: absolute; left: 50%; bottom: 0; width: 66%; height: 78%; transform: translateX(-50%); filter: drop-shadow(0 6px 8px rgba(0,0,0,.6)) drop-shadow(0 0 6px rgba(255,200,80,.35)); }
+.trophy .f { transform-box: fill-box; transform-origin: 50% 100%; mix-blend-mode: screen; }
+.trophy .f1 { animation: trFlick 1.15s ease-in-out infinite alternate; }
+.trophy .f2 { animation: trFlick 0.9s ease-in-out infinite alternate-reverse; opacity: .9; }
+.trophy .f3 { animation: trFlick 1.05s .2s ease-in-out infinite alternate; opacity: .9; }
+.trophy .f4 { animation: trFlick2 .7s ease-in-out infinite alternate; }
+@keyframes trFlick { 0% { transform: scale(1, .92) skewX(-3deg); } 50% { transform: scale(1.04, 1.06) skewX(2deg); } 100% { transform: scale(.97, 1.12) skewX(-1deg); } }
+@keyframes trFlick2 { 0% { transform: scale(1, .9); opacity: .85; } 100% { transform: scale(.94, 1.15) translateY(-2px); opacity: 1; } }
+.trophy .em { position: absolute; bottom: 30%; width: 3px; height: 3px; border-radius: 50%; background: #ffd36a; box-shadow: 0 0 6px 1px #ff8a1f; opacity: 0; animation: trEmber 2.4s linear infinite; }
+.trophy .e1 { left: 22%; } .trophy .e2 { left: 38%; animation-delay: .5s; } .trophy .e3 { left: 60%; animation-delay: 1s; } .trophy .e4 { left: 76%; animation-delay: 1.5s; } .trophy .e5 { left: 48%; animation-delay: 1.9s; width: 2px; height: 2px; }
+@keyframes trEmber { 0% { transform: translate(0, 0); opacity: 0; } 15% { opacity: 1; } 100% { transform: translate(6px, -70px); opacity: 0; } }
+.trophy .shine { animation: trShine 3.6s ease-in-out infinite; }
+@keyframes trShine { 0%, 55% { transform: skewX(-20deg) translateX(0); } 100% { transform: skewX(-20deg) translateX(110px); } }
+.mcard.tcard { background: radial-gradient(90% 55% at 50% 12%, rgba(255,120,30,.28), transparent 70%), radial-gradient(120% 90% at 50% 0%, #4a3a12, #22190a 62%, #120d05); }
+
+.podium svg { overflow: visible; filter: drop-shadow(0 6px 8px rgba(0,0,0,.5)); }
+.podium text { font: 700 13px/1 var(--display); fill: rgba(255,255,255,.92); paint-order: stroke; stroke: rgba(0,0,0,.25); stroke-width: 1.5px; }
+.podium .rk-bar { transform-box: fill-box; transform-origin: 50% 100%; animation: rkBar 4.2s ease-in-out infinite; }
+.podium .b1 { animation-delay: .15s; } .podium .b3 { animation-delay: .3s; }
+@keyframes rkBar { 0% { transform: scaleY(.15); opacity: .4; } 18% { transform: scaleY(1.06); opacity: 1; } 24%, 86% { transform: scaleY(1); opacity: 1; } 100% { transform: scaleY(.15); opacity: .4; } }
+.podium .rk-crown { transform-box: fill-box; transform-origin: 50% 100%; animation: rkCrown 4.2s ease-in-out infinite; filter: drop-shadow(0 0 4px rgba(255,210,80,.8)); }
+@keyframes rkCrown { 0%, 16% { transform: translateY(26px) scale(.4); opacity: 0; } 26% { transform: translateY(-3px) scale(1.1); opacity: 1; } 34%, 60% { transform: translateY(0) rotate(-4deg); } 47% { transform: translateY(-3px) rotate(4deg); } 86% { transform: translateY(0); opacity: 1; } 100% { transform: translateY(26px) scale(.4); opacity: 0; } }
+.podium .rk-line { stroke-dasharray: 110; animation: rkLine 4.2s ease-in-out infinite; }
+.podium .rk-arrow { stroke-dasharray: 22; animation: rkArrow 4.2s ease-in-out infinite; }
+@keyframes rkLine { 0%, 20% { stroke-dashoffset: 110; opacity: 1; } 45%, 86% { stroke-dashoffset: 0; opacity: 1; } 100% { stroke-dashoffset: 0; opacity: 0; } }
+@keyframes rkArrow { 0%, 42% { stroke-dashoffset: 22; opacity: 1; } 52%, 86% { stroke-dashoffset: 0; opacity: 1; } 100% { opacity: 0; } }
+.podium .rk-tw { transform-box: fill-box; transform-origin: center; animation: rkTw 2.2s ease-in-out infinite; opacity: 0; }
+.podium .t2 { animation-delay: .7s; } .podium .t3 { animation-delay: 1.4s; }
+@keyframes rkTw { 0%, 100% { opacity: 0; transform: scale(.3) rotate(0); } 50% { opacity: 1; transform: scale(1.2) rotate(45deg); } }
+.mcard.rcard { background: radial-gradient(80% 50% at 50% 14%, rgba(95,178,255,.22), transparent 70%), radial-gradient(120% 90% at 50% 0%, #123c5c, #0a2236 62%, #061320); }
+
+.compact .trophy, .compact .podium { width: 84px; height: 84px; }
+.tiny .trophy, .tiny .podium { width: 64px; height: 64px; }
+@media (prefers-reduced-motion: reduce) { .trophy *, .podium * { animation: none !important; } .trophy .em { display: none; } }
