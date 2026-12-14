@@ -1877,3 +1877,18 @@ body.playing.rot #stage { transform-origin: 0 0; transform: translateX(var(--Hp,
 #stage #game #undoBtn { letter-spacing: 0; font-size: .88em; background: linear-gradient(180deg, #3d6fb3, #2a4f86); border-color: rgba(140,190,255,.45); color: #fff; }
 #stage #game #undoBtn { font-size: 11px; padding-left: 2px; padding-right: 2px; text-overflow: clip; }
 .tiny #stage #game #undoBtn { font-size: 10px; }
+
+/* v35: el sonu ekranı telefona sığsın, düğmeler hep görünür (kaydırmaya gerek yok) */
+#sheet.ressheet { max-width: min(780px, 100%); padding: 10px 14px 0; gap: 6px; }
+#sheet.ressheet h2 { margin: 0; font-size: 19px; line-height: 1.15; }
+#sheet.ressheet .note { margin: 0; font-size: 12.5px; }
+#sheet.ressheet table { font-size: 13.5px; }
+#sheet.ressheet td, #sheet.ressheet th { padding: 3px 5px; }
+#sheet.ressheet td:first-child { white-space: nowrap; }
+#sheet.ressheet .hand { --tw: 13px; max-width: none; flex-wrap: nowrap; margin-top: 2px; display: inline-flex; vertical-align: middle; margin-left: 8px; }
+#sheet.ressheet .buttons { position: sticky; bottom: 0; z-index: 3; margin: 2px -14px 0; padding: 8px 14px 10px; background: linear-gradient(180deg, rgba(0,0,0,0), var(--panel-solid) 30%); }
+.compact #sheet.ressheet { padding-top: 8px; }
+.compact #sheet.ressheet h2 { font-size: 17px; }
+.compact #sheet.ressheet .hand { --tw: 11px; }
+#sheet.ressheet .reward { flex-direction: row; flex-wrap: wrap; justify-content: center; gap: 4px 16px; padding: 5px 10px; margin: 0; }
+#sheet.ressheet .reward .rw { padding: 3px 10px; gap: 10px; font-size: 13px; }

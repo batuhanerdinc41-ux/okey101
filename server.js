@@ -372,7 +372,7 @@ async function handle(req, res) {
       const seat = room.seatOf(body.token);
       if (seat < 0) return json(res, 403, { error: 'Bu masada değilsin.', gone: true });
       if (room.solo && body.cmd === 'leave') { soloClose(room, false); return json(res, 200, { ok: true }); }
-      if (room.solo && ['options', 'sit', 'autoAdd', 'start'].includes(body.cmd)) return json(res, 200, { ok: false, error: 'Bu masada yapılamaz.' });
+      if (room.solo && ['options', 'sit', 'start'].includes(body.cmd)) return json(res, 200, { ok: false, error: 'Bu masada yapılamaz.' });
       return json(res, 200, command(room, seat, body));
     }
     return json(res, 404, { error: 'Yok.' });

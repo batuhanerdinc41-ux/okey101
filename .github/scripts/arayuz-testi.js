@@ -115,8 +115,23 @@ const GAME = ['header .hbtns', '#ticker', '#pTop', '#roundInfo', '#pLeft', '#pRi
     rep.oyunOrtasi = await overlaps(page, GAME);
     rep.melds = await ev(page, () => document.querySelectorAll('#melds .meld').length);
     rep.vars = await ev(page, () => { const s = getComputedStyle(document.documentElement); return ['--W', '--H', '--Z', '--tw', '--tw0'].map((k) => k + '=' + s.getPropertyValue(k)).join(' '); });
+    // el sonu ekranı: 4 oyuncunun eli ve ödül satırlarıyla örnek bir sonuç penceresi
+    await ev(page, () => {
+      const t = (n, c) => `<span class="tile c${c}"><b>${n}</b><i></i></span>`;
+      const hand = (k) => Array.from({ length: k }, (_, i) => t((i % 13) + 1, i % 4)).join('');
+      const row = (nm, k, lab, b, x, tot) => `<tr><td>${nm}<div class="hand">${hand(k)}</div></td><td>${lab}</td><td>${b}</td><td>${x}</td><td><b>${tot}</b></td></tr>`;
+      const sh = document.querySelector('#sheet');
+      sh.className = 'ressheet';
+      sh.innerHTML = `<h2>Zeynep bitirdi!</h2><p class="note">Elden bitti (×2)</p><table><tr><th>Oyuncu</th><th></th><th>El</th><th>Ceza</th><th>Toplam</th></tr>`
+        + row('Batu', 14, 'açtı', 38, '', 38) + row('Zeynep', 0, 'bitirdi', -202, '', -202) + row('Mehmet', 21, 'açamadı', 404, '101', 505) + row('Ayşe', 12, 'açtı', 52, '', 52)
+        + `</table><div class="reward"><div class="rw down"><span>Kaybettin · masa ücreti</span><b>-3.500 çip</b></div><div class="rw"><span>Deneyim</span><b>+25 XP</b></div><div class="rw wk"><span>Haftalık puan</span><b>+12</b></div></div><p class="note">En az puan kazanır.</p><div class="buttons"><button class="btn">Masayı gör</button><button class="btn gold">Sonraki el</button></div>`;
+      document.querySelector('#overlay').hidden = false;
+    });
+    await shot('09c-el-sonu');
+    await ev(page, () => { const s = document.querySelector('#sheet'); const b = s.querySelector('.buttons').getBoundingClientRect(); window.__elSonu = { sheetBottom: Math.round(s.getBoundingClientRect().bottom), buttonsBottom: Math.round(b.bottom), scroll: s.scrollHeight - s.clientHeight, ih: innerHeight }; document.querySelector('#overlay').hidden = true; });
     await ev(page, () => document.querySelector('#menuBtn').click()); await shot('10-oyun-menu'); await closeSheet(page);
     await ev(page, () => document.querySelector('#chatBtn').click()); await shot('11-sohbet');
+    rep.elSonu = await ev(page, () => window.__elSonu);
     report.push({ ...rep, errs });
     await ctx.close();
   }

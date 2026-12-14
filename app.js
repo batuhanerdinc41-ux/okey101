@@ -29,8 +29,8 @@
   const OFFLINE = !!window.OFFLINE_ONLY || location.protocol === 'file:';
   // Android uygulaması (Capacitor): sayfa telefondan açılır, sunucu yayındaki adrestir
   // Hafif mod: Android ve zayıf cihazlarda bulanıklık ve sürekli parıltı animasyonları kapanır
-  const AUTO_LOW = /Android/i.test(navigator.userAgent) || (navigator.hardwareConcurrency || 8) <= 4 || (navigator.deviceMemory || 8) <= 4;
-  let lowGfx = (() => { try { const v = localStorage.getItem('okey.lowfx'); return v === '1' ? true : v === '0' ? false : AUTO_LOW; } catch { return AUTO_LOW; } })();
+  // İlk açılışta tam grafik; oyuncu isterse Ayarlar'dan düşük grafiği açar
+  let lowGfx = (() => { try { return localStorage.getItem('okey.lowfx') === '1'; } catch { return false; } })();
   document.documentElement.classList.toggle('lite', lowGfx);
   // Aynı içerik tekrar yazılmaz: rakip hamlesinde ıstaka ve perler yeniden çizilmez
   const setHtml = (el, s) => { if (el && el._h !== s) { el._h = s; el.innerHTML = s; } };
@@ -1008,7 +1008,7 @@
     } else if (host) buttons.push(['Sonraki el', 'gold', () => send('next')]);
     sheet(`<h2>${title}</h2>${r.notes.length ? `<p class="note">${r.notes.join(' · ')}${r.notes.length === 1 && r.notes[0].endsWith('×' + r.mult) ? '' : ` (×${r.mult})`}</p>` : ''}
       <table><tr><th>Oyuncu</th><th></th><th>El</th><th>Ceza</th><th>Toplam</th></tr>${rows}</table>
-      ${rewardHtml()}<p class="note">En az puan kazanır.${!done && !host ? ' Masa sahibi sonraki eli başlatacak.' : ''}</p>`, buttons);
+      ${rewardHtml()}<p class="note">En az puan kazanır.${!done && !host ? ' Masa sahibi sonraki eli başlatacak.' : ''}</p>`, buttons, 'ressheet');
   }
   function teamTitle(name) {
     const a = snap.totals[0] + snap.totals[2], b = snap.totals[1] + snap.totals[3];
