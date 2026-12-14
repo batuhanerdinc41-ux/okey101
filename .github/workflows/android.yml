@@ -26,6 +26,8 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     defaults:
       run:
         working-directory: android-app
@@ -74,3 +76,21 @@ jobs:
         with:
           name: alaz-okey101-play-aab
           path: android-app/android/app/build/outputs/bundle/release/*.aab
+      # İmza anahtarı GitHub'da yoksa: imzasız yayın paketi derlenir ve "aab-build" dalına konur.
+      # Paket sonra anahtarın bulunduğu yerde jarsigner ile imzalanır. İmzasız paket gizli bilgi içermez.
+      - name: İmzasız AAB (sonradan imzalanacak)
+        if: steps.ks.outputs.path == ''
+        run: cd android && ./gradlew bundleRelease --no-daemon
+      - name: İmzasız AAB'yi aab-build dalına koy
+        if: steps.ks.outputs.path == ''
+        working-directory: ${{ runner.temp }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir out && cd out
+          cp "$GITHUB_WORKSPACE"/android-app/android/app/build/outputs/bundle/release/*.aab app-release-unsigned.aab
+          echo "surum_kodu=$VERSION_CODE surum_adi=$VERSION_NAME commit=$GITHUB_SHA" > SURUM.txt
+          git init -q -b aab-build
+          git -c user.name="github-actions" -c user.email="github-actions@users.noreply.github.com" add .
+          git -c user.name="github-actions" -c user.email="github-actions@users.noreply.github.com" commit -q -m "İmzasız AAB, sürüm kodu $VERSION_CODE"
+          git push -f "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" aab-build
