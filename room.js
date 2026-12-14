@@ -11,7 +11,8 @@
   const clean = (name) => String(name || '').replace(/[<>&"'\\\u0000-\u001f]/g, '').trim().slice(0, 14) || 'Oyuncu';
 
   class Room {
-    constructor({ code = '', options = {}, onChange = () => {}, rng, newToken, botDelay = 900, autoNext = 45000 }) {
+    constructor({ code = '', options = {}, onChange = () => {}, rng, newToken, botDelay = 900, autoNext = 45000, botNames }) {
+      this.botNames = Array.isArray(botNames) && botNames.length ? botNames.map(clean) : BOT_NAMES;
       this.code = code;
       this.rng = rng || Math.random;
       this.newToken = newToken || (() => Math.random().toString(36).slice(2));
@@ -39,11 +40,13 @@
     sanitize(o) {
       const pick = (v, list, d) => (list.includes(v) ? v : d);
       return {
-        rounds: pick(Number(o.rounds), [1, 3, 5, 7, 9, 11], 5),
+        rounds: pick(Number(o.rounds), [1, 2, 3, 5, 7, 9, 11], 5),
         turnTime: pick(Number(o.turnTime), [0, 30, 45, 60, 90, 120], 60),
         katlamali: !!o.katlamali,
         esli: !!o.esli,
         yardimli: o.yardimli === undefined ? true : !!o.yardimli,
+        hazard: !!o.hazard,
+        tourney: typeof o.tourney === 'string' ? o.tourney.replace(/[^a-z0-9:-]/gi, '').slice(0, 40) : '',
         ...this.sanitizeStake(o),
       };
     }
@@ -86,7 +89,7 @@
 
     botSeat(i) {
       const used = this.seats.filter(Boolean).map((s) => s.name);
-      return { name: BOT_NAMES.find((n) => !used.includes(n)) || 'Bot ' + i, bot: true, connected: true };
+      return { name: this.botNames.find((n) => !used.includes(n)) || BOT_NAMES.find((n) => !used.includes(n)) || 'Bot ' + i, bot: true, connected: true };
     }
 
     leave(seat) {
@@ -208,6 +211,10 @@
       };
       this.log(seat, texts[action.type], action.type === 'open' || res.gotOkey ? 'big' : action.type);
       if (res.penalty) this.log(seat, `Ceza: ${name} — ${res.penalty} (+101)`, 'penalty');
+      if (res.hazard) {
+        const names = res.hazard.hits.map((h) => `${h.name} ${E.COLORS[h.c].toLowerCase()} ${h.n}`).join(', ');
+        this.log(seat, `HAZARD! ${name} ${names} indirdi · Ortalık ×${res.hazard.mult}`, 'hazard', { mult: res.hazard.mult, kinds: res.hazard.hits.map((h) => h.kind) });
+      }
       if (this.game.phase === 'roundEnd') this.endRound();
       return res;
     }

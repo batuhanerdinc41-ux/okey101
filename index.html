@@ -46,6 +46,7 @@
     <img class="minilogo" src="logo.webp" alt="" draggable="false">
     <button id="meBtn" type="button" aria-label="Profil"></button>
     <button id="wheelBtn" type="button" aria-label="Günlük çark"><svg viewBox="-50 -50 100 100" aria-hidden="true"><defs><linearGradient id="wgoldm" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff2b8"/><stop offset=".5" stop-color="#ffcf4a"/><stop offset="1" stop-color="#d9962a"/></linearGradient></defs><circle r="49" fill="#2a1b04"/><g id="miniWheel"></g></svg><span class="wtxt"><b>ÇARK</b><small id="wheelState">Hazır!</small></span></button>
+    <button id="soundBtn" type="button" class="chip sndbtn" aria-label="Sesi kapat" aria-pressed="true"></button>
     <button id="chipsBtn" type="button" aria-label="Çipler"><span class="coin" aria-hidden="true"></span><b id="chipsNum">0</b><u aria-hidden="true">+</u></button>
   </div>
   <section class="modes" aria-label="Oyun modları">
@@ -54,9 +55,18 @@
       <b>Klasik 101</b><small>Seri, çift, okey. Asıl oyun.</small>
       <span class="play"><span class="p-new">Oyna</span><span class="p-resume">Devam et</span></span>
     </button>
-    <div class="mcard soon"><span class="art" aria-hidden="true"><svg viewBox="0 0 48 48"><path d="M14 8h20v10a10 10 0 0 1-20 0zM14 12H8v4a6 6 0 0 0 6 6M34 12h6v4a6 6 0 0 1-6 6M24 28v8M16 40h16"/></svg></span><b>Turnuva</b><small>Eleme usulü, büyük ödül</small></div>
-    <div class="mcard soon"><span class="art" aria-hidden="true"><svg viewBox="0 0 48 48"><path d="M6 22 24 8l18 14M10 20v20h28V20M20 40V28h8v12"/></svg></span><b>Kulüp odaları</b><small>Kendi kulübünü kur</small></div>
-    <div class="mcard soon"><span class="art" aria-hidden="true"><svg viewBox="0 0 48 48"><path d="M6 40h36M10 40V26h8v14M20 40V12h8v28M30 40V20h8v20"/></svg></span><b>Sıralama</b><small>Haftalık liderlik</small></div>
+    <button id="modeTourney" type="button" class="mcard tcard">
+      <span class="art" aria-hidden="true"><svg viewBox="0 0 48 48"><path d="M14 8h20v10a10 10 0 0 1-20 0zM14 12H8v4a6 6 0 0 0 6 6M34 12h6v4a6 6 0 0 1-6 6M24 28v8M16 40h16"/></svg></span>
+      <b>Turnuva</b><small id="tourneyHint">16 kişilik eleme</small><span class="live" aria-hidden="true">CANLI</span>
+    </button>
+    <button id="modeHazard" type="button" class="mcard hcard">
+      <span class="art" aria-hidden="true"><span class="tile c1 hz hz-zumrut"><b>7</b><i></i></span><span class="tile c2 hz hz-yakut"><b>×</b><i></i></span></span>
+      <b>Hazard 101</b><small>Renkli taşlar ortalığı katlar</small><span class="live new" aria-hidden="true">YENİ</span>
+    </button>
+    <button id="modeRank" type="button" class="mcard rcard">
+      <span class="art" aria-hidden="true"><svg viewBox="0 0 48 48"><path d="M6 40h36M10 40V26h8v14M20 40V12h8v28M30 40V20h8v20"/></svg></span>
+      <b>Sıralama</b><small id="rankHint">Haftalık liderlik</small><span id="rankTimer" class="live" aria-hidden="true"></span>
+    </button>
   </section>
   <nav class="dock" aria-label="Menü">
     <button id="dockFriends" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.6 2.7-6 6-6s6 2.4 6 6M16 5.2a3.2 3.2 0 0 1 0 5.6M18 14.4c2 .8 3 2.700 3 5.600"/></svg>Arkadaşlar<span id="friendDot" class="dot" hidden></span></button>
@@ -69,7 +79,7 @@
 
 <main id="setup" class="page" hidden>
   <div class="col wide">
-    <div class="sbar"><button id="setupBack" type="button" class="chip" aria-label="Geri">‹</button><h2>Klasik 101</h2><span id="stakeHint" class="note"></span></div>
+    <div class="sbar"><button id="setupBack" type="button" class="chip" aria-label="Geri">‹</button><h2 id="setupTitle">Klasik 101</h2><span id="stakeHint" class="note"></span></div>
     <div id="stakes"></div>
   </div>
   <div class="col side">
@@ -78,6 +88,7 @@
       <input id="feeRange" type="range" aria-label="Giriş ücreti">
       <small id="feeNote"></small>
     </div>
+    <p id="hazardInfo" class="hz-info" hidden><b>Hazard 101:</b> Her elde 3 renkli hazard taşı seçilir. Masaya indikçe ortalık çarpanı büyür, puanlar katlanır. Elde kalan hazard taşı riziko cezası yazar.</p>
     <div class="mode" role="radiogroup" aria-label="Oyun modu">
       <span>Mod</span>
       <label><input type="radio" name="homeMode" value="1" checked> Yardımlı</label>
@@ -113,6 +124,7 @@
       <label>Hamle süresi<select id="oTime"><option value="0">Sınırsız</option><option value="30">30 sn</option><option value="45">45 sn</option><option value="60" selected>60 sn</option><option value="90">90 sn</option><option value="120">120 sn</option></select></label>
       <label class="check"><input type="checkbox" id="oKat"> Katlamalı</label>
       <label class="check"><input type="checkbox" id="oEs"> Eşli (karşılıklı)</label>
+      <label class="check hzopt"><input type="checkbox" id="oHaz"> Hazard 101 (ortalık çarpanı)</label>
     </fieldset>
     <button id="startBtn" class="btn gold">Oyunu başlat</button>
     <p id="lobbyNote" class="note"></p>
@@ -129,6 +141,7 @@
           <button id="reactBtn" class="chip" aria-label="Tepki gönder">☺</button>
           <button id="chatBtn" class="chip" aria-label="Sohbet">💬<span class="dot" hidden></span></button>
           <button id="scoreBtn" class="chip" aria-label="Skor tablosu">🏆</button>
+          <button id="soundBtn2" class="chip sndbtn" aria-label="Sesi kapat" aria-pressed="true"></button>
         </div>
         <div id="ticker" aria-live="polite"></div>
       </div>
@@ -146,6 +159,7 @@
       </aside>
       <div id="table">
         <div id="side">
+          <div id="hazardBox" hidden></div>
           <div id="badges"></div>
           <div id="sidePiles">
             <div id="indicator"></div>
@@ -188,6 +202,8 @@
   <div id="toast" role="status" hidden></div>
   <canvas id="fx" hidden></canvas>
   <div id="win" hidden></div>
+  <div id="hzfx" hidden aria-live="polite"></div>
+  <div id="banner" hidden role="status"></div>
 </div>
 <!--/APP-->
 <script src="engine.js"></script>

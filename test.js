@@ -294,11 +294,168 @@ test('yandan alınan taş kullanılmadan atılamaz', () => {
 function seeded(seed) {
   return () => ((seed = (seed * 48271) % 2147483647) / 2147483647);
 }
+
+/* ---------- Hazard 101 ---------- */
+test('hazard: her elde 3 farklı hazard taşı, okey hariç, çarpan 1', () => {
+  for (let i = 1; i <= 40; i++) {
+    const g = E.createRound({ rng: seeded(i * 31), options: { hazard: true } });
+    assert.strictEqual(g.hazard.tiles.length, 3);
+    assert.strictEqual(g.hazard.mult, E.HAZARD.start);
+    const nums = new Set(g.hazard.tiles.map((h) => h.n));
+    assert.strictEqual(nums.size, 3);
+    for (const h of g.hazard.tiles) assert.ok(!(h.c === g.okey.c && h.n === g.okey.n));
+    assert.deepStrictEqual(g.hazard.tiles.map((h) => h.kind), E.HAZARD.kinds.map((k) => k.key));
+  }
+  assert.strictEqual(E.createRound({ rng: seeded(5), options: {} }).hazard, null);
+});
+test('hazard: taş masaya inince ortalık çarpanı büyür, puanlar katlanır, elde kalan riziko yazar', () => {
+  const g = E.createRound({ rng: seeded(9), options: { hazard: true } });
+  g.okey = { c: 0, n: 5 };
+  g.hazard.tiles = [{ c: 2, n: 7, kind: 'zumrut', name: 'Zümrüt', add: 1 }, { c: 1, n: 9, kind: 'safir', name: 'Safir', add: 1 }, { c: 3, n: 2, kind: 'yakut', name: 'Yakut', add: 2 }];
+  // 0. oyuncu: mavi 6-7-8, 9-10-11, 11-12-13 sarı vs. ile açar (toplam >= 101)
+  const run1 = [T(2, 6), T(2, 7), T(2, 8)];                 // 21 (mavi 7 = zümrüt)
+  const grp = [T(0, 13), T(1, 13), T(3, 13)];               // 39
+  const run2 = [T(1, 9), T(1, 10), T(1, 11), T(1, 12)];     // 42 (sarı 9 = safir)
+  g.players[0].hand = [...run1, ...grp, ...run2, T(3, 2), T(0, 1)];
+  g.players[1].hand = [T(3, 2, 1), T(0, 3)];                 // elinde yakut kalacak
+  g.turn = 0; g.stage = 'play'; g.taken = null;
+  const r = E.apply(g, 0, { type: 'open', kind: 'series', melds: [run1, grp, run2] });
+  assert.ok(r.ok, r.error);
+  assert.ok(r.hazard);
+  assert.strictEqual(r.hazard.hits.length, 2);
+  assert.strictEqual(g.hazard.mult, 3);                      // 1 + 1 + 1
+  assert.ok(E.hazardOf(g, T(3, 2)));
+  assert.strictEqual(E.hazardOf(g, W), null);                // okey hazard değildir
+  // aynı taş ikinci kez sayılmaz
+  E.apply(g, 0, { type: 'discard', tileId: T(0, 1) });
+  assert.strictEqual(g.hazard.mult, 3);
+  // el sonu: 0 kalan taşla bitiremez ama puanları kontrol edelim
+  g.players[0].hand = [T(3, 2)];
+  g.turn = 0; g.stage = 'play';
+  E.apply(g, 0, { type: 'discard', tileId: T(3, 2) });       // bitirdi
+  assert.strictEqual(g.phase, 'roundEnd');
+  const res = g.result;
+  assert.strictEqual(res.hazard, 3);
+  assert.strictEqual(res.rows[0].base, -101 * 3);
+  assert.strictEqual(res.rows[1].base, 202 * 3);             // açamadı ×3
+  assert.ok(res.rows[1].penalties.some((x) => /Riziko/.test(x.reason)));
+  assert.strictEqual(res.rows[1].extra, E.HAZARD.handPenalty);
+  assert.ok(res.notes.some((n) => /Hazard/.test(n)));
+});
+test('hazard: çarpan üst sınırı ve işleme ile tetiklenme', () => {
+  const g = E.createRound({ rng: seeded(3), options: { hazard: true } });
+  g.okey = { c: 0, n: 5 };
+  g.hazard.tiles = [{ c: 2, n: 4, kind: 'zumrut', name: 'Zümrüt', add: 1 }, { c: 2, n: 9, kind: 'safir', name: 'Safir', add: 1 }, { c: 1, n: 1, kind: 'yakut', name: 'Yakut', add: 20 }];
+  g.melds = [{ id: 1, type: 'run', owner: 1, tiles: [5, 6, 7].map((n) => ({ id: T(2, n), as: { c: 2, n } })) }];
+  g.players[0].opened = 'series';
+  g.players[0].hand = [T(2, 4), T(1, 1), T(0, 2)];
+  g.turn = 0; g.stage = 'play'; g.taken = null;
+  const r = E.apply(g, 0, { type: 'add', meldId: 1, tileId: T(2, 4) });
+  assert.ok(r.ok && r.hazard && r.hazard.mult === 2);
+  const g2 = E.createRound({ rng: seeded(3), options: { hazard: true } });
+  g2.okey = { c: 0, n: 5 };
+  g2.hazard.tiles = [{ c: 1, n: 1, kind: 'yakut', name: 'Yakut', add: 20 }];
+  g2.melds = [{ id: 1, type: 'run', owner: 1, tiles: [2, 3, 4].map((n) => ({ id: T(1, n), as: { c: 1, n } })) }];
+  g2.players[0].opened = 'series'; g2.players[0].hand = [T(1, 1), T(0, 2)];
+  g2.turn = 0; g2.stage = 'play'; g2.taken = null;
+  E.apply(g2, 0, { type: 'add', meldId: 1, tileId: T(1, 1) });
+  assert.strictEqual(g2.hazard.mult, E.HAZARD.cap);
+});
+test('hazard: oda ayarı ve olay kaydı', () => {
+  const r = new Room({ code: '', options: { hazard: true, rounds: 2, tourney: 'gunluk:abc:0' }, autoNext: 0, botNames: ['Elif', 'Cem', 'Okan'] });
+  assert.strictEqual(r.options.hazard, true);
+  assert.strictEqual(r.options.rounds, 2);
+  assert.strictEqual(r.options.tourney, 'gunluk:abc:0');
+  r.join('Ben'); r.start(0);
+  assert.deepStrictEqual(r.seats.slice(1).map((s) => s.name), ['Elif', 'Cem', 'Okan']);
+  assert.ok(r.game.hazard && r.snapshot(0).game.hazard.tiles.length === 3);
+  r.destroy();
+  const r2 = new Room({ code: '', options: { tourney: '<x>' }, autoNext: 0 });
+  assert.strictEqual(r2.options.tourney, 'x'); assert.strictEqual(r2.options.hazard, false);
+  r2.destroy();
+});
+
+/* ---------- turnuva ---------- */
+test('turnuva: giriş, tur atlama, final ödülü', () => {
+  const P = require('./profile.js');
+  const now = Date.UTC(2026, 11, 14, 9);
+  const p = P.newProfile({ name: 'Batu' }); p.chips = 30000;
+  const d = P.tourneyDef('gunluk');
+  const t = P.tourneyStart(p, d, now, seeded(1));
+  assert.ok(t); assert.strictEqual(p.chips, 30000 - d.entry);
+  assert.strictEqual(t.field.length, 16); assert.strictEqual(new Set(t.field).size, 16);
+  assert.strictEqual(P.tourneyStatus(p, d, now).ok, false);                // devam eden turnuva var
+  let r = P.tourneyFinish(p, [20, 100, 50, 300], now, seeded(2));          // 1. oldum
+  assert.ok(r.advanced); assert.strictEqual(p.tourney.stage, 1);
+  assert.strictEqual(new Set(p.tourney.table).size, 4); assert.strictEqual(p.tourney.alive.length, 8);
+  r = P.tourneyFinish(p, [60, 10, 100, 300], now, seeded(3));              // 2. oldum, yine çıkar
+  assert.ok(r.advanced); assert.strictEqual(p.tourney.stage, 2); assert.strictEqual(p.tourney.alive.length, 4);
+  const before = p.chips;
+  r = P.tourneyFinish(p, [60, 10, 100, 300], now, seeded(4));              // finalde 2.
+  assert.ok(r.finished); assert.strictEqual(r.place, 2);
+  assert.strictEqual(p.chips, before + P.tourneyPrize(d, 2));
+  assert.strictEqual(p.tourney, null); assert.strictEqual(p.stats.tourneys, 1);
+  assert.ok(p.week.pts >= 2 * P.WEEK_POINTS.tourneyStage + P.WEEK_POINTS.tourneyPlace[1]);
+});
+test('turnuva: elenme, çekilme, haftalık şampiyona haftada bir', () => {
+  const P = require('./profile.js');
+  const now = Date.UTC(2026, 11, 14, 9);
+  const p = P.newProfile({ name: 'A' }); p.chips = 500000;
+  P.tourneyStart(p, P.tourneyDef('usta'), now, seeded(5));
+  const r = P.tourneyFinish(p, [300, 10, 20, 40], now, seeded(6));
+  assert.ok(r.finished && !r.advanced); assert.strictEqual(r.prize, 0); assert.strictEqual(p.tourney, null);
+  const sp = P.tourneyDef('sampiyona');
+  assert.ok(P.tourneyStart(p, sp, now, seeded(7)));
+  assert.ok(P.tourneyAbandon(p));
+  assert.strictEqual(P.tourneyStatus(p, sp, now).ok, false);               // bu hafta katıldı
+  assert.strictEqual(P.tourneyStatus(p, sp, now + 7 * 24 * 3600e3).ok, true);
+  const poor = P.newProfile({ name: 'B' }); poor.chips = 100;
+  assert.strictEqual(P.tourneyStart(poor, P.tourneyDef('gunluk'), now), null);
+  assert.strictEqual(poor.chips, 100);
+  // eşitlikte koltuk sırası
+  assert.strictEqual(P.placeOf([50, 50, 10, 90], 0).place, 2);
+});
+
+/* ---------- haftalık sıralama ---------- */
+test('haftalık: pazartesi 00:00 (TR) yenilenir, ödül bir kez alınır', () => {
+  const P = require('./profile.js');
+  const mon = Date.UTC(2026, 11, 13, 21, 0);          // 14 Aralık pazartesi 00:00 TR
+  assert.strictEqual(P.weekStart(mon + 5000), mon);
+  assert.strictEqual(P.weekStart(mon - 1000), mon - 7 * 24 * 3600e3);
+  assert.notStrictEqual(P.weekKey(mon - 1000), P.weekKey(mon));
+  assert.strictEqual(P.weekKey(mon + 6 * 24 * 3600e3), P.weekKey(mon));
+  assert.strictEqual(P.weekLeft(mon), 7 * 24 * 3600e3);
+  const p = P.newProfile({ name: 'W' });
+  p.week = { key: P.weekKey(mon - 1000), pts: 0 };
+  P.addWeekPoints(p, 120, mon - 1000);
+  p.weekRank = 2;
+  assert.strictEqual(P.weekRoll(p, mon + 10), true);
+  assert.deepStrictEqual(p.week, { key: P.weekKey(mon), pts: 0 });
+  assert.strictEqual(p.weekPrev.rank, 2);
+  const c = p.chips;
+  assert.strictEqual(P.claimWeekly(p), 25000); assert.strictEqual(p.chips, c + 25000);
+  assert.strictEqual(P.claimWeekly(p), 0);
+  assert.strictEqual(P.weeklyReward(1, 10), 50000); assert.strictEqual(P.weeklyReward(60, 10), 1500); assert.strictEqual(P.weeklyReward(0, 0), 0);
+  P.addWeekPoints(p, 1e9, mon + 10); assert.strictEqual(p.week.pts, P.WEEK_MAX);
+  const b = P.rankBoard([{ uid: 'a', pts: 5, at: 2 }, { uid: 'b', pts: 9, at: 3 }, { uid: 'c', pts: 5, at: 1 }, { uid: 'd', pts: 0 }]);
+  assert.deepStrictEqual(b.map((x) => x.uid), ['b', 'c', 'a']);
+  // eski profil yüklenince hafta alanı tamamlanır
+  const old = P.normalize({ uid: 'u1234567', name: 'Eski', chips: 10 });
+  assert.ok(old.week && old.week.pts === 0 && old.sound === true && old.tourney === null);
+});
+test('el ve maç haftalık puan yazar', () => {
+  const P = require('./profile.js');
+  const p = P.newProfile({ name: 'H' });
+  const h = P.handDone(p, true, 3);
+  assert.strictEqual(h.points, P.WEEK_POINTS.hand + P.WEEK_POINTS.handWin + 3);
+  assert.strictEqual(p.week.pts, h.points);
+});
+
 const stats = { rounds: 0, winners: 0, series: 0, pairs: 0, adds: 0, lays: 0, takes: 0, slowest: 0 };
 const N = Number(process.env.ROUNDS || 300);
 for (let i = 1; i <= N; i++) {
   const rng = seeded(i * 7919);
-  const g = E.createRound({ starter: i % 4, rng, options: { katlamali: i % 5 === 0, esli: i % 7 === 0 } });
+  const g = E.createRound({ starter: i % 4, rng, options: { katlamali: i % 5 === 0, esli: i % 7 === 0, hazard: i % 3 === 0 } });
   let steps = 0;
   while (g.phase === 'playing') {
     const seat = g.turn;

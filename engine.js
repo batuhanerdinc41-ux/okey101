@@ -168,7 +168,62 @@
     return a;
   }
 
-  const DEFAULTS = { rounds: 5, katlamali: false, esli: false, turnTime: 60 };
+  const DEFAULTS = { rounds: 5, katlamali: false, esli: false, turnTime: 60, hazard: false };
+
+  /* ---------- Hazard 101: ortalık çarpanı ----------
+     Her elin başında 3 "hazard taşı" seçilir (renk + sayı). Bu taşlardan biri masaya
+     (açarken, per indirirken ya da işlerken) her indiğinde ortalık çarpanı artar.
+     El sonunda herkesin puanı (bitirenin −101'i dahil) ortalık çarpanıyla çarpılır.
+     Riziko: elinde hazard taşı tutarak eli bitiremeyen her taş için ek ceza yer.
+     Tüm değerler buradan değiştirilebilir. */
+  const HAZARD = {
+    kinds: [
+      { key: 'zumrut', name: 'Zümrüt', add: 1 },   // yeşil ışık
+      { key: 'safir', name: 'Safir', add: 1 },     // mavi ışık
+      { key: 'yakut', name: 'Yakut', add: 2 },     // kırmızı-altın ışık
+    ],
+    start: 1,          // elin başındaki ortalık çarpanı
+    cap: 8,            // en yüksek ortalık çarpanı
+    handPenalty: 50,   // el sonunda elde kalan her hazard taşı için riziko cezası
+  };
+
+  function pickHazard(deck, indicator, okey, rng) {
+    const out = [];
+    const order = shuffle(deck.filter((id) => !TILES[id].fake), rng);
+    for (const id of order) {
+      if (out.length >= HAZARD.kinds.length) break;
+      const t = TILES[id];
+      if (t.c === okey.c && t.n === okey.n) continue;   // okey hazard olmaz
+      if (out.some((h) => h.c === t.c && h.n === t.n)) continue;
+      if (out.some((h) => h.n === t.n)) continue;        // ayırt edilsin diye sayılar farklı
+      const k = HAZARD.kinds[out.length];
+      out.push({ c: t.c, n: t.n, kind: k.key, name: k.name, add: k.add });
+    }
+    return { tiles: out, mult: HAZARD.start, hits: [] };
+  }
+  // Taş hazard taşı mı? Okey/sahte okey hazard sayılmaz, sadece taşın kendisi.
+  function hazardOf(state, id) {
+    if (!state.hazard || id === null || id === undefined) return null;
+    const t = TILES[id];
+    if (!t || t.fake || isWild(id, state.okey)) return null;
+    return state.hazard.tiles.find((h) => h.c === t.c && h.n === t.n) || null;
+  }
+  // Masaya yeni inen taşları kontrol et, çarpanı güncelle. Dönüş: yeni isabetler
+  function hazardLanded(state, seat, ids) {
+    if (!state.hazard) return [];
+    const got = [];
+    for (const id of ids) {
+      const h = hazardOf(state, id);
+      if (!h || state.hazard.hits.some((x) => x.id === id)) continue;
+      state.hazard.hits.push({ id, seat, kind: h.kind, add: h.add });
+      got.push({ id, seat, kind: h.kind, name: h.name, add: h.add, c: h.c, n: h.n });
+    }
+    if (got.length) {
+      const sum = state.hazard.hits.reduce((s, x) => s + x.add, 0);
+      state.hazard.mult = Math.min(HAZARD.cap, HAZARD.start + sum);
+    }
+    return got;
+  }
 
   function createRound(opts) {
     const rng = opts.rng || Math.random;
@@ -201,6 +256,7 @@
       acted: false,
       phase: 'playing',
       result: null,
+      hazard: opts.options && opts.options.hazard ? pickHazard(deck, indicator, okey, rng) : null,
     };
   }
 
@@ -246,6 +302,7 @@
       state.melds.push({ id: state.meldSeq++, type: m.type, owner: seat, tiles: m.tiles });
     state.acted = true;
     if (built.used.has(state.taken)) state.taken = null;
+    return hazardLanded(state, seat, [...built.used]);
   }
 
   function apply(state, seat, action) {
@@ -312,8 +369,8 @@
           p.openValue = total;
         }
         p.openedTurn = state.turnNo;
-        commit(state, seat, built);
-        return { ok: true, opened: p.opened };
+        const hz = commit(state, seat, built);
+        return { ok: true, opened: p.opened, hazard: hz.length ? { hits: hz, mult: state.hazard.mult } : null };
       }
       case 'lay': {
         if (state.stage !== 'play') return fail('Önce taş çek.');
@@ -325,8 +382,8 @@
         if (!built) return fail(p.opened === 'pairs' ? 'Çift açtın, sadece çift indirebilirsin.' : 'Geçersiz per var.');
         if (state.taken !== null && !built.used.has(state.taken))
           return fail('Önce yandan aldığın taşı kullan.');
-        commit(state, seat, built);
-        return { ok: true };
+        const hz = commit(state, seat, built);
+        return { ok: true, hazard: hz.length ? { hits: hz, mult: state.hazard.mult } : null };
       }
       case 'add': {
         if (state.stage !== 'play') return fail('Önce taş çek.');
@@ -344,7 +401,8 @@
         if (res.returned !== null) p.hand.push(res.returned);
         state.acted = true;
         if (state.taken === id) state.taken = null;
-        return { ok: true, gotOkey: res.returned !== null };
+        const hz = hazardLanded(state, seat, [id]);
+        return { ok: true, gotOkey: res.returned !== null, hazard: hz.length ? { hits: hz, mult: state.hazard.mult } : null };
       }
       case 'discard': {
         if (state.stage !== 'play') return fail('Önce taş çek.');
@@ -387,22 +445,29 @@
       if (w.openedTurn === state.turnNo) { mult *= 2; notes.push('Elden bitti'); }
       if (w.opened === 'pairs') { mult *= 2; notes.push('Çiftten bitti'); }
     }
+    const hz = state.hazard ? state.hazard.mult : 1;
+    if (hz > 1) notes.push(`Hazard ortalık ×${hz}`);
     const rows = state.players.map((p, seat) => {
       const partnerWon = state.options.esli && winner !== null && seat !== winner && seat % 2 === winner % 2;
       let base = 0, label;
-      if (seat === winner) { base = -101 * mult; label = 'Bitirdi'; }
+      if (seat === winner) { base = -101 * mult * hz; label = 'Bitirdi'; }
       else if (partnerWon) { base = 0; label = 'Eşi bitirdi'; }
-      else if (!p.opened) { base = 202 * mult; label = 'Açamadı'; }
+      else if (!p.opened) { base = 202 * mult * hz; label = 'Açamadı'; }
       else {
         const sum = p.hand.reduce((s, id) => s + (isWild(id, state.okey) ? 101 : ident(id, state.okey).n), 0);
-        base = sum * (p.opened === 'pairs' ? 2 : 1) * mult;
+        base = sum * (p.opened === 'pairs' ? 2 : 1) * mult * hz;
         label = p.opened === 'pairs' ? 'Çift açtı' : 'Seri açtı';
+      }
+      // Riziko: elde kalan hazard taşları (bitiren ve eşi hariç)
+      if (state.hazard && seat !== winner && !partnerWon) {
+        const held = p.hand.filter((id) => hazardOf(state, id)).length;
+        if (held) p.penalties.push({ reason: `Riziko: elde ${held} hazard taşı`, points: held * HAZARD.handPenalty });
       }
       const extra = p.penalties.reduce((s, x) => s + x.points, 0);
       return { seat, label, base, extra, total: base + extra, penalties: p.penalties, hand: p.hand.slice() };
     });
     state.phase = 'roundEnd';
-    state.result = { winner, mult, notes, rows };
+    state.result = { winner, mult: mult * hz, hazard: hz, notes, rows };
   }
 
   /* Bir oyuncunun görebileceği bilgiler (rakip elleri gizli) */
@@ -430,11 +495,12 @@
       result: state.result,
       minSeries: minSeries(state),
       minPairs: minPairs(state),
+      hazard: state.hazard ? { tiles: state.hazard.tiles, mult: state.hazard.mult, hits: state.hazard.hits.map((h) => ({ id: h.id, seat: h.seat })), cap: HAZARD.cap } : null,
     };
   }
 
   const api = {
-    COLORS, TILES, DEFAULTS, isWild, ident, analyzeSet, analyzePair, tryAdd, findTarget,
+    COLORS, TILES, DEFAULTS, HAZARD, hazardOf, isWild, ident, analyzeSet, analyzePair, tryAdd, findTarget,
     createRound, apply, view, minSeries, minPairs, prevSeat,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;

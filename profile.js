@@ -95,6 +95,152 @@
     return String(n || '').replace(/[\u0000-\u001f<>&"']/g, '').trim().slice(0, 14);
   }
 
+  /* ---- haftalık sıralama ----
+     Hafta pazartesi 00:00 (Türkiye saati, UTC+3) başlar. Puanlar oynadıkça birikir. */
+  const TR_OFFSET = 3 * HOUR;
+  const WEEK = 7 * 24 * HOUR;
+  const WEEK_POINTS = { hand: 2, handWin: 8, match: 5, matchWin: 30, hazardHit: 3, tourneyStage: 25, tourneyPlace: [150, 90, 60, 40] };
+  const WEEK_REWARDS = [[1, 50000], [3, 25000], [10, 10000], [50, 4000], [Infinity, 1500]];
+  const WEEK_MAX = 200000;  // bir haftada sayılan en yüksek puan
+  function weekStart(now) {
+    const t = now + TR_OFFSET;
+    const day = (new Date(t).getUTCDay() + 6) % 7;          // pazartesi = 0
+    const mid = Math.floor(t / (24 * HOUR)) * 24 * HOUR;
+    return mid - day * 24 * HOUR - TR_OFFSET;
+  }
+  function weekKey(now) {
+    // ISO hafta numarası (Türkiye saatine göre)
+    const d = new Date(weekStart(now) + TR_OFFSET + 3 * 24 * HOUR);   // haftanın perşembesi
+    const y = d.getUTCFullYear();
+    const jan1 = Date.UTC(y, 0, 1);
+    const wk = 1 + Math.floor((d.getTime() - jan1) / WEEK);
+    return `${y}-H${String(wk).padStart(2, '0')}`;
+  }
+  const weekLeft = (now) => weekStart(now) + WEEK - now;
+  function weekRoll(p, now) {
+    const key = weekKey(now);
+    if (!p.week || typeof p.week !== 'object') p.week = { key, pts: 0 };
+    if (p.week.key === key) return false;
+    if (p.week.pts > 0) p.weekPrev = { key: p.week.key, pts: p.week.pts, rank: p.weekRank || 0, claimed: false };
+    p.week = { key, pts: 0 };
+    p.weekRank = 0;
+    return true;
+  }
+  function addWeekPoints(p, n, now) {
+    weekRoll(p, now === undefined ? Date.now() : now);
+    p.week.pts = Math.min(WEEK_MAX, p.week.pts + Math.max(0, Math.floor(n)));
+    return p.week.pts;
+  }
+  function weeklyReward(rank, pts) {
+    if (!pts || !rank) return pts > 0 ? WEEK_REWARDS[WEEK_REWARDS.length - 1][1] : 0;
+    return WEEK_REWARDS.find((r) => rank <= r[0])[1];
+  }
+  function claimWeekly(p) {
+    const w = p.weekPrev;
+    if (!w || w.claimed) return 0;
+    const n = weeklyReward(w.rank, w.pts);
+    w.claimed = true;
+    p.chips += n;
+    return n;
+  }
+  // Sıralama tablosu: [{ uid, name, level, pts }] -> puana göre sıralı, eşitlikte önce gelen
+  function rankBoard(list) {
+    return list.filter((x) => x && x.pts > 0).sort((a, b) => b.pts - a.pts || (a.at || 0) - (b.at || 0) || String(a.uid).localeCompare(String(b.uid)));
+  }
+
+  /* ---- turnuva ----
+     16 kişilik eleme: Çeyrek final (4 masa) → Yarı final (2 masa) → Final.
+     Her masadan en az puanlı 2 oyuncu üst tura çıkar. Finalde sıralamaya göre ödül. */
+  const TOURNEYS = [
+    { id: 'gunluk', name: 'Günlük Kupa', entry: 2000, rounds: 2, icon: '🥉', desc: 'Hızlı eleme, her masada 2 el' },
+    { id: 'usta', name: 'Usta Kupası', entry: 15000, rounds: 3, icon: '🥈', desc: 'Her masada 3 el, daha büyük ödül' },
+    { id: 'hazard', name: 'Hazard Kupası', entry: 25000, rounds: 2, hazard: true, icon: '⚡', desc: 'Hazard 101 kurallarıyla, çarpanlı eller' },
+    { id: 'sampiyona', name: 'Haftalık Şampiyona', entry: 100000, rounds: 3, weekly: true, icon: '👑', desc: 'Haftada bir kez katılınır' },
+  ];
+  const T_STAGES = ['Çeyrek final', 'Yarı final', 'Final'];
+  const T_PRIZE = [6, 3, 1.5, 1];       // finaldeki sıraya göre giriş ücretinin katı
+  const T_NAMES = ['Ayşe', 'Mehmet', 'Zeynep', 'Kemal', 'Elif', 'Murat', 'Selin', 'Burak', 'Derya', 'Cem', 'Gizem', 'Okan', 'Melis', 'Serkan', 'Ebru', 'Tolga',
+    'Hande', 'Kaan', 'Pınar', 'Emre', 'Sibel', 'Volkan', 'Nur', 'Oğuz', 'Esra', 'Hakan', 'Tuba', 'Barış', 'İpek', 'Arda'];
+  const tourneyDef = (id) => TOURNEYS.find((t) => t.id === id) || null;
+  const tourneyPrize = (def, place) => Math.floor(def.entry * (T_PRIZE[place - 1] || 0));
+  function tourneyStatus(p, def, now) {
+    if (!def) return { ok: false, msg: 'Turnuva bulunamadı.' };
+    if (p.tourney) return { ok: false, msg: 'Devam eden bir turnuvan var.' };
+    if (p.chips < def.entry) return { ok: false, msg: `Çipin yetersiz. ${def.name} için ${fmt(def.entry)} çip gerekir.` };
+    if (def.weekly && p.tourneyWeek === weekKey(now)) return { ok: false, msg: 'Bu hafta Şampiyona\'ya katıldın. Pazartesi yeniden açılır.' };
+    return { ok: true, msg: '' };
+  }
+  function pickRandom(list, n, r) {
+    const a = list.slice();
+    for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
+    return a.slice(0, n);
+  }
+  function tourneyStart(p, def, now, r) {
+    r = r || Math.random;
+    const st = tourneyStatus(p, def, now);
+    if (!st.ok) return null;
+    p.chips -= def.entry;
+    if (def.weekly) p.tourneyWeek = weekKey(now);
+    const field = [p.name, ...pickRandom(T_NAMES.filter((n) => n !== p.name), 15, r)];
+    const others = pickRandom([...Array(15).keys()].map((i) => i + 1), 15, r);
+    p.tourney = { id: def.id, entry: def.entry, stage: 0, field, table: [0, ...others.slice(0, 3)], alive: [...Array(16).keys()], log: [], key: Math.floor(r() * 1e9).toString(36), at: now };
+    return p.tourney;
+  }
+  // Benim masamdaki 3 rakibin adı (koltuk sırasıyla)
+  const tourneyOpponents = (t) => t.table.slice(1).map((i) => t.field[i]);
+  // Masadaki sıra: az puan önde; eşitlikte koltuk sırası
+  function placeOf(totals, seat) {
+    const order = [0, 1, 2, 3].sort((a, b) => totals[a] - totals[b] || a - b);
+    return { place: order.indexOf(seat) + 1, order };
+  }
+  // Masa bitti: totals benim masamın (koltuk 0 = ben) puanları
+  function tourneyFinish(p, totals, now, r) {
+    const t = p.tourney;
+    if (!t) return null;
+    r = r || Math.random;
+    const def = tourneyDef(t.id) || { entry: t.entry, name: 'Turnuva' };
+    const { place, order } = placeOf(totals, 0);
+    const ranking = order.map((s) => ({ name: t.field[t.table[s]], total: totals[s], me: s === 0 }));
+    const out = { stage: t.stage, stageName: T_STAGES[t.stage], place, ranking, advanced: false, finished: false, prize: 0, points: 0, name: def.name, id: t.id };
+    t.log.push({ stage: t.stage, place, table: t.table.map((i) => t.field[i]) });
+    if (t.stage < 2) {
+      // Benim masamdan çıkanlar + diğer masalardan rastgele 2'şer kişi
+      const mineUp = order.slice(0, 2).map((s) => t.table[s]);
+      const tables = t.stage === 0 ? 4 : 2;
+      const rest = t.alive.filter((i) => !t.table.includes(i));
+      const otherUp = [];
+      for (let k = 0; k < tables - 1; k++) otherUp.push(...pickRandom(rest.slice(k * 4, k * 4 + 4), 2, r));
+      t.alive = [...mineUp, ...otherUp];
+      if (place <= 2) {
+        out.advanced = true;
+        out.points = WEEK_POINTS.tourneyStage;
+        t.stage++;
+        out.next = T_STAGES[t.stage];
+        const pool = t.alive.filter((i) => i !== 0);
+        // Rakipler: kalanlardan karışık 3 kişi
+        t.table = [0, ...pickRandom(pool, 3, r)];
+        t.alive = [0, ...t.table.slice(1), ...pickRandom(pool.filter((i) => !t.table.includes(i)), pool.length - 3, r)];
+      } else {
+        out.finished = true;
+      }
+    } else {
+      out.finished = true;
+      out.prize = tourneyPrize(def, place);
+      out.points = WEEK_POINTS.tourneyPlace[place - 1] || 0;
+      p.chips += out.prize;
+      p.stats.tourneys = (p.stats.tourneys || 0) + 1;
+      if (place === 1) p.stats.cups = (p.stats.cups || 0) + 1;
+    }
+    if (out.finished) {
+      if (t.stage < 2) p.stats.tourneys = (p.stats.tourneys || 0) + 1;
+      p.tourneyLast = { id: t.id, stage: t.stage, place, prize: out.prize, at: now };
+      p.tourney = null;
+    }
+    if (out.points) addWeekPoints(p, out.points, now);
+    return out;
+  }
+  function tourneyAbandon(p) { const had = !!p.tourney; p.tourney = null; return had; }
+
   function newProfile({ name, provider = 'guest', uid, email = '' }) {
     const id = uid || newUid();
     return {
@@ -102,6 +248,7 @@
       xp: 0, chips: START_CHIPS, friends: [],
       stats: { matches: 0, wins: 0, hands: 0, handWins: 0 },
       lastDaily: 0, streak: 0, rescueAt: 0, lastWheel: 0, promos: [], activeMatch: null, lastHandKey: '', created: Date.now(),
+      week: { key: weekKey(Date.now()), pts: 0 }, weekPrev: null, weekRank: 0, tourney: null, tourneyLast: null, tourneyWeek: '', sound: true,
     };
   }
 
@@ -117,6 +264,10 @@
     out.lastWheel = Math.max(0, Number(p.lastWheel) || 0);
     out.promos = Array.isArray(p.promos) ? p.promos.filter((x) => typeof x === 'string').slice(0, 50) : [];
     out.fc = friendCode(out.uid);
+    if (!out.week || typeof out.week !== 'object' || typeof out.week.key !== 'string') out.week = { key: weekKey(Date.now()), pts: 0 };
+    out.week.pts = Math.min(WEEK_MAX, Math.max(0, Math.floor(Number(out.week.pts) || 0)));
+    if (out.tourney && (!Array.isArray(out.tourney.field) || !Array.isArray(out.tourney.table) || !tourneyDef(out.tourney.id))) out.tourney = null;
+    out.sound = out.sound !== false;
     return out;
   }
 
@@ -204,13 +355,17 @@
     if (won) p.stats.wins++;
     const xp = 20 + (won ? 60 : 0);
     const levelUps = addXp(p, xp);
-    return { entry: m.entry, paid: m.paid, payout, net: payout - m.paid, won, xp, levelUps };
+    const points = WEEK_POINTS.match + (won ? WEEK_POINTS.matchWin : 0);
+    addWeekPoints(p, points);
+    return { entry: m.entry, paid: m.paid, payout, net: payout - m.paid, won, xp, levelUps, points };
   }
-  function handDone(p, won) {
+  function handDone(p, won, extra) {
     p.stats.hands++;
     if (won) p.stats.handWins++;
     const xp = 10 + (won ? 15 : 0);
-    return { xp, levelUps: addXp(p, xp) };
+    const points = WEEK_POINTS.hand + (won ? WEEK_POINTS.handWin : 0) + Math.max(0, extra || 0);
+    addWeekPoints(p, points);
+    return { xp, levelUps: addXp(p, xp), points };
   }
 
   /* ---- günlük bonus ve acil çip ---- */
@@ -299,5 +454,7 @@
     START_CHIPS, RESCUE_BELOW, WHEEL, WHEEL_W, STAKES, GIFTS, TITLES, tierFor, clampStake, feeMax, dailyReward, need, levelInfo, titleOf, stakeOf, fmt, friendCode, normCode, newUid, cleanName,
     newProfile, normalize, addXp, stakeStatus, stakeError, bestStake, wheelPick, wheelStatus, wheelSpin, beginMatch, refundMatch, abandonMatch, settleMatch, handDone,
     dailyStatus, claimDaily, rescueStatus, claimRescue, redeemPromo, addFriend, removeFriend, duration,
+    WEEK_POINTS, WEEK_REWARDS, WEEK_MAX, weekStart, weekKey, weekLeft, weekRoll, addWeekPoints, weeklyReward, claimWeekly, rankBoard,
+    TOURNEYS, T_STAGES, T_PRIZE, tourneyDef, tourneyPrize, tourneyStatus, tourneyStart, tourneyOpponents, tourneyFinish, tourneyAbandon, placeOf,
   };
 });

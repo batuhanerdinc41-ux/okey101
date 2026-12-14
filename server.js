@@ -81,6 +81,27 @@ const users = new Map();    // uid -> { uid, fc, name, level, seen, code, friend
 const fcIndex = new Map();  // 'ABCD-EFGH' -> uid
 const requests = new Map(); // uid -> bekleyen arkadaşlık istekleri [{ uid, name, fc, level }]
 const accepted = new Map(); // uid -> kabul edilen istekler (istek atana bildirilir)
+const board = new Map();    // uid -> { uid, name, level, pts, key, at } haftalık sıralama (telefonlar puanlarını gönderdikçe dolar)
+
+function boardUpdate(u, week) {
+  const key = Profile.weekKey(Date.now());
+  if (!week || week.key !== key) return;
+  const pts = Math.min(Profile.WEEK_MAX, Math.max(0, Math.floor(Number(week.pts) || 0)));
+  if (!pts) return;
+  const old = board.get(u.uid);
+  if (!old && board.size >= 50000) return;
+  board.set(u.uid, { uid: u.uid, name: u.name, level: u.level, pts, key, at: old && old.pts === pts ? old.at : Date.now() });
+}
+function boardView(uid) {
+  const key = Profile.weekKey(Date.now());
+  for (const [id, x] of board) if (x.key !== key) board.delete(id);
+  const list = Profile.rankBoard([...board.values()]);
+  const rank = list.findIndex((x) => x.uid === uid) + 1;
+  return {
+    key, left: Profile.weekLeft(Date.now()), total: list.length, rank,
+    top: list.slice(0, 50).map((x, i) => ({ r: i + 1, name: x.name, level: x.level, pts: x.pts, me: x.uid === uid })),
+  };
+}
 
 function touchUser(b) {
   const uid = String(b.uid || '');
@@ -169,6 +190,7 @@ async function handle(req, res) {
       const u = touchUser(body);
       if (!u) return json(res, 400, { error: 'Geçersiz oyuncu.' });
       u.code = /^\d{5}$/.test(String(body.code)) ? String(body.code) : '';
+      boardUpdate(u, body.week);
       u.friends = new Set((Array.isArray(body.friends) ? body.friends : []).slice(0, 50).map(String));
       const out = {};
       for (const fid of u.friends) {
@@ -179,7 +201,14 @@ async function handle(req, res) {
       }
       const got = accepted.get(u.uid) || [];
       accepted.delete(u.uid);
-      return json(res, 200, { friends: out, requests: requests.get(u.uid) || [], accepted: got });
+      const bv = board.has(u.uid) ? boardView(u.uid) : null;
+      return json(res, 200, { friends: out, requests: requests.get(u.uid) || [], accepted: got, rank: bv ? bv.rank : 0 });
+    }
+    if (url.pathname === '/api/leaderboard') {
+      const u = touchUser(body);
+      if (!u) return json(res, 400, { error: 'Geçersiz oyuncu.' });
+      boardUpdate(u, body.week);
+      return json(res, 200, boardView(u.uid));
     }
     if (url.pathname === '/api/friend/add') {
       const me = touchUser(body);

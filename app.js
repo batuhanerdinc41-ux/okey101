@@ -17,6 +17,8 @@
   let rack = Array(SLOTS).fill(null), rackKey = '', selected = null, fresh = null, wantSlot = null;
   let lastEvent = 0, lastTurn = '', turnEnds = 0, shownResult = '', drag = null, toastTimer = null, audio = null;
   const bubbles = {};
+  let setupMode = 'classic';
+  let soundOn = store.get('okey.sound') !== 0;
   const flying = new Set();   // uçuş animasyonu süren hediyeler (n numarası)
   // Tüm ekranlar yatay sahnede çizilir; telefon dik tutulsa bile sahne döner
   document.body.classList.add('playing');
@@ -49,10 +51,12 @@
     };
   }
 
-  function localConn(name, saved, sel) {
+  function localConn(name, saved, sel, extra) {
+    extra = extra || {};
     const room = new Room({
       code: '',
-      options: saved ? saved.options : { turnTime: 0, rounds: 5, yardimli: homeMode(), stake: (sel && sel.amt) || 0, table: sel ? sel.t : -1 },
+      options: saved ? saved.options : Object.assign({ turnTime: 0, rounds: 5, yardimli: homeMode(), hazard: setupMode === 'hazard', stake: (sel && sel.amt) || 0, table: sel ? sel.t : -1 }, extra.options || {}),
+      botNames: extra.botNames,
       autoNext: 0,
       onChange: (r) => {
         const s = r.snapshot(0);
@@ -109,7 +113,7 @@
   /* ---------- ekranlar ---------- */
   function show(id) {
     for (const s of ['login', 'menu', 'setup', 'lobby', 'game']) $('#' + s).hidden = s !== id;
-    if (id === 'menu') renderMenu();
+    if (id === 'menu') { renderMenu(); setTimeout(weeklyCheck, 900); }
     if (id === 'setup') renderSetup();
     if (id === 'login') initGoogle();
     document.body.dataset.screen = id;
@@ -218,6 +222,7 @@
         bubbles[ev.seat] = { text: ev.text, emoji: true, until: Date.now() + 2500 };
         setTimeout(() => snap && snap.game && renderPlayers(), 2600);
       } else if (ev.kind === 'penalty' || ev.kind === 'big') toast(ev.text);
+      else if (ev.kind === 'hazard') { if (!ev.at || Date.now() - ev.at < 5000) hazardFx(ev); }
       else if (ev.kind === 'discard') { if (!ev.at || Date.now() - ev.at < 4000) clack(); }
       else if (ev.kind === 'gift') {
         if (!ev.at || Date.now() - ev.at < 4000) {
@@ -357,9 +362,19 @@
   function face(n, c, cls = '') {
     return `<span class="tile ${c === null ? 'cx' : 'c' + c} ${cls}"><b>${n}</b><i></i></span>`;
   }
+  // Hazard 101: taş bu elin hazard taşlarından biri mi?
+  function hzKind(id) {
+    const h = snap && snap.game && snap.game.hazard;
+    if (!h) return '';
+    const t = E.TILES[id];
+    if (!t || t.fake || E.isWild(id, snap.game.okey)) return '';
+    const k = h.tiles.find((x) => x.c === t.c && x.n === t.n);
+    return k ? k.kind : '';
+  }
   function tileHtml(id, cls = '', attrs = '', inner = '') {
     const okey = snap.game.okey, t = E.TILES[id], v = E.ident(id, okey);
-    const extra = (E.isWild(id, okey) ? ' wild' : '') + (t.fake ? ' fake' : '');
+    const hk = hzKind(id);
+    const extra = (E.isWild(id, okey) ? ' wild' : '') + (t.fake ? ' fake' : '') + (hk ? ` hz hz-${hk}` : '');
     const label = t.fake ? '✿' : v.n;
     const name = t.fake ? 'Sahte okey' : `${E.COLORS[v.c]} ${v.n}${E.isWild(id, okey) ? ' (okey)' : ''}`;
     return `<span class="tile c${v.c}${extra} ${cls}" ${attrs} aria-label="${name}"><b>${label}</b><i></i>${inner}</span>`;
@@ -436,7 +451,9 @@
       [o.katlamali ? 'Katlamalı' : 'Katlamasız', ''],
       [`${snap.round}/${o.rounds} el`, ''],
       ...(o.stake ? [[`${P.fmt(o.stake)} çip`, 'gold']] : []),
+      ...(o.tourney ? [['Turnuva', 'tr']] : []),
     ].map(([t, c]) => `<span class="${c}">${t}</span>`).join('');
+    renderHazard(g);
 
     const last = [...snap.events].reverse().find((e) => e.kind !== 'react');
     const ticker = $('#ticker');
@@ -485,6 +502,18 @@
     $('#sortPairs').hidden = !help;
     requestAnimationFrame(fit);
     $('#autoAddBtn').disabled = !(canPlay && me.opened && g.hand.some((id) => !E.isWild(id, g.okey) && g.melds.some((m) => E.tryAdd(m, id, g.okey))));
+  }
+
+  function renderHazard(g) {
+    const hz = g.hazard, hb = $('#hazardBox');
+    hb.hidden = !hz;
+    if (!hz) return;
+    hb.dataset.level = hz.mult >= 5 ? 'hot' : hz.mult >= 3 ? 'warm' : '';
+    const tiles = hz.tiles.map((t) => {
+      const used = hz.hits.filter((h) => { const x = E.TILES[h.id]; return x.c === t.c && x.n === t.n; }).length;
+      return `<span class="hzk hz-${t.kind}${used ? ' hit' : ''}" title="${t.name}: ortalık +${t.add}">${face(t.n, t.c, `hz hz-${t.kind}`)}<em>+${t.add}</em></span>`;
+    }).join('');
+    hb.innerHTML = `<div class="hzm"><small>ORTALIK</small><b>×${hz.mult}</b></div><div class="hzt">${tiles}</div>`;
   }
 
   function renderRack() {
@@ -696,6 +725,7 @@
     if (!snap || !snap.game || !snap.game.result) return;
     $('#toast').hidden = true;
     const r = snap.game.result, done = snap.status === 'matchEnd';
+    if (done && snap.options.tourney) return tourneyResultSheet();
     const name = (i) => esc(snap.seats[i] ? snap.seats[i].name : '—');
     const rows = r.rows.map((row) => `<tr><td>${name(row.seat)}<div class="hand">${row.hand.map((id) => tileHtml(id)).join('')}</div></td>
       <td>${row.label}</td><td>${row.base}</td><td>${row.extra || ''}</td><td><b>${snap.totals[row.seat]}</b></td></tr>`).join('');
@@ -714,7 +744,7 @@
       }]);
       buttons.push(['Ana menü', '', leave]);
     } else if (host) buttons.push(['Sonraki el', 'gold', () => send('next')]);
-    sheet(`<h2>${title}</h2>${r.notes.length ? `<p class="note">${r.notes.join(' · ')} (×${r.mult})</p>` : ''}
+    sheet(`<h2>${title}</h2>${r.notes.length ? `<p class="note">${r.notes.join(' · ')}${r.notes.length === 1 && r.notes[0].endsWith('×' + r.mult) ? '' : ` (×${r.mult})`}</p>` : ''}
       <table><tr><th>Oyuncu</th><th></th><th>El</th><th>Ceza</th><th>Toplam</th></tr>${rows}</table>
       ${rewardHtml()}<p class="note">En az puan kazanır.${!done && !host ? ' Masa sahibi sonraki eli başlatacak.' : ''}</p>`, buttons);
   }
@@ -733,9 +763,17 @@
     <li><b>Okey:</b> Göstergenin bir üstü (★). Her taşın yerine geçer. ✿ sahte okeydir, okeyin kendi taşı sayılır.</li>
     <li><b>Bitirmek:</b> Açtıktan sonra son taşını atan bitirir (−101).</li>
     <li><b>Ceza:</b> Açamayan 202; açan elinde kalanların toplamı (çift açan ×2). Okey atmak, işlek atmak, elde okey kalmak 101. Okeyle, elden ya da çiftten bitmek her biri ×2.</li>
+    <li><b>Hazard 101:</b> Her elde 3 hazard taşı seçilir: Zümrüt (+${E.HAZARD.kinds[0].add}), Safir (+${E.HAZARD.kinds[1].add}), Yakut (+${E.HAZARD.kinds[2].add}). Biri masaya her indiğinde ortalık çarpanı büyür (en çok ×${E.HAZARD.cap}). El sonunda herkesin puanı, bitirenin −101'i dahil, bu çarpanla çarpılır. Riziko: bitiremeyen oyuncunun elinde kalan her hazard taşı +${E.HAZARD.handPenalty} ceza.</li>
+    <li><b>Turnuva:</b> 16 kişilik eleme. Her masada en az puanlı 2 oyuncu üst tura çıkar: Çeyrek final, Yarı final, Final. Finalde ilk 4'e çip ödülü.</li>
+    <li><b>Sıralama:</b> Oynadıkça haftalık puan toplarsın. Hafta pazartesi 00:00'da yenilenir, sıralamana göre ödül alırsın.</li>
   </ul>`;
 
   function leave() {
+    if (prof && snap && snap.options && snap.options.tourney && prof.tourney && snap.status !== 'matchEnd') {
+      P.tourneyAbandon(prof);
+      saveProfile();
+      setTimeout(() => toast('Turnuvadan çekildin'), 50);
+    }
     if (prof && prof.activeMatch && snap && snap.status !== 'lobby' && snap.status !== 'matchEnd') {
       const lost = P.abandonMatch(prof);
       saveProfile();
@@ -750,8 +788,11 @@
     if (snap.status !== 'playing') buttons.push(['Sonuçlar', '', showResult]);
     if (conn && !conn.online) buttons.push(['Ara ver', '', () => { conn.close(); conn = null; rackKey = ''; lastEvent = 0; shownResult = ''; show('menu'); }]);
     const fee = prof && prof.activeMatch && snap.status !== 'matchEnd' ? ` ${P.fmt(prof.activeMatch.paid)} çip giriş ücretin yanar.` : '';
-    buttons.push(['Masadan kalk', 'red', () => confirmSheet((conn && conn.online ? 'Masadan kalkarsan yerine bot oynar.' : 'Bu oyun silinecek.') + fee, 'Kalk', leave)]);
-    sheet(`<h2>101 Okey</h2>${snap.code ? `<p class="note">Masa kodu: <b>${snap.code}</b></p>` : ''}`, buttons);
+    const tour = snap.options.tourney && prof && prof.tourney && snap.status !== 'matchEnd' ? ' Turnuvadan çekilmiş sayılırsın, giriş ücreti iade edilmez.' : '';
+    buttons.splice(1, 0, [soundOn ? 'Sesi kapat 🔇' : 'Sesi aç 🔊', '', toggleSound]);
+    buttons.push(['Masadan kalk', 'red', () => confirmSheet((conn && conn.online ? 'Masadan kalkarsan yerine bot oynar.' : 'Bu oyun silinecek.') + fee + tour, 'Kalk', leave)]);
+    const mode = [snap.options.hazard ? 'Hazard 101' : 'Klasik 101', snap.options.tourney ? 'Turnuva' : ''].filter(Boolean).join(' · ');
+    sheet(`<h2>${mode}</h2>${snap.code ? `<p class="note">Masa kodu: <b>${snap.code}</b></p>` : ''}`, buttons);
   };
   function showScores() {
     const n = (i) => esc(snap.seats[i] ? snap.seats[i].name : '—');
@@ -863,12 +904,12 @@
     $('#oRounds').value = o.rounds; $('#oTime').value = o.turnTime;
     $('#oStake').value = String(o.stake ? (o.table >= 0 ? o.table + 1 : (P.STAKES.indexOf(P.tierFor(o.stake)) + 1)) : 0);
     paintFee(o);
-    $('#oKat').checked = o.katlamali; $('#oEs').checked = o.esli; $('#oMode').value = o.yardimli ? '1' : '0';
+    $('#oKat').checked = o.katlamali; $('#oEs').checked = o.esli; $('#oHaz').checked = !!o.hazard; $('#oMode').value = o.yardimli ? '1' : '0';
     $('#opts').disabled = !host;
     $('#startBtn').hidden = !host;
     $('#lobbyNote').textContent = host ? 'Boş koltuklara bot oturur. Arkadaşların sonradan gelirse botun yerine geçer.' : 'Masa sahibinin başlatması bekleniyor…';
     const st = o.stake ? P.tierFor(o.stake, o.table) : null;
-    $('#lobbyCode').dataset.table = st ? st.name : 'Serbest masa';
+    $('#lobbyCode').dataset.table = (st ? st.name : 'Serbest masa') + (o.hazard ? ' · Hazard 101' : '');
   }
   // Masa sahibi, masanın sınırları içinde giriş ücretini kendi seçer
   function paintFee(o) {
@@ -890,7 +931,7 @@
     if (T) stake = P.clampStake(T, snap.options.table === ti ? Number($('#oFee').value) || snap.options.stake : T.entry);
     const err = stake ? P.stakeError(prof, stake, ti) : '';
     if (err) { toast(err); return renderLobby(); }
-    send('options', { options: { stake, table: T ? ti : -1, rounds: Number($('#oRounds').value), turnTime: Number($('#oTime').value), katlamali: $('#oKat').checked, esli: $('#oEs').checked, yardimli: $('#oMode').value === '1' } });
+    send('options', { options: { stake, table: T ? ti : -1, rounds: Number($('#oRounds').value), turnTime: Number($('#oTime').value), katlamali: $('#oKat').checked, esli: $('#oEs').checked, hazard: $('#oHaz').checked, yardimli: $('#oMode').value === '1' } });
   };
   $('#startBtn').onclick = () => send('start');
   $('#seats').addEventListener('click', (e) => {
@@ -937,7 +978,14 @@
     $('#chipsNum').textContent = fmt(prof.chips);
     $('#dailyDot').hidden = !P.dailyStatus(prof, Date.now()).ready;
     $('#friendDot').hidden = !(reqs.length || Object.values(friendInfo).some((f) => f && f.room));
-    $('#modeClassic').classList.toggle('resume', !!store.get('okey.local'));
+    const saved = store.get('okey.local'), so = (saved && saved.options) || {};
+    $('#modeClassic').classList.toggle('resume', !!saved && !so.hazard && !so.tourney);
+    $('#modeHazard').classList.toggle('resume', !!saved && !!so.hazard && !so.tourney);
+    P.weekRoll(prof, Date.now());
+    $('#tourneyHint').textContent = prof.tourney ? `${P.T_STAGES[prof.tourney.stage]} · devam et` : `${P.TOURNEYS.length} kupa açık · 16 kişi`;
+    $('#modeTourney').classList.toggle('active', !!prof.tourney);
+    $('#rankHint').textContent = `${prof.weekRank ? prof.weekRank + '. sıra · ' : ''}${fmt(prof.week.pts)} haftalık puan`;
+    paintSound();
     tickWheel();
   }
 
@@ -1095,11 +1143,17 @@
     const key = [snap.code, snap.round, snap.totals.join(','), snap.history.length].join('|');
     if (prof.lastHandKey === key) return;
     prof.lastHandKey = key;
-    const h = P.handDone(prof, r.winner === g.me);
-    reward = { xp: h.xp, levelUps: h.levelUps.slice(), won: r.winner === g.me, match: null };
+    const hzHits = g.hazard ? g.hazard.hits.filter((x) => x.seat === g.me).length : 0;
+    const h = P.handDone(prof, r.winner === g.me, hzHits * P.WEEK_POINTS.hazardHit);
+    reward = { xp: h.xp, levelUps: h.levelUps.slice(), won: r.winner === g.me, match: null, points: h.points, tourney: null };
     if (snap.status === 'matchEnd') {
+      if (!prof.activeMatch && !snap.options.tourney) { const pts = P.WEEK_POINTS.match + (Math.min(...snap.totals) === snap.totals[g.me] ? P.WEEK_POINTS.matchWin : 0); P.addWeekPoints(prof, pts); reward.points += pts; }
       const m = P.settleMatch(prof, { totals: snap.totals, me: g.me, esli: !!snap.options.esli });
-      if (m) { reward.match = m; reward.xp += m.xp; reward.levelUps.push(...m.levelUps); }
+      if (m) { reward.match = m; reward.xp += m.xp; reward.levelUps.push(...m.levelUps); reward.points += m.points; }
+      if (snap.options.tourney && prof.tourney && snap.options.tourney === tourneyMatchKey(prof.tourney)) {
+        reward.tourney = P.tourneyFinish(prof, snap.totals, Date.now());
+        if (reward.tourney) reward.points += reward.tourney.points;
+      }
     }
     saveProfile();
   }
@@ -1112,6 +1166,7 @@
       rows.push(`<div class="rw ${cls}"><span>${m.payout === m.entry && !m.won ? 'Berabere: giriş iade' : m.won ? 'Havuz kazandın' : 'Havuz rakibe gitti'}</span><b>${m.net > 0 ? '+' : ''}${fmt(m.net)} çip</b></div>`);
     }
     rows.push(`<div class="rw"><span>Deneyim</span><b>+${reward.xp} XP</b></div>`);
+    if (reward.points) rows.push(`<div class="rw wk"><span>Haftalık puan</span><b>+${reward.points}</b></div>`);
     for (const lv of reward.levelUps) rows.push(`<div class="rw lvl"><span>Seviye atladın</span><b>${lv}. seviye · ${P.titleOf(lv)}</b></div>`);
     return `<div class="reward">${rows.join('')}</div>`;
   }
@@ -1140,6 +1195,9 @@
   };
   function renderSetup() {
     if (!prof) return;
+    $('#setupTitle').textContent = setupMode === 'hazard' ? 'Hazard 101' : 'Klasik 101';
+    $('#hazardInfo').hidden = setupMode !== 'hazard';
+    $('#setup').classList.toggle('hzmode', setupMode === 'hazard');
     const sel = stakeSel(), best = P.bestStake(prof);
     $('#stakeHint').textContent = `Çipin ${fmt(prof.chips)} · Seviye ${myLevel()} · ` + (best ? `Sana uygun: ${best.name}` : 'Şimdilik Serbest masa uygun');
     const free = `<button type="button" class="stake t0${sel.t === -1 ? ' on' : ''}" data-stake="-1"><b>Serbest masa</b><span class="fee">Çipsiz</span><small class="rng">Antrenman</small><small class="lv">Çip kazanılmaz, kaybedilmez</small><span class="tag ok">Açık</span></button>`;
@@ -1183,8 +1241,11 @@
     store.set('okey.stake', { t: cur.t, amt: P.clampStake(T, Number($('#feeRange').value)) });
     renderSetup();
   });
-  const openSetup = () => show('setup');
-  $('#modeClassic').onclick = openSetup;
+  const openSetup = (mode) => { setupMode = mode === 'hazard' ? 'hazard' : 'classic'; show('setup'); };
+  $('#modeClassic').onclick = () => openSetup('classic');
+  $('#modeHazard').onclick = () => openSetup('hazard');
+  $('#modeTourney').onclick = () => tourneySheet();
+  $('#modeRank').onclick = () => rankSheet();
   $('#setupBack').onclick = () => show('menu');
 
   function connect(code, token) {
@@ -1202,7 +1263,7 @@
   $('#create').onclick = async () => {
     const sel = stakeSel();
     $('#create').disabled = true;
-    const r = await post('api/create', { name: myName(), options: { yardimli: homeMode(), stake: sel.amt, table: sel.t } });
+    const r = await post('api/create', { name: myName(), options: { yardimli: homeMode(), hazard: setupMode === 'hazard', stake: sel.amt, table: sel.t } });
     $('#create').disabled = false;
     if (r.error) return toast(r.error);
     connect(r.code, r.token);
@@ -1216,7 +1277,9 @@
       store.del('okey.local'); store.del('okey.rack');
       localConn(myName(), null, sel);
     };
-    if (store.get('okey.local')) confirmSheet('Yarım kalan oyun silinip yenisi başlasın mı? Ödediğin giriş ücreti yanar.', 'Yeni oyun', start);
+    const saved = store.get('okey.local');
+    if (saved && saved.options && saved.options.tourney && prof.tourney) confirmSheet('Yarım kalan turnuva masan silinecek. Turnuva menüsünden masayı yeniden başlatabilirsin. Devam edilsin mi?', 'Yeni oyun', start);
+    else if (saved) confirmSheet('Yarım kalan oyun silinip yenisi başlasın mı? Ödediğin giriş ücreti yanar.', 'Yeni oyun', start);
     else start();
   };
   $('#resume').onclick = () => {
@@ -1232,7 +1295,7 @@
     const rate = st.matches ? Math.round((st.wins / st.matches) * 100) : 0;
     sheet(`<div class="pf-head">${avatar(prof.name, 0)}<div><b>${esc(prof.name)}</b><small>${li.title} · Seviye ${li.level}${prof.provider === 'google' ? ' · Google' : ' · Misafir'}</small></div></div>
       <div class="xpbar big"><i style="width:${Math.round(li.pct * 100)}%"></i></div><p class="note">${li.into}/${li.need} XP · sonraki seviyeye ${li.need - li.into} XP</p>
-      <div class="stats"><div><b>${st.matches}</b><small>Maç</small></div><div><b>${st.wins}</b><small>Galibiyet</small></div><div><b>%${rate}</b><small>Başarı</small></div><div><b>${st.hands}</b><small>El</small></div></div>
+      <div class="stats"><div><b>${st.matches}</b><small>Maç</small></div><div><b>${st.wins}</b><small>Galibiyet</small></div><div><b>%${rate}</b><small>Başarı</small></div><div><b>${st.hands}</b><small>El</small></div><div><b>${st.cups || 0}</b><small>Kupa</small></div><div><b>${fmt(prof.week.pts)}</b><small>Hafta puanı</small></div></div>
       <label class="field"><span>Oyuncu adı</span><input id="pfName" maxlength="14" value="${esc(prof.name)}"></label>
       <p class="note">Arkadaş kodun: <b class="fc">${prof.fc}</b></p>`,
       [['Kapat', '', null], ['Kaydet', 'gold', () => { const n = P.cleanName($('#pfName').value); if (n) { prof.name = n; saveProfile(); toast('Adın güncellendi'); } }],
@@ -1341,8 +1404,14 @@
   }
   async function presence() {
     if (OFFLINE || !prof) return;
-    const r = await post('api/presence', { uid: prof.uid, name: prof.name, level: myLevel(), code: conn && conn.online && snap && snap.code ? snap.code : '', friends: prof.friends.map((f) => f.uid) });
+    P.weekRoll(prof, Date.now());
+    const r = await post('api/presence', { uid: prof.uid, name: prof.name, level: myLevel(), week: prof.week, code: conn && conn.online && snap && snap.code ? snap.code : '', friends: prof.friends.map((f) => f.uid) });
     if (!r || r.error) return;
+    if (r.rank) {
+      if (prof.weekRank && r.rank < prof.weekRank) banner(`Sıralamada yükseldin: ${r.rank}. sıra`, 'up');
+      prof.weekRank = r.rank;
+      store.set('okey.profile', prof);
+    }
     friendInfo = r.friends || {};
     let added = false;
     for (const f of r.accepted || []) if (P.addFriend(prof, f)) { added = true; toast(`${f.name} arkadaşlık isteğini kabul etti`); }
@@ -1365,7 +1434,7 @@
   }
   function ping() {
     if (navigator.vibrate) try { navigator.vibrate(60); } catch {}
-    if (!audio) return;
+    if (!audio || !soundOn) return;
     const o = audio.createOscillator(), v = audio.createGain();
     o.frequency.value = 660;
     v.gain.setValueAtTime(0.08, audio.currentTime);
@@ -1377,7 +1446,7 @@
 
   // Taş atma sesi: kısa tok bir "tak"
   function clack() {
-    if (!audio) return;
+    if (!audio || !soundOn) return;
     try {
       const t = audio.currentTime, len = Math.floor(audio.sampleRate * 0.05);
       const buf = audio.createBuffer(1, len, audio.sampleRate), d = buf.getChannelData(0);
@@ -1392,7 +1461,7 @@
     } catch {}
   }
   function chime() {
-    if (!audio) return;
+    if (!audio || !soundOn) return;
     try {
       [880, 1320].forEach((fr, i) => {
         const t = audio.currentTime + i * 0.09, o = audio.createOscillator(), gn = audio.createGain();
@@ -1510,6 +1579,239 @@
     };
     fxRaf = requestAnimationFrame(frame);
   }
+
+  /* ---------- ses aç / kapa ---------- */
+  function paintSound() {
+    for (const b of document.querySelectorAll('.sndbtn')) {
+      b.innerHTML = soundOn
+        ? '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12"/></svg>'
+        : '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M16.5 9.5l5 5M21.5 9.5l-5 5"/></svg>';
+      b.setAttribute('aria-pressed', String(soundOn));
+      b.setAttribute('aria-label', soundOn ? 'Sesi kapat' : 'Sesi aç');
+      b.classList.toggle('off', !soundOn);
+    }
+  }
+  function toggleSound() {
+    soundOn = !soundOn;
+    store.set('okey.sound', soundOn ? 1 : 0);
+    paintSound();
+    if (soundOn) { unlockAudio(); chime(); }
+    toast(soundOn ? 'Oyun sesleri açık' : 'Oyun sesleri kapalı');
+  }
+  for (const b of document.querySelectorAll('.sndbtn')) b.addEventListener('click', (e) => { e.stopPropagation(); toggleSound(); });
+
+  // Kısa melodiler: [frekans, gecikme(sn), süre(sn)]
+  function tune(notes, type = 'triangle', vol = 0.07) {
+    if (!audio || !soundOn) return;
+    try {
+      for (const [fr, at, len] of notes) {
+        const t = audio.currentTime + at, o = audio.createOscillator(), gn = audio.createGain();
+        o.type = type; o.frequency.value = fr;
+        gn.gain.setValueAtTime(0.0001, t); gn.gain.exponentialRampToValueAtTime(vol, t + 0.02); gn.gain.exponentialRampToValueAtTime(0.0001, t + len);
+        o.connect(gn).connect(audio.destination); o.start(t); o.stop(t + len + 0.02);
+      }
+    } catch {}
+  }
+  const hazardSound = (mult) => tune([[392, 0, 0.18], [523, 0.09, 0.18], [659, 0.18, 0.2], [784 + mult * 40, 0.28, 0.42]], 'sawtooth', 0.045);
+  const fanfare = () => tune([[523, 0, 0.2], [659, 0.14, 0.2], [784, 0.28, 0.22], [1047, 0.44, 0.6]], 'triangle', 0.08);
+  const sadTune = () => tune([[440, 0, 0.25], [392, 0.2, 0.25], [330, 0.4, 0.5]], 'sine', 0.06);
+
+  /* ---------- hazard efekti ---------- */
+  let hzTimer = 0;
+  function hazardFx(ev) {
+    const el = $('#hzfx'), kind = (ev.kinds && ev.kinds[ev.kinds.length - 1]) || 'zumrut';
+    const who = snap && snap.seats[ev.seat] ? snap.seats[ev.seat].name : '';
+    el.className = 'hz-' + kind;
+    el.innerHTML = `<div class="hzburst"><small>HAZARD</small><b>×${ev.mult}</b><span>${esc(who)} ortalığı büyüttü</span></div>`;
+    el.hidden = false;
+    void el.offsetWidth;
+    el.classList.add('go');
+    hazardSound(ev.mult || 2);
+    if (navigator.vibrate) try { navigator.vibrate([40, 40, 80]); } catch {}
+    clearTimeout(hzTimer);
+    hzTimer = setTimeout(() => { el.hidden = true; el.classList.remove('go'); }, 1900);
+    const hb = $('#hazardBox');
+    if (hb) { hb.classList.remove('pulse'); void hb.offsetWidth; hb.classList.add('pulse'); }
+  }
+
+  /* ---------- üst bildirim şeridi ---------- */
+  let bannerTimer = 0;
+  function banner(text, kind = '') {
+    const b = $('#banner');
+    b.className = kind;
+    b.innerHTML = `<i aria-hidden="true">${kind === 'up' ? '▲' : kind === 'cup' ? '🏆' : '★'}</i><span>${esc(text)}</span>`;
+    b.hidden = false;
+    void b.offsetWidth;
+    b.classList.add('show');
+    clearTimeout(bannerTimer);
+    bannerTimer = setTimeout(() => { b.classList.remove('show'); setTimeout(() => (b.hidden = true), 400); }, 3200);
+  }
+
+  // Sayı sayarak artan çip gösterimi
+  function countUp(el, to, ms = 1200) {
+    if (!el) return;
+    const t0 = performance.now();
+    const step = (now) => {
+      const k = Math.min(1, (now - t0) / ms), e = 1 - Math.pow(1 - k, 3);
+      el.textContent = fmt(Math.round(to * e));
+      if (k < 1) requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
+  }
+
+  /* ---------- turnuva ---------- */
+  const tourneyMatchKey = (t) => `${t.id}:${t.key}:${t.stage}`;
+  function tourneyLadder(stage, state) {
+    const steps = [...P.T_STAGES, 'Şampiyon'];
+    return `<div class="ladder ${state || ''}" style="--at:${stage}">${steps.map((n, i) => `<div class="lstep${i < stage ? ' done' : ''}${i === stage ? ' now' : ''}"><i>${i === 3 ? '🏆' : i + 1}</i><small>${n}</small></div>`).join('')}<span class="lbar"><i></i></span></div>`;
+  }
+  function tourneySheet() {
+    if (!prof) return;
+    const t = prof.tourney;
+    if (t) {
+      const def = P.tourneyDef(t.id);
+      const opp = P.tourneyOpponents(t).map((n, i) => `<span class="opp">${avatar(n, i + 1)}<b>${esc(n)}</b></span>`).join('');
+      const prizes = [1, 2, 3, 4].map((k) => `<span><small>${k}.</small><b>${fmt(P.tourneyPrize(def, k))}</b></span>`).join('');
+      sheet(`<div class="th"><span class="ticon">${def.icon}</span><div><h2>${def.name}</h2><p class="note">${P.T_STAGES[t.stage]} · masandaki en az puanlı 2 oyuncu üst tura çıkar</p></div></div>
+        ${tourneyLadder(t.stage)}
+        <p class="note sm">Masandaki rakipler</p><div class="opps">${opp}</div>
+        <div class="tprizes"><small>Final ödülleri</small>${prizes}</div>`,
+      [['Kapat', '', null], ['Çekil', 'red', () => confirmSheet('Turnuvadan çekilirsen giriş ücretin iade edilmez.', 'Çekil', () => { P.tourneyAbandon(prof); const sv = store.get('okey.local'); if (sv && sv.options && sv.options.tourney) store.del('okey.local'); saveProfile(); toast('Turnuvadan çekildin'); })],
+        ['Masaya otur', 'gold', resumeTourney]], 'tsheet');
+      return;
+    }
+    const now = Date.now();
+    const cards = P.TOURNEYS.map((d) => {
+      const st = P.tourneyStatus(prof, d, now);
+      return `<button type="button" class="tcup${st.ok ? '' : ' off'}${d.hazard ? ' hzc' : ''}" data-act="tpick" data-id="${d.id}">
+        <span class="ticon">${d.icon}</span><b>${d.name}</b><small>${d.desc}</small>
+        <span class="tfee"><i class="coin sm" aria-hidden="true"></i>${fmt(d.entry)}</span>
+        <span class="tprize">Şampiyon: <b>${fmt(P.tourneyPrize(d, 1))}</b></span>
+        ${st.ok ? '' : `<em>${d.weekly && prof.tourneyWeek === P.weekKey(now) ? 'Bu hafta katıldın' : 'Çipin yetersiz'}</em>`}</button>`;
+    }).join('');
+    const last = prof.tourneyLast && P.tourneyDef(prof.tourneyLast.id);
+    const lastTxt = last ? `Son turnuvan: ${last.name}, ${prof.tourneyLast.stage === 2 ? prof.tourneyLast.place + '. oldun' : P.T_STAGES[prof.tourneyLast.stage] + 'de elendin'}${prof.tourneyLast.prize ? `, +${fmt(prof.tourneyLast.prize)} çip` : ''}.` : '16 kişilik eleme. Her masada en az puanlı 2 oyuncu üst tura çıkar. Rakipler bilgisayar oyuncularıdır.';
+    sheet(`<h2>Turnuvalar</h2><div class="tcups">${cards}</div><p class="note">${lastTxt}</p>`, [['Kapat', 'gold', null]], 'tsheet');
+  }
+  function tourneyConfirm(id) {
+    const d = P.tourneyDef(id);
+    if (!d) return;
+    const st = P.tourneyStatus(prof, d, Date.now());
+    if (!st.ok) return toast(st.msg);
+    sheet(`<div class="th"><span class="ticon">${d.icon}</span><div><h2>${d.name}</h2><p class="note">${d.desc}</p></div></div>
+      <div class="tprizes">${[1, 2, 3, 4].map((k) => `<span><small>${k}.</small><b>${fmt(P.tourneyPrize(d, k))}</b></span>`).join('')}</div>
+      <p class="note">Giriş ücreti <b>${fmt(d.entry)} çip</b>. Her turda ${d.rounds} el oynanır${d.hazard ? ', Hazard 101 kurallarıyla' : ''}. Çipin: ${fmt(prof.chips)}.</p>`,
+    [['Vazgeç', '', tourneySheet], [`Katıl · ${fmt(d.entry)}`, 'gold', () => {
+      if (!P.tourneyStart(prof, d, Date.now())) return toast('Turnuvaya katılınamadı.');
+      saveProfile();
+      fanfare();
+      startTourneyStage();
+    }]], 'tsheet');
+  }
+  function startTourneyStage() {
+    const t = prof && prof.tourney;
+    if (!t) return;
+    const d = P.tourneyDef(t.id);
+    if (conn) conn.close();
+    conn = null; snap = null; rackKey = ''; lastEvent = 0; shownResult = ''; selected = null;
+    store.del('okey.local'); store.del('okey.rack');
+    if (prof.activeMatch) P.abandonMatch(prof);
+    unlockAudio();
+    localConn(myName(), null, null, {
+      options: { rounds: d.rounds, turnTime: 0, yardimli: homeMode(), hazard: !!d.hazard, stake: 0, table: -1, tourney: tourneyMatchKey(t) },
+      botNames: P.tourneyOpponents(t),
+    });
+    banner(`${d.name} · ${P.T_STAGES[t.stage]} başladı`, 'cup');
+  }
+  function resumeTourney() {
+    const t = prof && prof.tourney;
+    if (!t) return;
+    const saved = store.get('okey.local');
+    if (saved && saved.options && saved.options.tourney === tourneyMatchKey(t)) localConn(myName(), saved);
+    else startTourneyStage();
+  }
+  function tourneyResultSheet() {
+    const res = reward && reward.tourney;
+    if (!res) {
+      return sheet('<h2>Turnuva masası bitti</h2><p class="note">Bu masanın sonucu daha önce kaydedildi.</p>', [['Turnuvalar', 'gold', () => { goHome(); tourneySheet(); }]]);
+    }
+    const champion = res.finished && res.stage === 2 && res.place === 1;
+    const title = champion ? 'ŞAMPİYON!' : res.advanced ? `${res.next}'e yükseldin!` : res.stage === 2 ? `Finalde ${res.place}. oldun` : `${res.stageName}de elendin`;
+    const rows = res.ranking.map((x, i) => `<div class="trow${x.me ? ' me' : ''}${res.stage < 2 && i < 2 ? ' up' : ''}" style="--i:${i}"><span class="pl">${i + 1}</span>${avatar(x.name, i)}<b>${esc(x.name)}</b><span class="pt">${x.total}p</span>${res.stage < 2 && i < 2 ? '<em>Üst tur</em>' : ''}</div>`).join('');
+    const prize = res.prize ? `<div class="tpz"><i class="coin" aria-hidden="true"></i><b id="tpzNum">0</b><small>çip ödül</small></div>` : '';
+    const next = res.advanced ? res.stage + 1 : res.finished && res.stage === 2 && res.place === 1 ? 3 : res.stage;
+    const buttons = res.advanced
+      ? [['Ana menü', '', () => { store.del('okey.local'); goHome(); }], [`${res.next} · Oyna`, 'gold', startTourneyStage]]
+      : [['Ana menü', '', () => { store.del('okey.local'); goHome(); }], ['Yeni turnuva', 'gold', () => { store.del('okey.local'); goHome(); tourneySheet(); }]];
+    sheet(`<div class="tres${champion ? ' champ' : res.advanced ? ' adv' : ' out'}"><h2>${title}</h2><p class="note">${esc(res.name)} · ${res.stageName}</p>
+      ${tourneyLadder(next, 'anim')}<div class="trows">${rows}</div>${prize}
+      <p class="note">${res.points ? `+${res.points} haftalık puan` : ''}${reward.xp ? ` · +${reward.xp} XP` : ''}</p></div>`, buttons, 'tsheet');
+    if (res.prize) countUp($('#tpzNum'), res.prize, 1400);
+    if (champion || res.advanced) fanfare(); else sadTune();
+    if (champion) banner(`${res.name} şampiyonu oldun!`, 'cup');
+  }
+
+  /* ---------- haftalık sıralama ---------- */
+  function dhm(ms) {
+    const m = Math.max(0, Math.floor(ms / 60000)), d = Math.floor(m / 1440), h = Math.floor((m % 1440) / 60);
+    return d ? `${d}g ${h}sa` : h ? `${h}sa ${m % 60}dk` : `${m % 60}dk`;
+  }
+  const rewardList = () => P.WEEK_REWARDS.map(([r, n], i, a) => {
+    const from = i ? a[i - 1][0] + 1 : 1;
+    const lab = r === Infinity ? 'Katılım' : from === r ? `${r}.` : `${from}-${r}.`;
+    return `<span><small>${lab}</small><b>${fmt(n)}</b></span>`;
+  }).join('');
+  async function rankSheet() {
+    if (!prof) return;
+    P.weekRoll(prof, Date.now());
+    const pts = prof.week.pts;
+    sheet(`<div class="rk-head"><div><h2>Haftalık sıralama</h2><p class="note">Hafta ${prof.week.key.split('-H')[1]} · bitimine <b id="rkLeft">${dhm(P.weekLeft(Date.now()))}</b></p></div>
+        <div class="rk-me"><small>Senin puanın</small><b>${fmt(pts)}</b></div></div>
+      <div id="rkBody" class="rk-body"><div class="rk-load"><i></i><i></i><i></i></div></div>
+      <div class="rk-rew"><small>Hafta sonu ödülleri</small>${rewardList()}</div>
+      <p class="note sm">Puan: el ${P.WEEK_POINTS.hand}, el kazanmak +${P.WEEK_POINTS.handWin}, maç ${P.WEEK_POINTS.match}, maç kazanmak +${P.WEEK_POINTS.matchWin}, hazard taşı indirmek +${P.WEEK_POINTS.hazardHit}, turnuvada tur atlamak +${P.WEEK_POINTS.tourneyStage}, şampiyonluk +${P.WEEK_POINTS.tourneyPlace[0]}.</p>`,
+    [['Kapat', 'gold', null]], 'ranksheet');
+    let data = null;
+    if (!OFFLINE) {
+      data = await post('api/leaderboard', { uid: prof.uid, name: prof.name, level: myLevel(), week: prof.week });
+      if (data && data.error) data = null;
+    }
+    const body = $('#rkBody');
+    if (!body) return;
+    if (!data) {
+      body.innerHTML = `<p class="note">${OFFLINE ? 'Sıralama tablosu yayındaki online sürümde görünür.' : 'Sıralamaya şu an ulaşılamadı. Biraz sonra tekrar dene.'} Bu hafta ${fmt(pts)} puan topladın.</p>`;
+      return;
+    }
+    if (data.rank) { prof.weekRank = data.rank; store.set('okey.profile', prof); renderMenu(); }
+    const top = data.top || [];
+    if (!top.length) { body.innerHTML = '<p class="note">Bu hafta henüz puan alan yok. Bir el oyna, listenin ilk adı sen ol!</p>'; return; }
+    const pod = [top[1], top[0], top[2]].map((x, k) => x ? `<div class="pod p${x.r}${x.me ? ' me' : ''}" style="--k:${k}">${x.r === 1 ? '<span class="crown" aria-hidden="true">👑</span>' : ''}${avatar(x.name, x.r)}<b>${esc(x.name)}</b><small>${fmt(x.pts)}</small><span class="col"><i>${x.r}</i></span></div>` : '<div class="pod empty"></div>').join('');
+    const rest = top.slice(3).map((x, i) => `<div class="rrow${x.me ? ' me' : ''}" style="--i:${i}"><span class="pl">${x.r}</span>${avatar(x.name, x.r)}<b>${esc(x.name)}</b><small>Sv ${x.level}</small><span class="pt">${fmt(x.pts)}</span></div>`).join('');
+    const mine = data.rank > 50 ? `<div class="rrow me pinned"><span class="pl">${data.rank}</span>${avatar(prof.name, 0)}<b>${esc(prof.name)}</b><small>Sv ${myLevel()}</small><span class="pt">${fmt(pts)}</span></div>` : '';
+    body.innerHTML = `<div class="podium">${pod}</div><div class="rlist">${rest}</div>${mine}<p class="note sm">${data.total} oyuncu puan topladı${data.rank ? ` · sen ${data.rank}. sıradasın` : ''}.</p>`;
+  }
+  // Hafta değiştiyse geçen haftanın ödülünü göster
+  function weeklyCheck() {
+    if (!prof || !$('#overlay').hidden || $('#menu').hidden) return;
+    if (P.weekRoll(prof, Date.now())) store.set('okey.profile', prof);
+    const w = prof.weekPrev;
+    if (!w || w.claimed) return;
+    const n = P.weeklyReward(w.rank, w.pts);
+    sheet(`<div class="wkrew"><div class="chest" aria-hidden="true"><span>🎁</span></div><h2>Hafta bitti!</h2>
+      <p class="note">${w.rank ? `Geçen hafta <b>${w.rank}.</b> oldun` : 'Geçen hafta sıralamada yer aldın'} · ${fmt(w.pts)} puan</p>
+      <div class="tpz"><i class="coin" aria-hidden="true"></i><b>${fmt(n)}</b><small>çip ödül</small></div></div>`,
+    [['Ödülü al', 'gold', () => { const got = P.claimWeekly(prof); saveProfile(); fanfare(); banner(`Haftalık ödül: +${fmt(got)} çip`, 'cup'); }]], 'wksheet');
+  }
+  setInterval(() => {
+    if (!prof) return;
+    const left = dhm(P.weekLeft(Date.now()));
+    const rt = $('#rankTimer'); if (rt) rt.textContent = left;
+    const rl = $('#rkLeft'); if (rl) rl.textContent = left;
+  }, 1000);
+  $('#sheet').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-act="tpick"]');
+    if (b) tourneyConfirm(b.dataset.id);
+  });
 
   /* ---------- açılış ---------- */
   (function splash() {
