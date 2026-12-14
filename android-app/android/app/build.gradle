@@ -38,6 +38,8 @@ android {
     buildTypes {
         release {
             if (ksPath && file(ksPath).exists()) signingConfig signingConfigs.release
+            // Yalnızca açılış denemesi için: yayın paketini deneme anahtarıyla imzalar (emülatörde kurulabilsin)
+            if (System.getenv("RELEASE_DEBUG_SIGN") == "1") signingConfig signingConfigs.debug
             minifyEnabled true
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
         }
