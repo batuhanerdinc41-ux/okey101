@@ -1,4 +1,3 @@
-# Uygulamanın emülatörde açılıp açılmadığını dener, çökerse hata kaydını yazdırır.
 name: Acilis testi
 on:
   workflow_dispatch:
@@ -6,7 +5,11 @@ on:
 jobs:
   test:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        api: [30, 34, 36]
     defaults:
       run:
         working-directory: android-app
@@ -22,37 +25,30 @@ jobs:
         with:
           distribution: temurin
           java-version: 21
-      - name: Paketler
-        run: npm install
-      - name: Web dosyaları ve Capacitor
-        run: npm run sync
-      - name: Yayın ve deneme APK
-        run: cd android && chmod +x gradlew && ./gradlew assembleRelease assembleDebug --no-daemon
+      - run: npm install
+      - name: Testte WebView incelemesi açık
+        run: node -e "const f='capacitor.config.json',c=require('./'+f);c.android.webContentsDebuggingEnabled=true;require('fs').writeFileSync(f,JSON.stringify(c))"
+      - run: npm run sync
+      - run: cd android && chmod +x gradlew && ./gradlew assembleRelease --no-daemon
       - name: KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
-      - name: Emülatörde aç
+      - name: Emülatörde oyna
         uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: 35
+          api-level: ${{ matrix.api }}
           target: google_apis
           arch: x86_64
+          profile: pixel_6
           disable-animations: true
           working-directory: android-app
           script: |
-            ls android/app/build/outputs/apk/release/ android/app/build/outputs/apk/debug/
             adb install -r android/app/build/outputs/apk/release/app-release.apk
-            adb logcat -c
-            adb shell am start -W -n com.alaz.okey101/.MainActivity || true
-            sleep 30
-            echo "===== YAYIN APK: süreç ====="; adb shell pidof com.alaz.okey101 || echo "SURECYOK"
-            echo "===== YAYIN APK: hata kaydı ====="; adb logcat -d -b crash,main | grep -E "AndroidRuntime|FATAL|Exception|Caused by|at |okey101|Capacitor" | head -150 || true
-            adb uninstall com.alaz.okey101 || true
-            adb install -r android/app/build/outputs/apk/debug/app-debug.apk
-            adb logcat -c
-            adb shell am start -W -n com.alaz.okey101/.MainActivity || true
-            sleep 30
-            echo "===== DENEME APK: süreç ====="; adb shell pidof com.alaz.okey101 || echo "SURECYOK"
-            echo "===== DENEME APK: hata kaydı ====="; adb logcat -d -b crash,main | grep -E "AndroidRuntime|FATAL|Exception|Caused by|okey101|Capacitor" | head -80 || true
+            node test/oyna.js
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ekran-${{ matrix.api }}
+          path: android-app/shots
