@@ -13,10 +13,11 @@
   };
 
   let conn = null, snap = null, pendingRender = false;
-  let prof = null, reward = null, friendInfo = {}, friendsOpen = false;
+  let prof = null, reward = null, friendInfo = {}, friendsOpen = false, reqs = [], reqsSeen = 0;
   let rack = Array(SLOTS).fill(null), rackKey = '', selected = null, fresh = null, wantSlot = null;
   let lastEvent = 0, lastTurn = '', turnEnds = 0, shownResult = '', drag = null, toastTimer = null, audio = null;
   const bubbles = {};
+  const flying = new Set();   // uçuş animasyonu süren hediyeler (n numarası)
   // Tüm ekranlar yatay sahnede çizilir; telefon dik tutulsa bile sahne döner
   document.body.classList.add('playing');
   document.documentElement.classList.add('lock');
@@ -48,10 +49,10 @@
     };
   }
 
-  function localConn(name, saved, stake) {
+  function localConn(name, saved, sel) {
     const room = new Room({
       code: '',
-      options: saved ? saved.options : { turnTime: 0, rounds: 5, yardimli: homeMode(), stake: stake || 0 },
+      options: saved ? saved.options : { turnTime: 0, rounds: 5, yardimli: homeMode(), stake: (sel && sel.amt) || 0, table: sel ? sel.t : -1 },
       autoNext: 0,
       onChange: (r) => {
         const s = r.snapshot(0);
@@ -71,6 +72,7 @@
         if (cmd === 'start') return room.start(0);
         if (cmd === 'react') { room.react(0, data.emoji); return { ok: true }; }
         if (cmd === 'chat') { room.chat(0, data.text, data.channel); return { ok: true }; }
+        if (cmd === 'gift') return room.gift(0, data.to, data.id);
         if (cmd === 'autoAdd') return room.autoAdd(0);
         if (cmd === 'leave') { room.destroy(); store.del('okey.local'); }
         return { ok: true };
@@ -144,6 +146,16 @@
       root.setProperty('--tw', tw + 'px');
       root.setProperty('--rt', tw + 'px');
     }
+    // Istaka kendi kutusuna sığmalı: kaydırma çubuğu ya da yan düğmelerin altına taşma olmasın
+    const rw = $('#rackWrap'), rk = $('#rack');
+    if (rw && rk && rw.clientWidth > 0) {
+      const cs = getComputedStyle(rk);
+      const extra = (parseFloat(cs.paddingLeft) || 0) + (parseFloat(cs.paddingRight) || 0) + (parseFloat(cs.borderLeftWidth) || 0) + (parseFloat(cs.borderRightWidth) || 0)
+        + (parseFloat(cs.columnGap) || 0) * (COLS - 1);
+      const max = Math.max(16, Math.floor((rw.clientWidth - extra - 2) / COLS));
+      const cur = parseFloat(root.getPropertyValue('--tw')) || 36;
+      if (max < cur) { root.setProperty('--tw', max + 'px'); root.setProperty('--rt', max + 'px'); }
+    }
   }
 
   let lastVh = 0;
@@ -183,12 +195,23 @@
     syncRack();
     turnEnds = s.timeLeft ? Date.now() + s.timeLeft : 0;
 
+    const newGifts = [];
     for (const ev of s.events) {
       if (ev.n <= lastEvent) continue;
       if (ev.kind === 'react') {
         bubbles[ev.seat] = { text: ev.text, emoji: true, until: Date.now() + 2500 };
         setTimeout(() => snap && snap.game && renderPlayers(), 2600);
       } else if (ev.kind === 'penalty' || ev.kind === 'big') toast(ev.text);
+      else if (ev.kind === 'discard') { if (!ev.at || Date.now() - ev.at < 4000) clack(); }
+      else if (ev.kind === 'gift') {
+        if (!ev.at || Date.now() - ev.at < 4000) {
+          flying.add(ev.n); newGifts.push(ev);
+          if (ev.to === g.me && ev.seat !== g.me) {
+            const gf = P.GIFTS.find((x) => x.id === ev.gift);
+            toast(`${snap.seats[ev.seat] ? snap.seats[ev.seat].name : 'Biri'} sana ${gf ? gf.name.toLowerCase() : 'hediye'} gönderdi ${gf ? gf.icon : ''}`);
+          }
+        }
+      }
       lastEvent = ev.n;
     }
     const turnKey = `${s.round}:${g.turnNo}`;
@@ -197,10 +220,16 @@
 
     if (drag) pendingRender = true;
     else { try { renderGame(); } catch (err) { console.error('render', err); } }
+    for (const ev of newGifts) setTimeout(() => { try { flyGift(ev); } catch (err) { flying.delete(ev.n); console.error('gift', err); } }, 30);
 
     const rk = `${s.code}:${s.round}:${s.status}`;
     if (s.status === 'playing') { reward = null; if (shownResult) { shownResult = ''; closeSheet(); } }
-    else if (shownResult !== rk) { shownResult = rk; settleRound(); setTimeout(showResult, 600); }
+    else if (shownResult !== rk) {
+      shownResult = rk; settleRound();
+      const fin = s.status === 'matchEnd';
+      if (fin) { try { celebrate(s); } catch (err) { console.error('fx', err); } }
+      setTimeout(showResult, fin ? 4300 : 600);
+    }
   }
 
   /* ---------- ıstaka ---------- */
@@ -342,8 +371,16 @@
       el.innerHTML = `${avatar(s && s.name, seat)}<b>${esc(s ? s.name : '—')}${s && !s.connected ? ' ⚠' : ''}${mate ? '<em class="mate">Eş</em>' : ''}</b>
         <small class="st"><span>${state}</span><span class="pts">${snap.totals[seat]}p${pen}</span></small>
         <span class="minirack" aria-hidden="true"><i>ALAZ</i></span><span class="timer"><i></i></span>
-        ${b && b.until > Date.now() ? `<span class="bubble${b.emoji ? ' emoji' : ''}">${esc(b.text)}</span>` : ''}`;
+        ${giftsHtml(seat)}${b && b.until > Date.now() ? `<span class="bubble${b.emoji ? ' emoji' : ''}">${esc(b.text)}</span>` : ''}`;
     }
+  }
+  function giftsHtml(seat) {
+    const list = (snap.gifts && snap.gifts[seat]) || [];
+    const out = list.filter((x) => !flying.has(x.n)).map((x) => {
+      const gf = P.GIFTS.find((y) => y.id === x.id);
+      return gf ? `<i title="${esc(gf.name)}">${gf.icon}</i>` : '';
+    }).join('');
+    return out ? `<span class="gifts">${out}</span>` : '';
   }
 
   function renderPile(sel, seat, hot, attrs = '') {
@@ -375,7 +412,7 @@
     const mySeat = snap.seats[g.me];
     $('#roundInfo').classList.toggle('turn', myTurn);
     $('#roundInfo').innerHTML = `${avatar(mySeat && mySeat.name, g.me)}<b>${esc(mySeat ? mySeat.name : 'Sen')}</b>
-      <small>${snap.totals[g.me]}p${me.penalty && g.phase === 'playing' ? ` <span style="color:#ff9d8a">+${me.penalty}</span>` : ''} · El ${snap.round}/${snap.options.rounds}${snap.code ? ` · #${snap.code}` : ''}</small>`;
+      <small>${snap.totals[g.me]}p${me.penalty && g.phase === 'playing' ? ` <span style="color:#ff9d8a">+${me.penalty}</span>` : ''} · El ${snap.round}/${snap.options.rounds}${snap.code ? ` · #${snap.code}` : ''}</small>${giftsHtml(g.me)}`;
     const o = snap.options;
     $('#badges').innerHTML = [
       [o.esli ? 'Eşli' : 'Tekli', ''],
@@ -396,14 +433,22 @@
     }
     ticker.textContent = hint;
 
+    const zoneOfSeat = (m) => {
+      if (m.type !== 'pair' || g.players[m.owner].opened !== 'series') return m.owner;
+      for (let k = 1; k < 4; k++) { const sx = (m.owner + k) % 4; if (g.players[sx].opened === 'pairs') return sx; }
+      return m.owner;
+    };
     const meldHtml = (m) => {
       const can = snap.options.yardimli && canPlay && me.opened && selected !== null && E.tryAdd(m, selected, g.okey);
       const tiles = m.tiles.map((x) =>
         E.isWild(x.id, g.okey) ? '<span class="tile back okeyback" aria-label="Okey (kapalı)"></span>' : tileHtml(x.id)).join('');
-      return `<div class="meld ${m.type}${can ? ' can' : ''}" data-drop="meld" data-meld="${m.id}">${tiles}</div>`;
+      const guest = m.owner !== zoneOfSeat(m) ? ` guest" title="${esc(snap.seats[m.owner] ? snap.seats[m.owner].name : '')} işledi` : '';
+      return `<div class="meld ${m.type}${can ? ' can' : ''}${guest}" data-drop="meld" data-meld="${m.id}">${tiles}</div>`;
     };
+    // Seri açanın işlediği çiftler, çift açan oyuncunun bölümünde gösterilir
+    const zoneOf = zoneOfSeat;
     $('#melds').innerHTML = [['zL', 3], ['zM', 0], ['zT', 2], ['zR', 1]].map(([cls, k]) => {
-      const seat = relSeat(k), list = g.melds.filter((m) => m.owner === seat);
+      const seat = relSeat(k), list = g.melds.filter((m) => zoneOf(m) === seat);
       const name = k === 0 ? 'Senin perlerin' : esc(snap.seats[seat] ? snap.seats[seat].name : '');
       return `<div class="zone ${cls}${list.length ? '' : ' empty'}"><small>${name}</small><div class="zlist">${list.map(meldHtml).join('')}</div></div>`;
     }).join('');
@@ -587,7 +632,6 @@
     });
     arrange(sets, rest);
     renderGame();
-    toast(`Seri dizildi: ${best.value} puan`);
   };
   $('#sortPairs').onclick = () => {
     const pairs = Bot.findPairs(snap.game.hand, snap.game.okey);
@@ -648,7 +692,7 @@
     const buttons = [['Masayı gör', '', () => toast('Sonuçlar ☰ menüsünde')]];
     if (done) {
       if (host) buttons.push(['Yeni maç', 'gold', () => {
-        const err = snap.options.stake ? P.stakeError(prof, snap.options.stake) : '';
+        const err = snap.options.stake ? P.stakeError(prof, snap.options.stake, snap.options.table) : '';
         if (err) return toast(err);
         send('start');
       }]);
@@ -801,19 +845,36 @@
       return `<div class="${cls}"><b>${esc(s.name)}</b><small>${i + 1}. koltuk · ${st}</small>${team}</div>`;
     }).join('');
     $('#oRounds').value = o.rounds; $('#oTime').value = o.turnTime;
-    $('#oStake').value = String(o.stake || 0);
+    $('#oStake').value = String(o.stake ? (o.table >= 0 ? o.table + 1 : (P.STAKES.indexOf(P.tierFor(o.stake)) + 1)) : 0);
+    paintFee(o);
     $('#oKat').checked = o.katlamali; $('#oEs').checked = o.esli; $('#oMode').value = o.yardimli ? '1' : '0';
     $('#opts').disabled = !host;
     $('#startBtn').hidden = !host;
     $('#lobbyNote').textContent = host ? 'Boş koltuklara bot oturur. Arkadaşların sonradan gelirse botun yerine geçer.' : 'Masa sahibinin başlatması bekleniyor…';
-    const st = P.stakeOf(o.stake);
+    const st = o.stake ? P.tierFor(o.stake, o.table) : null;
     $('#lobbyCode').dataset.table = st ? st.name : 'Serbest masa';
   }
+  // Masa sahibi, masanın sınırları içinde giriş ücretini kendi seçer
+  function paintFee(o) {
+    const row = $('#oFeeRow');
+    const t = o.stake ? P.tierFor(o.stake, o.table) : null;
+    row.hidden = !t;
+    if (!t) return;
+    const host = snap.me === snap.host;
+    const top = host ? P.feeMax(t, prof ? prof.chips : t.entry) : o.stake;
+    const r = $('#oFee');
+    r.min = t.entry; r.max = Math.max(top, o.stake); r.step = t.step; r.value = o.stake;
+    r.disabled = !host || r.max === r.min;
+    $('#oFeeVal').textContent = `${fmt(o.stake)} çip · havuz ${fmt(o.stake * 4)}`;
+  }
+  $('#oFee').addEventListener('input', () => { $('#oFeeVal').textContent = `${fmt(Number($('#oFee').value))} çip · havuz ${fmt(Number($('#oFee').value) * 4)}`; });
   $('#opts').onchange = () => {
-    const stake = Number($('#oStake').value);
-    const err = stake ? P.stakeError(prof, stake) : '';
+    const ti = Number($('#oStake').value) - 1, T = P.STAKES[ti];
+    let stake = 0;
+    if (T) stake = P.clampStake(T, snap.options.table === ti ? Number($('#oFee').value) || snap.options.stake : T.entry);
+    const err = stake ? P.stakeError(prof, stake, ti) : '';
     if (err) { toast(err); return renderLobby(); }
-    send('options', { options: { stake, rounds: Number($('#oRounds').value), turnTime: Number($('#oTime').value), katlamali: $('#oKat').checked, esli: $('#oEs').checked, yardimli: $('#oMode').value === '1' } });
+    send('options', { options: { stake, table: T ? ti : -1, rounds: Number($('#oRounds').value), turnTime: Number($('#oTime').value), katlamali: $('#oKat').checked, esli: $('#oEs').checked, yardimli: $('#oMode').value === '1' } });
   };
   $('#startBtn').onclick = () => send('start');
   $('#seats').addEventListener('click', (e) => {
@@ -859,7 +920,7 @@
     $('#meBtn').innerHTML = `${avatar(prof.name, 0)}<span class="who"><b>${esc(prof.name)}</b><span class="xpbar"><i style="width:${Math.round(li.pct * 100)}%"></i></span><small>${li.title} · ${li.into}/${li.need} XP</small></span><span class="lvbadge" aria-label="Seviye ${li.level}">${li.level}</span>`;
     $('#chipsNum').textContent = fmt(prof.chips);
     $('#dailyDot').hidden = !P.dailyStatus(prof, Date.now()).ready;
-    $('#friendDot').hidden = !Object.values(friendInfo).some((f) => f && f.room);
+    $('#friendDot').hidden = !(reqs.length || Object.values(friendInfo).some((f) => f && f.room));
     $('#modeClassic').classList.toggle('resume', !!store.get('okey.local'));
     tickWheel();
   }
@@ -997,13 +1058,13 @@
     if (!prof) return false;
     const stake = (s.options && s.options.stake) || 0;
     if (s.status === 'lobby') {
-      const err = stake && !prof.activeMatch ? P.stakeError(prof, stake) : '';
+      const err = stake && !prof.activeMatch ? P.stakeError(prof, stake, s.options.table) : '';
       if (!err) return false;
       send('leave'); goHome(); toast(err);
       return true;
     }
     if (stake && s.status === 'playing' && s.round === 1 && !prof.activeMatch) {
-      const err = P.stakeError(prof, stake);
+      const err = P.stakeError(prof, stake, s.options.table);
       if (err) { send('leave'); goHome(); toast(err); return true; }   // yeni maçta çipi/seviyesi tutmayan oturamaz
       const paid = P.beginMatch(prof, stake, s.code);
       saveProfile();
@@ -1051,31 +1112,59 @@
 
   /* masa seçimi */
   const stakeSel = () => {
-    const s = store.get('okey.stake'), b = P.bestStake(prof);
-    if (s === 0) return 0;
-    if (s && P.stakeOf(s) && !P.stakeError(prof, s)) return s;
-    return b ? b.entry : 0;
+    let s = store.get('okey.stake');
+    if (typeof s === 'number') { const t = s ? P.tierFor(s) : null; s = s === 0 ? { t: -1, amt: 0 } : t ? { t: P.STAKES.indexOf(t), amt: s } : null; }
+    if (s && s.t === -1) return { t: -1, amt: 0 };
+    if (s && P.STAKES[s.t]) {
+      const amt = P.clampStake(P.STAKES[s.t], s.amt);
+      if (!P.stakeError(prof, amt, s.t)) return { t: s.t, amt };
+    }
+    const b = P.bestStake(prof);
+    return b ? { t: P.STAKES.indexOf(b), amt: b.entry } : { t: -1, amt: 0 };
   };
   function renderSetup() {
     if (!prof) return;
     const sel = stakeSel(), best = P.bestStake(prof);
     $('#stakeHint').textContent = `Çipin ${fmt(prof.chips)} · Seviye ${myLevel()} · ` + (best ? `Sana uygun: ${best.name}` : 'Şimdilik Serbest masa uygun');
-    const free = `<button type="button" class="stake t0${sel === 0 ? ' on' : ''}" data-stake="0"><b>Serbest masa</b><span class="fee">Çipsiz</span><small class="rng">Antrenman</small><small class="lv">Çip kazanılmaz, kaybedilmez</small><span class="tag ok">Açık</span></button>`;
+    const free = `<button type="button" class="stake t0${sel.t === -1 ? ' on' : ''}" data-stake="-1"><b>Serbest masa</b><span class="fee">Çipsiz</span><small class="rng">Antrenman</small><small class="lv">Çip kazanılmaz, kaybedilmez</small><span class="tag ok">Açık</span></button>`;
     $('#stakes').innerHTML = free + P.STAKES.map((s, i) => {
-      const st = P.stakeStatus(prof, s.entry);
-      const tag = st.ok ? (best && best.entry === s.entry ? 'Sana uygun' : 'Açık')
+      const st = P.stakeStatus(prof, s.entry, i);
+      const tag = st.ok ? (best === s ? 'Sana uygun' : 'Açık')
         : st.kind === 'level' ? `🔒 ${s.minLevel}. seviye` : st.kind === 'low' ? 'Çipin yetersiz' : 'Fazla iyisin';
       const range = s.max === null ? `${fmt(s.entry)} ve üzeri` : `${fmt(s.entry)} – ${fmt(s.max)}`;
-      return `<button type="button" class="stake t${i + 1}${s.entry === sel ? ' on' : ''}${st.ok ? '' : ' locked ' + st.kind}" data-stake="${s.entry}"><b>${s.name}</b><span class="fee"><i class="coin sm" aria-hidden="true"></i>${fmt(s.entry)}</span><small class="rng">${range}</small><small class="lv">Seviye ${s.levels}</small><span class="tag ${st.ok ? 'ok' : st.kind}">${tag}</span></button>`;
+      const shown = sel.t === i ? sel.amt : s.entry;
+      return `<button type="button" class="stake t${i + 1}${sel.t === i ? ' on' : ''}${st.ok ? '' : ' locked ' + st.kind}" data-stake="${i}"><b>${s.name}</b><span class="fee"><i class="coin sm" aria-hidden="true"></i>${fmt(shown)}</span><small class="rng">${range}</small><small class="lv">Seviye ${s.levels}</small><span class="tag ${st.ok ? 'ok' : st.kind}">${tag}</span></button>`;
     }).join('');
+    // Giriş ücretini seçilen masanın sınırları içinde seç
+    const box = $('#feeBox'), T = P.STAKES[sel.t];
+    box.hidden = !T;
+    if (T) {
+      const top = P.feeMax(T, prof.chips), r = $('#feeRange');
+      r.min = T.entry; r.max = top; r.step = T.step; r.value = sel.amt; r.disabled = top <= T.entry;
+      $('#feeVal').textContent = fmt(sel.amt);
+      $('#feeNote').textContent = `Havuz ${fmt(sel.amt * 4)} çip · ${T.name} sınırı ${T.max === null ? fmt(T.entry) + '+' : fmt(T.entry) + ' – ' + fmt(T.max)}`;
+    }
     $('#resume').hidden = !store.get('okey.local');
   }
   $('#stakes').addEventListener('click', (e) => {
     const b = e.target.closest('[data-stake]');
     if (!b) return;
-    const v = Number(b.dataset.stake), err = v ? P.stakeError(prof, v) : '';
+    const i = Number(b.dataset.stake), T = P.STAKES[i];
+    const err = T ? P.stakeError(prof, T.entry, i) : '';
     if (err) return toast(err);
-    store.set('okey.stake', v);
+    const cur = stakeSel();
+    store.set('okey.stake', T ? { t: i, amt: cur.t === i ? cur.amt : T.entry } : { t: -1, amt: 0 });
+    renderSetup();
+  });
+  $('#feeRange').addEventListener('input', () => {
+    const v = Number($('#feeRange').value);
+    $('#feeVal').textContent = fmt(v);
+    $('#feeNote').textContent = `Havuz ${fmt(v * 4)} çip`;
+  });
+  $('#feeRange').addEventListener('change', () => {
+    const cur = stakeSel(), T = P.STAKES[cur.t];
+    if (!T) return;
+    store.set('okey.stake', { t: cur.t, amt: P.clampStake(T, Number($('#feeRange').value)) });
     renderSetup();
   });
   const openSetup = () => show('setup');
@@ -1095,21 +1184,21 @@
     connect(r.code, r.token);
   }
   $('#create').onclick = async () => {
-    const stake = stakeSel();
+    const sel = stakeSel();
     $('#create').disabled = true;
-    const r = await post('api/create', { name: myName(), options: { yardimli: homeMode(), stake } });
+    const r = await post('api/create', { name: myName(), options: { yardimli: homeMode(), stake: sel.amt, table: sel.t } });
     $('#create').disabled = false;
     if (r.error) return toast(r.error);
     connect(r.code, r.token);
   };
   $('#joinForm').onsubmit = (e) => { e.preventDefault(); joinCode($('#code').value); };
   $('#practice').onclick = () => {
-    const stake = stakeSel();
+    const sel = stakeSel();
     const start = () => {
       if (prof.activeMatch) P.abandonMatch(prof);
       saveProfile();
       store.del('okey.local'); store.del('okey.rack');
-      localConn(myName(), null, stake);
+      localConn(myName(), null, sel);
     };
     if (store.get('okey.local')) confirmSheet('Yarım kalan oyun silinip yenisi başlasın mı? Ödediğin giriş ücreti yanar.', 'Yeni oyun', start);
     else start();
@@ -1141,7 +1230,7 @@
   function dailySheet() {
     const d = P.dailyStatus(prof, Date.now());
     const cur = Math.min(7, d.ready ? d.streak : prof.streak);
-    const days = [0, 1, 2, 3, 4, 5, 6].map((i) => `<div class="day${i + 1 === cur ? ' now' : ''}${i + 1 < cur || (!d.ready && i + 1 === cur) ? ' done' : ''}"><small>${i + 1}. gün</small><b>${fmt(1000 + 250 * i)}</b></div>`).join('');
+    const days = [0, 1, 2, 3, 4, 5, 6].map((i) => `<div class="day${i + 1 === cur ? ' now' : ''}${i + 1 < cur || (!d.ready && i + 1 === cur) ? ' done' : ''}"><small>${i + 1}. gün</small><b>${fmt(P.dailyReward(i + 1))}</b></div>`).join('');
     const buttons = d.ready
       ? [['Kapat', '', null], [`Al: +${fmt(d.reward)} çip`, 'gold', () => { const n = P.claimDaily(prof, Date.now()); saveProfile(); toast(`+${fmt(n)} çip kazandın`); }]]
       : [['Kapat', 'gold', null]];
@@ -1163,8 +1252,9 @@
   function paintFriends() {
     const box = $('#friendList');
     if (!box) return;
-    if (!prof.friends.length) { box.innerHTML = '<p class="note">Henüz arkadaşın yok. Kodunu paylaş ya da arkadaşının kodunu yaz.</p>'; return; }
-    box.innerHTML = prof.friends.map((f) => {
+    const rq = reqs.map((f) => `<div class="fr req"><span class="avw">${avatar(f.name, 2)}</span><span class="fn"><b>${esc(f.name)}</b><small>${f.level ? 'Seviye ' + f.level + ' · ' : ''}arkadaşlık isteği</small></span><button type="button" class="btn small gold" data-act="acc" data-uid="${esc(f.uid)}">Kabul</button><button type="button" class="btn small" data-act="rej" data-uid="${esc(f.uid)}">Reddet</button></div>`).join('');
+    if (!prof.friends.length && !reqs.length) { box.innerHTML = '<p class="note">Henüz arkadaşın yok. Kodunu paylaş ya da arkadaşının kodunu yaz.</p>'; return; }
+    box.innerHTML = (reqs.length ? `<p class="note req-title">Gelen istekler (${reqs.length})</p>${rq}` : '') + prof.friends.map((f) => {
       const i = friendInfo[f.uid] || {};
       const st = i.room ? 'Masada, katılabilirsin' : i.on ? 'Çevrimiçi' : 'Çevrimdışı';
       return `<div class="fr"><span class="avw">${avatar(i.name || f.name, 1)}<s class="${i.on ? 'on' : ''}"></s></span><span class="fn"><b>${esc(i.name || f.name)}</b><small>${i.level ? 'Seviye ' + i.level + ' · ' : ''}${st}</small></span>${i.room ? `<button type="button" class="btn small gold" data-act="join" data-code="${i.room}">Katıl</button>` : ''}<button type="button" class="x" data-act="rm" data-uid="${esc(f.uid)}" aria-label="Arkadaşı sil">✕</button></div>`;
@@ -1193,6 +1283,8 @@
       else copyText(t, 'Davet metni kopyalandı');
     } else if (a === 'rm') { P.removeFriend(prof, b.dataset.uid); saveProfile(); paintFriends(); }
     else if (a === 'join') { closeSheet(); joinCode(b.dataset.code); }
+    else if (a === 'acc' || a === 'rej') respondFriend(b.dataset.uid, a === 'acc');
+    else if (a === 'gift') sendGift(b.dataset.to, b.dataset.id);
   });
   $('#sheet').addEventListener('submit', async (e) => {
     if (e.target.id !== 'fAdd') return;
@@ -1201,18 +1293,34 @@
     if (!target) return;
     const r = await post('api/friend/add', { uid: prof.uid, name: prof.name, level: myLevel(), target });
     if (r.error) return toast(r.error);
-    toast(P.addFriend(prof, r.friend) ? `${r.friend.name} arkadaş eklendi` : 'Zaten arkadaşsınız');
-    saveProfile();
+    if (r.friend) { toast(P.addFriend(prof, r.friend) ? `${r.friend.name} arkadaş eklendi` : 'Zaten arkadaşsınız'); saveProfile(); }
+    else if (r.already) toast('Zaten arkadaşsınız');
+    else toast(`${r.name || 'Oyuncu'} adlı oyuncuya istek gönderildi. Kabul edince arkadaş olursunuz.`);
     $('#fCode').value = '';
     presence();
   });
+  async function respondFriend(uid, ok) {
+    const f = reqs.find((x) => x.uid === uid);
+    if (!f) return;
+    const r = await post('api/friend/respond', { uid: prof.uid, name: prof.name, level: myLevel(), target: uid, accept: ok });
+    if (r && r.error) return toast(r.error);
+    reqs = reqs.filter((x) => x.uid !== uid);
+    reqsSeen = reqs.length;
+    if (ok && P.addFriend(prof, f)) { saveProfile(); toast(`${f.name} arkadaş eklendi`); }
+    else toast(ok ? 'Zaten arkadaşsınız' : 'İstek reddedildi');
+    paintFriends();
+    presence();
+  }
   async function presence() {
     if (OFFLINE || !prof) return;
     const r = await post('api/presence', { uid: prof.uid, name: prof.name, level: myLevel(), code: conn && conn.online && snap && snap.code ? snap.code : '', friends: prof.friends.map((f) => f.uid) });
     if (!r || r.error) return;
     friendInfo = r.friends || {};
     let added = false;
-    for (const f of r.inbox || []) if (P.addFriend(prof, f)) { added = true; toast(`${f.name} seni arkadaş ekledi`); }
+    for (const f of r.accepted || []) if (P.addFriend(prof, f)) { added = true; toast(`${f.name} arkadaşlık isteğini kabul etti`); }
+    reqs = (r.requests || []).filter((q) => !prof.friends.some((f) => f.uid === q.uid));
+    if (reqs.length > reqsSeen) toast(`${reqs[reqs.length - 1].name} sana arkadaşlık isteği gönderdi`);
+    reqsSeen = reqs.length;
     if (added) saveProfile(); else renderMenu();
     if (friendsOpen) paintFriends();
   }
@@ -1239,8 +1347,144 @@
     o.stop(audio.currentTime + 0.25);
   }
 
+  // Taş atma sesi: kısa tok bir "tak"
+  function clack() {
+    if (!audio) return;
+    try {
+      const t = audio.currentTime, len = Math.floor(audio.sampleRate * 0.05);
+      const buf = audio.createBuffer(1, len, audio.sampleRate), d = buf.getChannelData(0);
+      for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3);
+      const src = audio.createBufferSource(), f = audio.createBiquadFilter(), gn = audio.createGain();
+      src.buffer = buf; f.type = 'bandpass'; f.frequency.value = 1700; f.Q.value = 0.9; gn.gain.value = 0.8;
+      src.connect(f).connect(gn).connect(audio.destination); src.start(t);
+      const o = audio.createOscillator(), og = audio.createGain();
+      o.type = 'triangle'; o.frequency.setValueAtTime(230, t); o.frequency.exponentialRampToValueAtTime(90, t + 0.09);
+      og.gain.setValueAtTime(0.22, t); og.gain.exponentialRampToValueAtTime(0.001, t + 0.11);
+      o.connect(og).connect(audio.destination); o.start(t); o.stop(t + 0.12);
+    } catch {}
+  }
+  function chime() {
+    if (!audio) return;
+    try {
+      [880, 1320].forEach((fr, i) => {
+        const t = audio.currentTime + i * 0.09, o = audio.createOscillator(), gn = audio.createGain();
+        o.frequency.value = fr; gn.gain.setValueAtTime(0.07, t); gn.gain.exponentialRampToValueAtTime(0.001, t + 0.3);
+        o.connect(gn).connect(audio.destination); o.start(t); o.stop(t + 0.32);
+      });
+    } catch {}
+  }
+
+  /* ---------- hediyeler ---------- */
+  $('#stage').addEventListener('click', (e) => {
+    const p = e.target.closest('.player[data-seat]');
+    if (!p || !snap || !snap.game || drag || !$('#overlay').hidden) return;
+    giftSheet(Number(p.dataset.seat));
+  });
+  function giftSheet(seat) {
+    const s = snap.seats[seat];
+    if (!s || seat === snap.game.me || !prof) return;
+    const cells = P.GIFTS.map((g) => `<button type="button" class="pgift${prof.chips < g.price ? ' off' : ''}" data-act="gift" data-to="${seat}" data-id="${g.id}"><em class="gi">${g.icon}</em><b>${g.name}</b><small><i class="coin sm" aria-hidden="true"></i>${fmt(g.price)}</small></button>`).join('');
+    sheet(`<h2>${esc(s.name)} için hediye</h2><div class="gifts-grid">${cells}</div>
+      <p class="note">Çipin: ${fmt(prof.chips)}. Hediye oyuncunun yanında oyun bitene kadar durur.</p>`, [['Kapat', '', null]]);
+  }
+  async function sendGift(to, id) {
+    const g = P.GIFTS.find((x) => x.id === id);
+    if (!g || !prof) return;
+    if (prof.chips < g.price) return toast('Çipin yetmiyor.');
+    closeSheet();
+    const r = await send('gift', { to: Number(to), id });
+    if (r && r.ok) { prof.chips = Math.max(0, prof.chips - (r.price || g.price)); saveProfile(); }
+  }
+  // Sahne koordinatları: dik tutulan telefonda sahne döndürülmüş durur
+  function toLocal(px, py) {
+    const r = $('#stage').getBoundingClientRect();
+    return document.body.classList.contains('rot') ? [py - r.top, r.right - px] : [px - r.left, py - r.top];
+  }
+  function plateEl(seat) {
+    const g = snap.game;
+    return seat === g.me ? $('#roundInfo') : document.querySelector(`.player[data-seat="${seat}"]`);
+  }
+  function flyGift(ev) {
+    const gf = P.GIFTS.find((x) => x.id === ev.gift);
+    const a = plateEl(ev.seat), b = plateEl(ev.to);
+    const done = () => { flying.delete(ev.n); if (snap && snap.game) { try { renderPlayers(); renderGame(); } catch {} } };
+    if (!gf || !a || !b || (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches)) return done();
+    const ra = a.getBoundingClientRect(), rb = b.getBoundingClientRect();
+    const [x1, y1] = toLocal(ra.left + ra.width / 2, ra.top + ra.height / 2);
+    const [x2, y2] = toLocal(rb.left + rb.width / 2, rb.top + rb.height + 8);
+    const el = document.createElement('div');
+    el.className = 'flygift'; el.textContent = gf.icon;
+    $('#stage').appendChild(el);
+    const mx = (x1 + x2) / 2, my = Math.min(y1, y2) - 46;
+    const anim = el.animate([
+      { transform: `translate(${x1}px,${y1}px) scale(.5)`, opacity: 0 },
+      { transform: `translate(${x1}px,${y1}px) scale(1.4)`, opacity: 1, offset: 0.18 },
+      { transform: `translate(${mx}px,${my}px) scale(1.6)`, opacity: 1, offset: 0.55 },
+      { transform: `translate(${x2}px,${y2}px) scale(1)`, opacity: 1 },
+    ], { duration: 1200, easing: 'ease-in-out', fill: 'forwards' });
+    anim.onfinish = () => { el.remove(); chime(); done(); };
+    anim.oncancel = () => { el.remove(); done(); };
+  }
+
+  /* ---------- kazanma kutlaması ---------- */
+  let fxRaf = 0, fxTimer = 0;
+  function celebrate(s) {
+    const t = s.totals, names = (list) => list.map((i) => (s.seats[i] ? s.seats[i].name : '—'));
+    let winSeats;
+    if (s.options.esli) {
+      const a = t[0] + t[2], b = t[1] + t[3];
+      winSeats = a === b ? [] : a < b ? [0, 2] : [1, 3];
+    } else {
+      const best = Math.min(...t);
+      winSeats = t.map((v, i) => (v === best ? i : -1)).filter((i) => i >= 0);
+      if (winSeats.length === 4) winSeats = [];
+    }
+    const win = $('#win'), cv = $('#fx');
+    if (!winSeats.length) {
+      win.innerHTML = '<div class="win-card"><h2>Berabere!</h2><p class="names">İyi mücadeleydi</p></div>';
+      win.hidden = false; clearTimeout(fxTimer); fxTimer = setTimeout(() => { win.hidden = true; }, 3800);
+      return;
+    }
+    const mine = winSeats.includes(s.game.me);
+    win.innerHTML = `<div class="win-card"><div class="trophy">🏆</div><h2>Tebrikler!</h2><p class="names">${names(winSeats).map(esc).join(' &amp; ')}</p><small>${mine ? (winSeats.length > 1 ? 'Maçı kazandınız' : 'Maçı kazandın') : s.options.esli ? 'Kazanan takım' : 'Maçın galibi'}</small></div>`;
+    win.hidden = false;
+    clearTimeout(fxTimer); fxTimer = setTimeout(() => { win.hidden = true; }, 4200);
+    if (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const W = Math.max(200, $('#stage').clientWidth), H = Math.max(120, $('#stage').clientHeight);
+    cv.width = W; cv.height = H; cv.hidden = false;
+    const ctx = cv.getContext('2d'), parts = [], colors = ['#ffd36b', '#ff6b5b', '#4fd1a1', '#6fb7ff', '#ff9bd5', '#ffffff'];
+    const burst = () => {
+      const cx = W * (0.15 + Math.random() * 0.7), cy = H * (0.15 + Math.random() * 0.4), col = colors[(Math.random() * colors.length) | 0];
+      for (let i = 0; i < 46; i++) {
+        const an = (i / 46) * Math.PI * 2 + Math.random() * 0.2, sp = 1.6 + Math.random() * 3.2;
+        parts.push({ x: cx, y: cy, vx: Math.cos(an) * sp, vy: Math.sin(an) * sp, life: 1, col });
+      }
+    };
+    const t0 = performance.now();
+    let last = 0, nextBurst = 0;
+    cancelAnimationFrame(fxRaf);
+    const frame = (now) => {
+      const el = now - t0;
+      if (el > nextBurst && el < 4200) { burst(); nextBurst = el + 380 + Math.random() * 260; }
+      ctx.globalCompositeOperation = 'destination-out'; ctx.fillStyle = 'rgba(0,0,0,.22)'; ctx.fillRect(0, 0, W, H);
+      ctx.globalCompositeOperation = 'lighter';
+      for (let i = parts.length - 1; i >= 0; i--) {
+        const p = parts[i];
+        p.x += p.vx; p.y += p.vy; p.vy += 0.045; p.vx *= 0.992; p.life -= 0.011;
+        if (p.life <= 0) { parts.splice(i, 1); continue; }
+        ctx.globalAlpha = Math.max(0, p.life); ctx.fillStyle = p.col;
+        ctx.beginPath(); ctx.arc(p.x, p.y, 2.2, 0, 7); ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+      last = now;
+      if (el < 6200 || parts.length) fxRaf = requestAnimationFrame(frame);
+      else { cv.hidden = true; ctx.clearRect(0, 0, W, H); }
+    };
+    fxRaf = requestAnimationFrame(frame);
+  }
+
   /* ---------- açılış ---------- */
-  $('#oStake').innerHTML = '<option value="0">Serbest (çipsiz)</option>' + P.STAKES.map((s) => `<option value="${s.entry}">${s.name} · ${fmt(s.entry)} çip</option>`).join('');
+  $('#oStake').innerHTML = '<option value="0">Serbest (çipsiz)</option>' + P.STAKES.map((s, i) => `<option value="${i + 1}">${s.name} · ${fmt(s.entry)}${s.max === null ? '+' : ' – ' + fmt(s.max)} çip</option>`).join('');
   (function touchIcon() {
     const img = $('#logoImg');
     const make = () => {

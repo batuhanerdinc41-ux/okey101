@@ -68,6 +68,11 @@
     <div id="stakes"></div>
   </div>
   <div class="col side">
+    <div id="feeBox" class="fee-box" hidden>
+      <div class="fee-top"><span>Giriş ücreti</span><b id="feeVal"></b></div>
+      <input id="feeRange" type="range" aria-label="Giriş ücreti">
+      <small id="feeNote"></small>
+    </div>
     <div class="mode" role="radiogroup" aria-label="Oyun modu">
       <span>Mod</span>
       <label><input type="radio" name="homeMode" value="1" checked> Yardımlı</label>
@@ -97,6 +102,7 @@
   <div class="col">
     <fieldset id="opts">
       <label class="wide">Masa<select id="oStake"><option value="0">Serbest (çipsiz)</option></select></label>
+      <label class="wide" id="oFeeRow" hidden>Giriş ücreti<input type="range" id="oFee" aria-label="Giriş ücreti"><small id="oFeeVal"></small></label>
       <label class="wide">Oyun modu<select id="oMode"><option value="1">Yardımlı</option><option value="0">Yardımsız</option></select></label>
       <label>El sayısı<select id="oRounds"><option>1</option><option>3</option><option selected>5</option><option>7</option><option>9</option><option>11</option></select></label>
       <label>Hamle süresi<select id="oTime"><option value="0">Sınırsız</option><option value="30">30 sn</option><option value="45">45 sn</option><option value="60" selected>60 sn</option><option value="90">90 sn</option><option value="120">120 sn</option></select></label>
@@ -175,6 +181,8 @@
   </div>
   <div id="overlay" hidden><div id="sheet" role="dialog" aria-modal="true"></div></div>
   <div id="toast" role="status" hidden></div>
+  <canvas id="fx" hidden></canvas>
+  <div id="win" hidden></div>
 </div>
 <!--/APP-->
 <script src="engine.js"></script>

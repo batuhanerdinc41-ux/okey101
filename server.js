@@ -79,7 +79,8 @@ function readBody(req) {
 const GOOGLE_ID = process.env.GOOGLE_CLIENT_ID || '';
 const users = new Map();    // uid -> { uid, fc, name, level, seen, code, friends:Set }
 const fcIndex = new Map();  // 'ABCD-EFGH' -> uid
-const inbox = new Map();    // uid -> [{ uid, name, fc }]
+const requests = new Map(); // uid -> bekleyen arkadaşlık istekleri [{ uid, name, fc, level }]
+const accepted = new Map(); // uid -> kabul edilen istekler (istek atana bildirilir)
 
 function touchUser(b) {
   const uid = String(b.uid || '');
@@ -124,6 +125,7 @@ function command(room, seat, body) {
     case 'options': return room.setOptions(seat, body.options || {});
     case 'react': room.react(seat, body.emoji); return { ok: true };
     case 'chat': room.chat(seat, body.text, body.channel); return { ok: true };
+    case 'gift': return room.gift(seat, body.to, body.id);
     case 'sit': return room.sit(seat, body.seat);
     case 'autoAdd': return room.autoAdd(seat);
     case 'leave': room.leave(seat); return { ok: true };
@@ -175,9 +177,9 @@ async function handle(req, res) {
         const room = f.code && rooms.get(f.code);
         out[fid] = { on: Date.now() - f.seen < 45000, name: f.name, level: f.level, room: room && room.humans().length < 4 ? f.code : '' };
       }
-      const mail = inbox.get(u.uid) || [];
-      inbox.delete(u.uid);
-      return json(res, 200, { friends: out, inbox: mail });
+      const got = accepted.get(u.uid) || [];
+      accepted.delete(u.uid);
+      return json(res, 200, { friends: out, requests: requests.get(u.uid) || [], accepted: got });
     }
     if (url.pathname === '/api/friend/add') {
       const me = touchUser(body);
@@ -186,12 +188,43 @@ async function handle(req, res) {
       const target = n.length === 8 ? users.get(fcIndex.get(n.slice(0, 4) + '-' + n.slice(4))) : null;
       if (!target) return json(res, 404, { error: 'Bu kodla oyuncu bulunamadı. Arkadaşın uygulamayı bir kez açmış olmalı.' });
       if (target.uid === me.uid) return json(res, 400, { error: 'Bu senin kendi kodun.' });
-      me.friends.add(target.uid);
-      target.friends.add(me.uid);
-      const list = inbox.get(target.uid) || [];
-      if (!list.some((x) => x.uid === me.uid) && list.length < 50) list.push({ uid: me.uid, name: me.name, fc: me.fc });
-      inbox.set(target.uid, list);
-      return json(res, 200, { ok: true, friend: { uid: target.uid, name: target.name, fc: target.fc, level: target.level } });
+      if (me.friends.has(target.uid) && target.friends.has(me.uid)) return json(res, 200, { ok: true, already: true, name: target.name });
+      const mine = requests.get(me.uid) || [];
+      const back = mine.findIndex((x) => x.uid === target.uid);
+      if (back >= 0) {   // karşı taraf zaten istek atmışsa direkt arkadaş olunur
+        mine.splice(back, 1);
+        requests.set(me.uid, mine);
+        me.friends.add(target.uid); target.friends.add(me.uid);
+        const got = accepted.get(target.uid) || [];
+        got.push({ uid: me.uid, name: me.name, fc: me.fc, level: me.level });
+        accepted.set(target.uid, got.slice(-30));
+        return json(res, 200, { ok: true, friend: { uid: target.uid, name: target.name, fc: target.fc, level: target.level } });
+      }
+      const list = requests.get(target.uid) || [];
+      if (!list.some((x) => x.uid === me.uid)) {
+        if (list.length >= 30) return json(res, 429, { error: 'Bu oyuncunun istek kutusu dolu.' });
+        list.push({ uid: me.uid, name: me.name, fc: me.fc, level: me.level });
+        requests.set(target.uid, list);
+      }
+      return json(res, 200, { ok: true, pending: true, name: target.name });
+    }
+    if (url.pathname === '/api/friend/respond') {
+      const me = touchUser(body);
+      if (!me) return json(res, 400, { error: 'Geçersiz oyuncu.' });
+      const list = requests.get(me.uid) || [];
+      const k = list.findIndex((x) => x.uid === String(body.target));
+      if (k < 0) return json(res, 200, { ok: true });
+      const [req] = list.splice(k, 1);
+      requests.set(me.uid, list);
+      if (body.accept) {
+        const other = users.get(req.uid);
+        me.friends.add(req.uid);
+        if (other) other.friends.add(me.uid);
+        const got = accepted.get(req.uid) || [];
+        got.push({ uid: me.uid, name: me.name, fc: me.fc, level: me.level });
+        accepted.set(req.uid, got.slice(-30));
+      }
+      return json(res, 200, { ok: true });
     }
     if (url.pathname === '/api/auth/google') {
       if (!GOOGLE_ID) return json(res, 503, { error: 'Google girişi bu sunucuda henüz açık değil.' });
@@ -251,7 +284,7 @@ setInterval(() => {
       rooms.delete(code);
     }
   for (const [uid, u] of users)
-    if (Date.now() - u.seen > 24 * 3600 * 1000) { users.delete(uid); if (fcIndex.get(u.fc) === uid) fcIndex.delete(u.fc); inbox.delete(uid); }
+    if (Date.now() - u.seen > 24 * 3600 * 1000) { users.delete(uid); if (fcIndex.get(u.fc) === uid) fcIndex.delete(u.fc); requests.delete(uid); accepted.delete(uid); }
 }, 600000).unref();
 
 server.listen(PORT, () => {

@@ -6,6 +6,7 @@
   const E = node ? require('./engine.js') : root.Okey;
   const Bot = node ? require('./bot.js') : root.OkeyBot;
 
+  const prof = () => (node ? require('./profile.js') : root.OkeyProfile);
   const BOT_NAMES = ['Ayşe', 'Mehmet', 'Zeynep', 'Kemal'];
   const clean = (name) => String(name || '').replace(/[<>&"'\\\u0000-\u001f]/g, '').trim().slice(0, 14) || 'Oyuncu';
 
@@ -27,6 +28,7 @@
       this.events = [];
       this.chatLog = [];
       this.chatSeq = 0;
+      this.gifts = [[], [], [], []];
       this.seq = 0;
       this.timer = null;
       this.turnKey = '';
@@ -42,8 +44,19 @@
         katlamali: !!o.katlamali,
         esli: !!o.esli,
         yardimli: o.yardimli === undefined ? true : !!o.yardimli,
-        stake: pick(Number(o.stake), [0, 2500, 3500, 50000, 200000, 1500000], 0),
+        ...this.sanitizeStake(o),
       };
+    }
+
+    // Giriş ücreti: masa sahibi seçilen masanın sınırları içinde istediği tutarı seçer
+    sanitizeStake(o) {
+      const P = prof();
+      const amount = Number(o.stake) || 0;
+      if (!P || amount <= 0) return { stake: 0, table: -1 };
+      let t = P.tierFor(amount, Number(o.table));
+      if (!t) t = P.STAKES[Number(o.table)] || P.STAKES.slice().reverse().find((x) => amount >= x.entry) || null;   // aralık dışı: masanın sınırına çek
+      if (!t) return { stake: 0, table: -1 };
+      return { stake: P.clampStake(t, amount), table: P.STAKES.indexOf(t) };
     }
 
     get status() { return this.game ? (this.matchOver ? 'matchEnd' : this.game.phase) : 'lobby'; }
@@ -51,8 +64,8 @@
     humans() { return this.seats.filter((s) => s && !s.bot); }
     seatOf(token) { return this.seats.findIndex((s) => s && !s.bot && s.token === token); }
 
-    log(seat, text, kind) {
-      this.events.push({ n: ++this.seq, seat, text, kind: kind || 'info' });
+    log(seat, text, kind, extra) {
+      this.events.push(Object.assign({ n: ++this.seq, seat, text, kind: kind || 'info', at: Date.now() }, extra || {}));
       if (this.events.length > 8) this.events.shift();
     }
 
@@ -150,6 +163,7 @@
       this.round = 0;
       this.totals = [0, 0, 0, 0];
       this.history = [];
+      this.gifts = [[], [], [], []];
       this.firstStarter = Math.floor(this.rng() * 4);
       this.deal();
       return { ok: true };
@@ -228,6 +242,24 @@
       this.changed();
     }
 
+    // Hediye: fiyatı gönderenin telefonunda düşer; alanın yanında oyun bitene kadar durur
+    gift(seat, to, id) {
+      const P = prof();
+      const g = P && P.GIFTS.find((x) => x.id === id);
+      to = Number(to);
+      const s = this.seats[seat];
+      if (!g || !s || !(to >= 0 && to < 4) || to === seat || !this.seats[to]) return { ok: false, error: 'Geçersiz hediye.' };
+      const now = Date.now();
+      if (now - (s.lastGift || 0) < 1200) return { ok: false, error: 'Hediyeler arasında biraz bekle.' };
+      s.lastGift = now;
+      const n = this.seq + 1;
+      this.gifts[to].push({ id: g.id, from: seat, n });
+      if (this.gifts[to].length > 5) this.gifts[to].shift();
+      this.log(seat, `${s.name} → ${this.seats[to].name}: ${g.name}`, 'gift', { to, gift: g.id });
+      this.changed();
+      return { ok: true, price: g.price };
+    }
+
     changed() {
       this.touched = Date.now();
       this.schedule();
@@ -288,6 +320,7 @@
         totals: this.totals,
         history: this.history,
         events: this.events,
+        gifts: this.gifts,
         chat: this.chatLog.filter((m) => m.ch !== 'team' || m.team === seat % 2),
         timeLeft: this.deadline && this.game && this.game.phase === 'playing' ? Math.max(0, this.deadline - Date.now()) : 0,
         game: this.game ? E.view(this.game, seat) : null,

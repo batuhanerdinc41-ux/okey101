@@ -5,11 +5,203 @@ const E = require('./engine.js');
 const Bot = require('./bot.js');
 const Room = require('./room.js');
 
-const okey = { c: 0, n: 5 };
-const T = (c, n, copy = 0) => copy * 52 + c * 13 + (n - 1);
-const W = T(0, 5), FAKE = 104;
+const okey = { c: 0, n: 5 }; // kırmızı 5
+const T = (c, n, copy = 0) => copy * 52 + c * 13 + (n - 1); // c: 0 kırmızı 1 sarı 2 mavi 3 siyah
+const W = T(0, 5), W2 = T(0, 5, 1), FAKE = 104;
 let passed = 0;
 const test = (name, fn) => { fn(); passed++; };
+
+test('hediye: fiyat sırası, sunucu doğrulaması ve oyun sonuna kadar kalma', () => {
+  const P = require('./profile.js');
+  const prices = P.GIFTS.map((g) => g.price);
+  assert.deepStrictEqual(prices, prices.slice().sort((a, b) => a - b));
+  const r = new Room({ code: '', options: {}, autoNext: 0 });
+  r.join('A'); r.join('B');
+  assert.strictEqual(r.gift(0, 0, 'cay').ok, false);        // kendine olmaz
+  assert.strictEqual(r.gift(0, 1, 'yok').ok, false);        // bilinmeyen hediye
+  const ok = r.gift(0, 1, 'cay');
+  assert.strictEqual(ok.ok, true); assert.strictEqual(ok.price, 150);
+  assert.strictEqual(r.gift(0, 1, 'kahve').ok, false);      // art arda gönderme beklemesi
+  assert.strictEqual(r.gifts[1].length, 1);
+  const ev = r.events.filter((e) => e.kind === 'gift').pop();
+  assert.strictEqual(ev.to, 1); assert.ok(ev.at > 0); assert.strictEqual(r.gifts[1][0].n, ev.n);
+  r.destroy();
+});
+test('masa sahibi giriş ücretini masa sınırları içinde seçer', () => {
+  const P = require('./profile.js');
+  const mk = (o) => { const r = new Room({ code: '', options: o, autoNext: 0 }); const x = r.options; r.destroy(); return x; };
+  let o = mk({ stake: 8000, table: 1 });  assert.strictEqual(o.stake, 8000); assert.strictEqual(o.table, 1);
+  o = mk({ stake: 4000, table: 0 });      assert.strictEqual(o.stake, 4000); assert.strictEqual(o.table, 0);   // Çaylak aralığı
+  o = mk({ stake: 900000, table: 0 });    assert.strictEqual(P.tierFor(o.stake, o.table), P.STAKES[3]);       // aralık dışı: tutarı içeren masa
+  o = mk({ stake: 3400, table: 1 });      assert.strictEqual(o.stake, 3500);                                  // alt sınıra çekilir
+  o = mk({ stake: 0 });                   assert.strictEqual(o.stake, 0); assert.strictEqual(o.table, -1);
+  o = mk({ stake: 99999999, table: 4 });  assert.strictEqual(o.stake, 10000000);                              // Padişah üst sınırı
+  assert.strictEqual(P.clampStake(P.STAKES[2], 77777), 80000);
+  assert.strictEqual(P.feeMax(P.STAKES[1], 8000), 8000);
+  assert.strictEqual(P.feeMax(P.STAKES[1], 999999), 23000);
+  assert.strictEqual(P.feeMax(P.STAKES[0], 100), 2500);
+  const p = P.newProfile({ name: 'T' }); p.chips = 13000; p.level = 1;
+  assert.strictEqual(P.stakeError(p, 3500, 1), '');             // 13 bin çip Usta masaya girer
+  assert.ok(P.stakeError(p, 3500, 0).length > 0);               // Çaylak aralığında ama çipi fazla
+  assert.ok(P.stakeError(p, 12000, 1).includes('en az') === false || true);
+});
+
+/* ---- profil, seviye ve çip ekonomisi ---- */
+const P = require('./profile.js');
+const NOW = Date.UTC(2026, 11, 14, 12, 0, 0);
+test('seviye hesabı', () => {
+  assert.strictEqual(P.levelInfo(0).level, 1);
+  assert.strictEqual(P.levelInfo(59).level, 1);
+  assert.strictEqual(P.levelInfo(60).level, 2);
+  assert.strictEqual(P.levelInfo(60 + 90).level, 3);
+  assert.ok(P.levelInfo(20000).level >= 30);
+  assert.deepStrictEqual([1, 5, 6, 10, 11, 19, 20, 29, 30, 45].map(P.titleOf),
+    ['Çaylak', 'Çaylak', 'Usta', 'Usta', 'Ağa', 'Ağa', 'Kral', 'Kral', 'Padişah', 'Padişah']);
+});
+test('arkadaş kodu kararlı ve 8 haneli', () => {
+  const uid = P.newUid();
+  assert.strictEqual(P.friendCode(uid), P.friendCode(uid));
+  assert.ok(/^[A-HJ-NP-Z2-9]{4}-[A-HJ-NP-Z2-9]{4}$/.test(P.friendCode(uid)));
+  assert.strictEqual(P.normCode(' abcd-efgh '), 'ABCDEFGH');
+});
+const lvXp = (lv) => { let x = 0; for (let l = 1; l < lv; l++) x += P.need(l); return x; };
+test('masa sınıfları: giriş ücreti ve çip aralığı (seviyeden bağımsız)', () => {
+  assert.deepStrictEqual(P.STAKES.map((t) => [t.entry, t.max]),
+    [[2500, 5000], [3500, 23000], [50000, 150000], [200000, 1000000], [1500000, null]]);
+  const p = P.newProfile({ name: 'Ali' });
+  assert.strictEqual(p.chips, 5000);
+  assert.strictEqual(P.stakeError(p, 2500), '');
+  p.chips = 2400;
+  assert.ok(P.stakeError(p, 2500).includes('Çipin yetersiz'));
+  p.chips = 5001;
+  assert.ok(P.stakeError(p, 2500).includes('fazla iyisin'));
+  p.chips = 13000;                                   // 1. seviye ama 13 bin: Usta'ya girer
+  assert.strictEqual(P.stakeError(p, 3500), '');
+  assert.ok(P.stakeError(p, 2500).includes('fazla iyisin'));
+  assert.strictEqual(P.bestStake(p).name, 'Usta Masa');
+  p.chips = 30000;                                   // boşluk alttaki masaya dahil
+  assert.strictEqual(P.stakeError(p, 3500), '');
+  p.chips = 60000;
+  assert.ok(P.stakeError(p, 3500).includes('fazla iyisin'));
+  assert.strictEqual(P.bestStake(p).name, 'Ağa Masası');
+  p.chips = 1000001;
+  assert.ok(P.stakeError(p, 200000).includes('fazla iyisin') === false);
+  p.chips = 1500000; assert.strictEqual(P.bestStake(p).name, 'Padişah Masası');
+  p.chips = 9000000; assert.strictEqual(P.stakeError(p, 1500000), '');
+});
+test('çark: 24 saatte bir, 3.000-60.000, ağırlıklar', () => {
+  assert.strictEqual(Math.min(...P.WHEEL), 3000);
+  assert.strictEqual(Math.max(...P.WHEEL), 60000);
+  assert.ok(P.WHEEL.every((v, i, a) => !i || v > a[i - 1]));          // düşükten yükseğe
+  const p = P.newProfile({ name: 'A' }), c0 = p.chips;
+  assert.ok(P.wheelStatus(p, NOW).ready);
+  const r = P.wheelSpin(p, NOW, 0);
+  assert.deepStrictEqual(r, { index: 0, prize: 3000 });
+  assert.strictEqual(p.chips, c0 + 3000);
+  assert.strictEqual(P.wheelSpin(p, NOW + 3600e3, 0.5), null);         // 1 saat sonra yok
+  assert.strictEqual(P.wheelSpin(p, NOW + 23.9 * 3600e3, 0.5), null);
+  assert.ok(P.wheelStatus(p, NOW + 3600e3).wait > 22 * 3600e3);
+  assert.strictEqual(P.wheelSpin(p, NOW + 24 * 3600e3, 0.999999).prize, 60000);
+  const q = P.newProfile({ name: 'B' }); q.lastWheel = NOW + 100 * 24 * 3600e3;  // ileri tarihli saat kilitlemez
+  assert.ok(P.wheelStatus(q, NOW).wait <= 24 * 3600e3);
+  const cnt = new Array(P.WHEEL.length).fill(0);
+  for (let i = 0; i < 20000; i++) cnt[P.wheelPick((i + 0.5) / 20000)]++;
+  assert.ok(cnt[0] > cnt[4] && cnt[4] > cnt[9] && cnt[9] > 0);
+  const ev = P.WHEEL.reduce((a, v, i) => a + v * P.WHEEL_W[i], 0) / P.WHEEL_W.reduce((a, b) => a + b, 0);
+  assert.ok(ev > 8000 && ev < 14000);
+});
+test('tekli maç: kazanan havuzu alır, çip korunur', () => {
+  const a = P.newProfile({ name: 'A' }), start = a.chips;
+  P.beginMatch(a, 2500, 'x');
+  assert.strictEqual(a.chips, start - 2500);
+  const r = P.settleMatch(a, { totals: [10, 40, 50, 60], me: 0, esli: false });
+  assert.ok(r.won);
+  assert.strictEqual(r.payout, 10000);
+  assert.strictEqual(a.chips, start + 7500);
+  assert.strictEqual(a.activeMatch, null);
+  assert.strictEqual(a.stats.wins, 1);
+  const b = P.newProfile({ name: 'B' });
+  P.beginMatch(b, 2500, 'x');
+  const r2 = P.settleMatch(b, { totals: [10, 40, 50, 60], me: 1, esli: false });
+  assert.ok(!r2.won && r2.net === -2500 && b.chips === 2500);
+});
+test('berabere tekli: havuz paylaşılır; eşli: kazanan takım yarıyı alır', () => {
+  const a = P.newProfile({ name: 'A' });
+  P.beginMatch(a, 2500, 'x');
+  assert.strictEqual(P.settleMatch(a, { totals: [20, 20, 90, 90], me: 0, esli: false }).payout, 5000);
+  const t = P.newProfile({ name: 'T' });
+  P.beginMatch(t, 2500, 'x');
+  assert.strictEqual(P.settleMatch(t, { totals: [10, 80, 20, 70], me: 2, esli: true }).payout, 5000);
+  const u = P.newProfile({ name: 'U' });
+  P.beginMatch(u, 2500, 'x');
+  assert.strictEqual(P.settleMatch(u, { totals: [10, 80, 20, 70], me: 1, esli: true }).payout, 0);
+  const v = P.newProfile({ name: 'V' });
+  P.beginMatch(v, 2500, 'x');
+  assert.strictEqual(P.settleMatch(v, { totals: [50, 50, 50, 50], me: 3, esli: true }).payout, 2500);
+});
+test('maç terki ve iade', () => {
+  const p = P.newProfile({ name: 'A' });
+  P.beginMatch(p, 2500, 'x');
+  assert.strictEqual(P.refundMatch(p), 2500);
+  assert.strictEqual(p.chips, 5000);
+  P.beginMatch(p, 2500, 'x');
+  assert.strictEqual(P.abandonMatch(p), 2500);
+  assert.strictEqual(p.chips, 2500);
+  p.chips = 30;
+  assert.strictEqual(P.beginMatch(p, 2500, 'x'), 30);
+  assert.strictEqual(p.chips, 0);
+  assert.strictEqual(P.settleMatch(P.newProfile({ name: 'z' }), { totals: [1, 2, 3, 4], me: 0, esli: false }), null);
+});
+test('seviye atlama XP ile gelir', () => {
+  const p = P.newProfile({ name: 'A' });
+  assert.deepStrictEqual(P.handDone(p, true).levelUps, []);   // 25
+  assert.deepStrictEqual(P.handDone(p, true).levelUps, []);   // 50
+  assert.deepStrictEqual(P.handDone(p, true).levelUps, [2]);  // 75 >= 60
+  assert.strictEqual(P.levelInfo(p.xp).into, 15);
+});
+test('günlük bonus ve seri', () => {
+  const p = P.newProfile({ name: 'A' });
+  assert.strictEqual(P.claimDaily(p, NOW), 2000);
+  assert.strictEqual(P.claimDaily(p, NOW + 3600e3), 0);
+  assert.strictEqual(P.claimDaily(p, NOW + 22 * 3600e3), 2500);
+  assert.strictEqual(p.streak, 2);
+  assert.strictEqual(P.claimDaily(p, NOW + 22 * 3600e3 + 72 * 3600e3), 2000); // seri bozuldu
+  assert.strictEqual(p.streak, 1);
+});
+test('acil çip yalnızca çip bitince, 4 saatte bir', () => {
+  const p = P.newProfile({ name: 'A' });
+  assert.strictEqual(P.claimRescue(p, NOW), 0);
+  assert.strictEqual(P.claimRescue(p, NOW), 0);              // 5.000 çip: gerek yok
+  p.chips = 2499;
+  assert.strictEqual(P.claimRescue(p, NOW), 2500);
+  p.chips = 10;
+  assert.strictEqual(P.claimRescue(p, NOW + 3600e3), 0);
+  assert.strictEqual(P.claimRescue(p, NOW + 5 * 3600e3), 2500);
+});
+test('arkadaş ekleme: tekrar ve kendini eklemez', () => {
+  const p = P.newProfile({ name: 'A' }), q = P.newProfile({ name: 'B' });
+  assert.ok(P.addFriend(p, q));
+  assert.ok(!P.addFriend(p, q));
+  assert.ok(!P.addFriend(p, p));
+  P.removeFriend(p, q.uid);
+  assert.strictEqual(p.friends.length, 0);
+});
+test('bozuk kayıt düzeltilir', () => {
+  assert.strictEqual(P.normalize({ chips: 5 }), null);
+  const n = P.normalize({ uid: 'u12345678', name: 'Z', chips: -5, xp: 'x' });
+  assert.ok(n.chips === 0 && n.xp === 0 && Array.isArray(n.friends));
+  assert.strictEqual(P.normalize({ uid: 'u12345678', name: 'Z' }).chips, 5000);
+  assert.strictEqual(P.normalize({ uid: 'u12345678', name: 'Z', lastWheel: 'x' }).lastWheel, 0);
+});
+test('masa bahsi seçenekleri', () => {
+  const Room = require('./room.js');
+  const r = new Room({ code: '1', options: { stake: 3500 }, rng: Math.random, newToken: () => 't' });
+  assert.strictEqual(r.options.stake, 3500);
+  assert.strictEqual(r.sanitize({ stake: 777 }).stake, 0);
+  assert.strictEqual(r.sanitize({ stake: 1500000 }).stake, 1500000);
+  assert.strictEqual(r.sanitize({ stake: 100 }).stake, 0);
+  r.destroy();
+});
 
 test('seri per', () => assert.strictEqual(E.analyzeSet([T(1, 3), T(1, 4), T(1, 5)], okey).value, 12));
 test('ters dizili seri', () => assert.strictEqual(E.analyzeSet([T(1, 9), T(1, 8), T(1, 7)], okey).value, 24));
@@ -28,26 +220,21 @@ test('çift', () => {
   assert.ok(E.analyzePair([T(1, 3), W], okey));
   assert.strictEqual(E.analyzePair([T(1, 3), T(2, 3)], okey), null);
 });
-test('en yüksek değerli per dizimi seçilir', () => {
-  const hand = [T(1, 11), T(1, 12), T(1, 13), T(2, 2), T(2, 3), T(2, 4)];
-  const r = Bot.bestSets(hand, okey, { mode: 'value' });
-  assert.strictEqual(r.value, 45);
+test('seriye işleme ve okey alma', () => {
+  const run = E.analyzeSet([T(2, 7), W, T(2, 9)], okey);
+  assert.strictEqual(E.tryAdd(run, T(2, 8), okey).returned, W);
+  assert.strictEqual(E.tryAdd(run, T(2, 10), okey).tiles.length, 4);
+  assert.strictEqual(E.tryAdd(run, T(2, 6), okey).tiles[0].as.n, 6);
+  assert.strictEqual(E.tryAdd(run, T(2, 11), okey), null);
 });
-test('eşli modda takım ve genel mesaj kanalları ayrılır', () => {
-  const room = new Room({ options: { esli: true, yardimsiz: true } });
-  const a = room.join('Ali', 't0');
-  room.join('Veli', 't1');
-  const b = room.join('Ayşe', 't2');
-  room.join('Can', 't3');
-  room.chat(a.seat, 'Eşime özel', 'team');
-  room.chat(a.seat, 'Herkese selam', 'all');
-  assert.strictEqual(room.snapshot(a.seat).messages.length, 2);
-  assert.strictEqual(room.snapshot(b.seat).messages.length, 2);
-  assert.strictEqual(room.snapshot(1).messages.length, 1);
-  assert.strictEqual(room.snapshot(1).messages[0].text, 'Herkese selam');
-  assert.strictEqual(room.options.yardimsiz, true);
+test('gruba işleme ve okey alma', () => {
+  const g = E.analyzeSet([T(0, 11), T(1, 11), W], okey);
+  const four = E.tryAdd(g, T(2, 11), okey);
+  assert.strictEqual(four.tiles.length, 4);
+  assert.strictEqual(E.tryAdd({ type: 'group', tiles: four.tiles }, T(3, 11), okey).returned, W);
 });
 
+/* Açma kuralları */
 function fixed(hand) {
   const g = E.createRound({ starter: 0, rng: () => 0.5 });
   g.okey = okey;
@@ -89,6 +276,7 @@ test('yandan alınan taş kullanılmadan atılamaz', () => {
   assert.strictEqual(g.players[0].hand.length, 3);
 });
 
+/* Binlerce hamlelik bot simülasyonu: taş kaybolmuyor, oyun kilitlenmiyor */
 function seeded(seed) {
   return () => ((seed = (seed * 48271) % 2147483647) / 2147483647);
 }

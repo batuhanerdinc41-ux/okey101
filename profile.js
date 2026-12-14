@@ -18,11 +18,22 @@
 
   // Masalar: giriş ücreti = aralığın alt sınırı. max: bu çipin üstündekiler "fazla iyi" sayılır (null = sınırsız).
   const STAKES = [
-    { entry: 2500, max: 5000, name: 'Çaylak Masa', minLevel: 1, levels: '1-5' },
-    { entry: 3500, max: 23000, name: 'Usta Masa', minLevel: 6, levels: '6-10' },
-    { entry: 50000, max: 150000, name: 'Ağa Masası', minLevel: 11, levels: '11-19' },
-    { entry: 200000, max: 1000000, name: 'Kral Masası', minLevel: 20, levels: '20-29' },
-    { entry: 1500000, max: null, name: 'Padişah Masası', minLevel: 30, levels: '30+' },
+    { entry: 2500, max: 5000, step: 500, name: 'Çaylak Masa', minLevel: 1, levels: '1-5' },
+    { entry: 3500, max: 23000, step: 500, name: 'Usta Masa', minLevel: 6, levels: '6-10' },
+    { entry: 50000, max: 150000, step: 5000, name: 'Ağa Masası', minLevel: 11, levels: '11-19' },
+    { entry: 200000, max: 1000000, step: 50000, name: 'Kral Masası', minLevel: 20, levels: '20-29' },
+    { entry: 1500000, max: null, cap: 10000000, step: 500000, name: 'Padişah Masası', minLevel: 30, levels: '30+' },
+  ];
+  // Hediyeler: değerine göre küçükten büyüğe. Çip göndereni düşer, alan oyuncunun yanında oyun bitene kadar durur.
+  const GIFTS = [
+    { id: 'simit', icon: '🥯', name: 'Simit', price: 100 },
+    { id: 'cay', icon: '🍵', name: 'Çay', price: 150 },
+    { id: 'limonata', icon: '🍋', name: 'Limonata', price: 250 },
+    { id: 'kahve', icon: '☕', name: 'Kahve', price: 350 },
+    { id: 'pasta', icon: '🍰', name: 'Pasta', price: 600 },
+    { id: 'nargile', icon: '💨', name: 'Nargile', price: 1000 },
+    { id: 'cicek', icon: '💐', name: 'Çiçek', price: 2000 },
+    { id: 'kupa', icon: '🏆', name: 'Kupa', price: 5000 },
   ];
   const TITLES = [[30, 'Padişah'], [20, 'Kral'], [11, 'Ağa'], [6, 'Usta'], [1, 'Çaylak']];
 
@@ -38,7 +49,22 @@
   }
   const titleOf = (level) => (TITLES.find((t) => level >= t[0]) || TITLES[TITLES.length - 1])[1];
 
-  const stakeOf = (entry) => STAKES.find((s) => s.entry === entry) || null;
+  const topOf = (s) => (s.max === null ? s.cap : s.max);
+  // Tutara göre masa. table verilirse ve tutar o masanın aralığındaysa o masa; yoksa tutarı içeren en yüksek masa.
+  function tierFor(amount, table) {
+    const t = Number.isInteger(table) ? STAKES[table] : null;
+    if (t && amount >= t.entry && amount <= topOf(t)) return t;
+    for (let i = STAKES.length - 1; i >= 0; i--) if (amount >= STAKES[i].entry && amount <= topOf(STAKES[i])) return STAKES[i];
+    return null;
+  }
+  const stakeOf = (amount) => tierFor(amount);
+  // Masa sahibinin seçtiği giriş ücretini masanın sınırlarına ve adımına oturtur
+  function clampStake(t, v) {
+    v = Math.min(topOf(t), Math.max(t.entry, Number(v) || t.entry));
+    return Math.min(topOf(t), t.entry + Math.round((v - t.entry) / t.step) * t.step);
+  }
+  // Oyuncunun çipiyle ödeyebileceği en yüksek giriş ücreti
+  const feeMax = (t, chips) => Math.max(t.entry, Math.min(topOf(t), t.entry + Math.floor(Math.max(0, chips - t.entry) / t.step) * t.step));
   const fmt = (n) => String(Math.round(n || 0)).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
 
   function rand(n) {
@@ -104,12 +130,12 @@
 
   // Bu masa bu oyuncuya uygun mu? kind: ok | level | low | high
   function effMax(s) { const nx = STAKES[STAKES.indexOf(s) + 1]; return s.max === null ? null : (nx ? Math.max(s.max, nx.entry - 1) : s.max); }
-  function check(p, s) {
+  function check(p, s, amount) {
     // Seviye girişi engellemez; çipin hangi aralıktaysa o masaya girilir.
     // Masalar arasındaki boşluk, alttaki masaya dahildir (yoksa oyuncu hiçbir masaya giremezdi).
     const i = STAKES.indexOf(s), nx = STAKES[i + 1];
     const top = s.max === null ? null : (nx ? Math.max(s.max, nx.entry - 1) : s.max);
-    if (p.chips < s.entry) return 'low';
+    if (p.chips < (amount || s.entry)) return 'low';
     if (top !== null && p.chips > top) return 'high';
     return 'ok';
   }
@@ -118,18 +144,18 @@
     for (let i = STAKES.length - 1; i >= 0; i--) if (check(p, STAKES[i]) === 'ok') return STAKES[i];
     return null;
   }
-  function stakeStatus(p, entry) {
-    const s = stakeOf(entry);
+  function stakeStatus(p, entry, table) {
+    const s = tierFor(entry, table);
     if (!s) return { ok: true, kind: 'ok', msg: '' };
-    const kind = check(p, s);
+    const kind = check(p, s, entry);
     const b = bestStake(p);
     const hint = b ? ` Sana uygun masa: ${b.name}.` : ' Şimdilik Serbest masada oyna.';
     const msg = kind === 'level' ? `${s.name} ${s.minLevel}. seviyede açılır.`
-      : kind === 'low' ? `Çipin yetersiz. ${s.name} için en az ${fmt(s.entry)} çip gerekir.` + hint
+      : kind === 'low' ? `Çipin yetersiz. ${s.name} için en az ${fmt(entry)} çip gerekir.` + hint
       : kind === 'high' ? `Burası için fazla iyisin. ${s.name} ${fmt(effMax(s))} çipe kadar.` + hint : '';
     return { ok: kind === 'ok', kind, msg };
   }
-  const stakeError = (p, entry) => stakeStatus(p, entry).msg;
+  const stakeError = (p, entry, table) => stakeStatus(p, entry, table).msg;
 
   /* ---- maç: giriş ücreti ve ödül ---- */
   function beginMatch(p, entry, key) {
@@ -187,10 +213,11 @@
   }
 
   /* ---- günlük bonus ve acil çip ---- */
+  const dailyReward = (streak) => 2000 + 500 * Math.min(Math.max(1, streak) - 1, 6); // 2.000 → 5.000
   function dailyStatus(p, now) {
     const wait = Math.max(0, (p.lastDaily || 0) + DAILY_GAP - now);
     const streak = p.lastDaily && now - p.lastDaily < DAILY_KEEP ? p.streak + 1 : 1;
-    return { ready: wait === 0, wait, streak, reward: 1000 + 250 * Math.min(streak - 1, 6) };
+    return { ready: wait === 0, wait, streak, reward: dailyReward(streak) };
   }
   function claimDaily(p, now) {
     const s = dailyStatus(p, now);
@@ -253,7 +280,7 @@
   }
 
   return {
-    START_CHIPS, RESCUE_BELOW, WHEEL, WHEEL_W, STAKES, TITLES, need, levelInfo, titleOf, stakeOf, fmt, friendCode, normCode, newUid, cleanName,
+    START_CHIPS, RESCUE_BELOW, WHEEL, WHEEL_W, STAKES, GIFTS, TITLES, tierFor, clampStake, feeMax, dailyReward, need, levelInfo, titleOf, stakeOf, fmt, friendCode, normCode, newUid, cleanName,
     newProfile, normalize, addXp, stakeStatus, stakeError, bestStake, wheelPick, wheelStatus, wheelSpin, beginMatch, refundMatch, abandonMatch, settleMatch, handDone,
     dailyStatus, claimDaily, rescueStatus, claimRescue, addFriend, removeFriend, duration,
   };
