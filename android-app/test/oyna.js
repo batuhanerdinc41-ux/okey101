@@ -40,7 +40,7 @@ async function tap(sel, name) {
   lc.stdout.on('data', (d) => { for (const l of String(d).split('\n')) if (/FATAL|AndroidRuntime.*(Exception|Caused|Process)|Fatal signal|DEBUG +\(.*(pid:|Cause|signal)|com\.alaz\.okey101.*(died|crash|ANR)|Process com\.alaz|has died|WIN DEATH|lowmemorykiller|renderer.*(crash|gone|killed)|ANR in/i.test(l)) console.log('KAYIT', l.slice(0, 300)); });
   console.log(sh(`adb shell am start -W -n ${PKG}/.MainActivity`));
   await sleep(20000);
-  console.log('SURUM', sh('adb shell getprop ro.build.version.sdk'), sh('adb shell dumpsys webviewupdate | grep -i "current webview"'));
+  console.log('CIHAZ', sh('adb devices').replace(/\n/g,' '), 'SURUM', sh('adb shell getprop ro.build.version.sdk'), sh('adb shell dumpsys webviewupdate | grep -i "current webview"'));
   if (!pid()) console.log('ACILISTA KAPANDI');
   else {
     await attach();
