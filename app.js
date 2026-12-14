@@ -131,6 +131,8 @@
     if (id === 'setup') renderSetup();
     if (id === 'login') initGoogle();
     document.body.dataset.screen = id;
+    const pg = $('#' + id);
+    if (pg) { pg.classList.remove('enter'); void pg.offsetWidth; pg.classList.add('enter'); }
     window.scrollTo(0, 0);
     layout();
   }
@@ -451,6 +453,7 @@
     const d = snap.game.discards[seat], el = $(sel);
     el.classList.toggle('hot', hot);
     el.innerHTML = d.top === null ? '' : tileHtml(d.top, '', attrs);
+    el.classList.toggle('vacant', d.top === null);
   }
 
   function renderGame() {
@@ -475,7 +478,7 @@
     $('#indicator').innerHTML = `${tileHtml(g.indicator)}<span>gösterge</span>`;
     const mySeat = snap.seats[g.me];
     $('#roundInfo').classList.toggle('turn', myTurn);
-    $('#roundInfo').innerHTML = `${avatar(mySeat && mySeat.name, g.me, mySeat && mySeat.pic)}<b>${esc(mySeat ? mySeat.name : 'Sen')}</b>
+    $('#roundInfo').innerHTML = `${avatar(mySeat && mySeat.name, g.me, myPic())}<b>${esc(mySeat ? mySeat.name : 'Sen')}</b>
       <small>${snap.totals[g.me]}p${me.penalty && g.phase === 'playing' ? ` <span style="color:#ff9d8a">+${me.penalty}</span>` : ''} · El ${snap.round}/${snap.options.rounds}${snap.code ? ` · #${snap.code}` : ''}</small>${giftsHtml(g.me)}`;
     const o = snap.options;
     $('#badges').innerHTML = [
@@ -741,6 +744,7 @@
       b.onclick = () => { closeSheet(); if (fn) fn(); };
       $('#sheet .buttons').appendChild(b);
     }
+    if ($('#overlay').hidden) { $('#sheet').classList.add('in'); }
     $('#overlay').hidden = false;
   }
   const closeSheet = () => { $('#overlay').hidden = true; friendsOpen = false; };
@@ -822,8 +826,8 @@
     if (conn && !conn.online) buttons.push(['Ara ver', '', () => { conn.close(); conn = null; rackKey = ''; lastEvent = 0; shownResult = ''; show('menu'); }]);
     const fee = prof && prof.activeMatch && snap.status !== 'matchEnd' ? ` ${P.fmt(prof.activeMatch.paid)} çip giriş ücretin yanar.` : '';
     const tour = snap.options.tourney && prof && prof.tourney && snap.status !== 'matchEnd' ? ' Turnuvadan çekilmiş sayılırsın, giriş ücreti iade edilmez.' : '';
-    buttons.splice(1, 0, [soundOn ? 'Sesi kapat 🔇' : 'Sesi aç 🔊', '', toggleSound]);
-    buttons.splice(2, 0, [musicOn ? 'Müziği kapat' : 'Müziği aç 🎵', '', toggleMusic]);
+    buttons.splice(1, 0, [soundOn ? 'Sesi kapat' : 'Sesi aç', '', toggleSound]);
+    buttons.splice(2, 0, [musicOn ? 'Müziği kapat' : 'Müziği aç', '', toggleMusic]);
     buttons.push(['Masadan kalk', 'red', () => confirmSheet((conn && conn.online ? 'Masadan kalkarsan yerine bot oynar.' : 'Bu oyun silinecek.') + fee + tour, 'Kalk', leave)]);
     const mode = [snap.options.hazard ? 'Hazard 101' : 'Klasik 101', snap.options.tourney ? 'Turnuva' : ''].filter(Boolean).join(' · ');
     sheet(`<h2>${mode}</h2>${snap.code ? `<p class="note">Masa kodu: <b>${snap.code}</b></p>` : ''}`, buttons);
@@ -831,13 +835,15 @@
   function showScores() {
     const n = (i) => esc(snap.seats[i] ? snap.seats[i].name : '—');
     const me = snap.game ? snap.game.me : snap.me;
-    const head = [0, 1, 2, 3].map((i) => `<th${i === me ? ' class="me"' : ''}>${n(i)}</th>`).join('');
+    const picOf = (i) => (i === me ? myPic() : snap.seats[i] ? snap.seats[i].pic : -1);
+    const head = [0, 1, 2, 3].map((i) => `<th${i === me ? ' class="me"' : ''}><span class="sh">${avatar(snap.seats[i] && snap.seats[i].name, i, picOf(i))}${n(i)}</span></th>`).join('');
     const rows = snap.history.map((r, k) => `<tr><td>${k + 1}. el</td>${r.map((v, i) => `<td${i === me ? ' class="me"' : ''}>${v}</td>`).join('')}</tr>`).join('')
       || '<tr><td colspan="5" class="note">Henüz biten el yok</td></tr>';
     const live = snap.game && snap.game.phase === 'playing'
       ? `<tr class="live"><td>${snap.round}. el (sürüyor)</td>${snap.game.players.map((p, i) => `<td${i === me ? ' class="me"' : ''}>${p.penalty ? '+' + p.penalty : '–'}</td>`).join('')}</tr>` : '';
     const best = Math.min(...snap.totals);
-    const tot = snap.totals.map((t, i) => `<td class="${i === me ? 'me ' : ''}${t === best ? 'lead' : ''}">${t}</td>`).join('');
+    const anyDone = snap.history.length > 0;
+    const tot = snap.totals.map((t, i) => `<td class="${i === me ? 'me ' : ''}${t === best ? 'lead' : ''}">${t === best && anyDone ? '<i class="crown" aria-label="Önde">♛</i>' : ''}${t}</td>`).join('');
     const teams = snap.options.esli
       ? `<p class="note">Takım A (${n(0)} &amp; ${n(2)}): <b>${snap.totals[0] + snap.totals[2]}</b> · Takım B (${n(1)} &amp; ${n(3)}): <b>${snap.totals[1] + snap.totals[3]}</b></p>` : '';
     sheet(`<h2>Skor tablosu</h2><div class="scroll"><table class="scores"><tr><th></th>${head}</tr>${rows}${live}<tr class="total"><td>Toplam</td>${tot}</tr></table></div>${teams}
@@ -1242,14 +1248,14 @@
     $('#setup').classList.toggle('hzmode', setupMode === 'hazard');
     const sel = stakeSel(), best = P.bestStake(prof);
     $('#stakeHint').textContent = `Çipin ${fmt(prof.chips)} · Seviye ${myLevel()} · ` + (best ? `Sana uygun: ${best.name}` : 'Şimdilik Serbest masa uygun');
-    const free = `<button type="button" class="stake t0${sel.t === -1 ? ' on' : ''}" data-stake="-1"><b>Serbest masa</b><span class="fee">Çipsiz</span><small class="rng">Antrenman</small><small class="lv">Çip kazanılmaz, kaybedilmez</small><span class="tag ok">Açık</span></button>`;
+    const free = `<button type="button" class="stake t0${sel.t === -1 ? ' on' : ''}" data-stake="-1">${emb(0)}<b>Serbest masa</b><span class="fee">Çipsiz</span><small class="rng">Antrenman</small><small class="lv">Çip kazanılmaz, kaybedilmez</small><span class="tag ok">Açık</span></button>`;
     $('#stakes').innerHTML = free + P.STAKES.map((s, i) => {
       const st = P.stakeStatus(prof, s.entry, i);
       const tag = st.ok ? (best === s ? 'Sana uygun' : 'Açık')
         : st.kind === 'level' ? `🔒 ${s.minLevel}. seviye` : st.kind === 'low' ? 'Çipin yetersiz' : 'Fazla iyisin';
       const range = s.max === null ? `${fmt(s.entry)} ve üzeri` : `${fmt(s.entry)} – ${fmt(s.max)}`;
       const shown = sel.t === i ? sel.amt : s.entry;
-      return `<button type="button" class="stake t${i + 1}${sel.t === i ? ' on' : ''}${st.ok ? '' : ' locked ' + st.kind}" data-stake="${i}"><b>${s.name}</b><span class="fee"><i class="coin sm" aria-hidden="true"></i>${fmt(shown)}</span><small class="rng">${range}</small><small class="lv">Seviye ${s.levels}</small><span class="tag ${st.ok ? 'ok' : st.kind}">${tag}</span></button>`;
+      return `<button type="button" class="stake t${i + 1}${sel.t === i ? ' on' : ''}${st.ok ? '' : ' locked ' + st.kind}" data-stake="${i}">${emb(i + 1)}<b>${s.name}</b><span class="fee"><i class="coin sm" aria-hidden="true"></i>${fmt(shown)}</span><small class="rng">${range}</small><small class="lv">Seviye ${s.levels}</small><span class="tag ${st.ok ? 'ok' : st.kind}">${tag}</span></button>`;
     }).join('');
     // Giriş ücretini seçilen masanın sınırları içinde seç
     const box = $('#feeBox'), T = P.STAKES[sel.t];
@@ -1332,13 +1338,22 @@
 
   /* profil, çipler, günlük bonus */
   const copyText = async (t, ok) => { try { await navigator.clipboard.writeText(t); toast(ok); } catch { toast('Kopyalanamadı. Kod: ' + t); } };
+  const STAKE_EMB = [
+    '<circle cx="20" cy="20" r="13"/><circle cx="20" cy="20" r="8"/><circle cx="20" cy="20" r="3" class="f"/>',
+    '<path d="M13 9h14c-1 4-4 6-4 11s3 7 3 11H14c0-4 3-6 3-11s-3-7-4-11z"/><path d="M8 33h24"/><path d="M15.5 22h9" class="w"/>',
+    '<path d="M20 6l4 8.5 9 1.2-6.6 6.3 1.7 9L20 26.6 11.9 31l1.7-9L7 15.7l9-1.2z"/>',
+    '<path d="M15 10h10l-3 5c6 2 9 7 9 12 0 5-4 7-11 7s-11-2-11-7c0-5 3-10 9-12z"/><path d="M16 15h8"/><path d="M20 20v9M17 22.5c0-1.5 6-1.5 6 0s-6 1.5-6 3 6 1.5 6 0" class="w"/>',
+    '<path d="M8 29l-2-15 8 6 6-10 6 10 8-6-2 15z"/><path d="M9 33h22"/><circle cx="20" cy="22" r="2" class="f"/>',
+    '<path d="M12 9h16l6 9-14 16L6 18z"/><path d="M6 18h28M16 9l-2 9 6 16 6-16-2-9"/>',
+  ];
+  const emb = (i) => `<svg class="emb" viewBox="0 0 40 40" aria-hidden="true">${STAKE_EMB[i]}</svg>`;
   function profileSheet() {
     const li = P.levelInfo(prof.xp), st = prof.stats;
     const rate = st.matches ? Math.round((st.wins / st.matches) * 100) : 0;
-    sheet(`<div class="pf-head"><span id="pfAv">${avatar(prof.name, 0, myPic())}</span><div><b>${esc(prof.name)}</b><small>${li.title} · Seviye ${li.level}${prof.provider === 'google' ? ' · Google' : ' · Misafir'}</small></div></div>
+    sheet(`<div class="pf-head"><button type="button" id="pfAv" class="pfav" aria-label="Profil resmini değiştir" aria-expanded="false" aria-controls="avPick">${avatar(prof.name, 0, myPic())}<span class="pfedit" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg></span></button><div><b>${esc(prof.name)}</b><small>${li.title} · Seviye ${li.level}${prof.provider === 'google' ? ' · Google' : ' · Misafir'}</small><small class="pfhint">Resmini değiştirmek için resmine dokun</small></div></div>
+      <div class="avpick" id="avPick" hidden><span class="avp-t">Bir profil resmi seç</span><div class="avp-grid" role="radiogroup" aria-label="Profil resmi">${picChoices()}</div></div>
       <div class="xpbar big"><i style="width:${Math.round(li.pct * 100)}%"></i></div><p class="note">${li.into}/${li.need} XP · sonraki seviyeye ${li.need - li.into} XP</p>
       <div class="stats"><div><b>${st.matches}</b><small>Maç</small></div><div><b>${st.wins}</b><small>Galibiyet</small></div><div><b>%${rate}</b><small>Başarı</small></div><div><b>${st.hands}</b><small>El</small></div><div><b>${st.cups || 0}</b><small>Kupa</small></div><div><b>${fmt(prof.week.pts)}</b><small>Hafta puanı</small></div></div>
-      <div class="avpick"><span class="avp-t">Profil resmi</span><div class="avp-grid" role="radiogroup" aria-label="Profil resmi">${picChoices()}</div></div>
       <label class="field"><span>Oyuncu adı</span><input id="pfName" maxlength="14" value="${esc(prof.name)}"></label>
       <p class="note">Arkadaş kodun: <b class="fc">${prof.fc}</b></p>`,
       [['Kapat', '', null], ['Kaydet', 'gold', () => { const n = P.cleanName($('#pfName').value); if (n) { prof.name = n; saveProfile(); toast('Adın güncellendi'); } }],
@@ -1347,10 +1362,18 @@
       prof.pic = P.cleanPic(Number(b.dataset.pic));
       saveProfile();
       for (const x of document.querySelectorAll('.avp-grid [data-pic]')) { const on = Number(x.dataset.pic) === prof.pic; x.classList.toggle('on', on); x.setAttribute('aria-checked', on); }
-      $('#pfAv').innerHTML = avatar(prof.name, 0, myPic());
+      $('#pfAv .av').outerHTML = avatar(prof.name, 0, myPic());
       presence();
       toast('Profil resmin güncellendi');
+      setTimeout(() => setPick(false), 220);
     };
+    const setPick = (open) => {
+      const p = $('#avPick'), b = $('#pfAv');
+      if (!p || !b) return;
+      p.hidden = !open; b.setAttribute('aria-expanded', String(open)); b.classList.toggle('open', open);
+      if (open) { const on = p.querySelector('.avp.on'); if (on) on.focus({ preventScroll: true }); if (p.scrollIntoView) p.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }
+    };
+    $('#pfAv').onclick = () => setPick($('#avPick').hidden);
   }
   function picChoices() {
     const cur = myPic();
