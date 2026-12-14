@@ -166,6 +166,7 @@ function forgetUser(uid) {
 
 // Gizlilik sayfası: iletişim e-postası Render'daki CONTACT_EMAIL ayarından gelir
 const CONTACT = /^[^\s@<>"']{1,64}@[^\s@<>"']{1,190}$/.test(String(process.env.CONTACT_EMAIL || '').trim()) ? String(process.env.CONTACT_EMAIL).trim() : '';
+const LEGAL = { '/gizlilik': 'gizlilik.html', '/privacy': 'gizlilik.html', '/gizlilik.html': 'gizlilik.html', '/kosullar': 'kosullar.html', '/terms': 'kosullar.html', '/kosullar.html': 'kosullar.html' };
 function privacyPage(html) {
   if (CONTACT) return html.split('{{EPOSTA}}').join(CONTACT);
   return html.replace(/<p data-contact>[\s\S]*?<\/p>\n?/g, '').replace('<h2>İletişim</h2>\n', '').replace('<h2>Contact</h2>\n', '');
@@ -380,8 +381,8 @@ async function handle(req, res) {
   if (req.method === 'GET' && url.pathname === '/api/config') return json(res, 200, { google: GOOGLE_ID, buy: accounts.buyReady() });
   if (url.pathname === '/healthz') return json(res, 200, { ok: true, rooms: rooms.size, accounts: accounts.info() });
 
-  if (req.method === 'GET' && (url.pathname === '/gizlilik' || url.pathname === '/privacy' || url.pathname === '/gizlilik.html')) {
-    return fs.readFile(path.join(__dirname, 'gizlilik.html'), 'utf8', (err, data) => {
+  if (req.method === 'GET' && LEGAL[url.pathname]) {
+    return fs.readFile(path.join(__dirname, LEGAL[url.pathname]), 'utf8', (err, data) => {
       if (err) { res.writeHead(404); return res.end(); }
       res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache' });
       res.end(privacyPage(data));

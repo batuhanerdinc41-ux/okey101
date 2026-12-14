@@ -881,14 +881,16 @@
   const confirmSheet = (text, yes, fn) => sheet(`<p>${esc(text)}</p>`, [['Vazgeç', '', null], [yes, 'red', fn]]);
 
   /* ---- gizlilik politikası oyunun içinde açılır, "Oyuna dön" ile kapanır */
-  function showPrivacy() {
+  function showPrivacy(src = 'gizlilik.html') {
     let el = $('#privacyView');
     if (!el) {
       el = document.createElement('div');
       el.id = 'privacyView';
-      el.innerHTML = '<iframe title="Gizlilik politikası" src="gizlilik.html"></iframe>';
+      el.innerHTML = '<iframe title="Yasal bilgiler"></iframe>';
       document.body.appendChild(el);
     }
+    const f = el.querySelector('iframe');
+    if (!f.src.endsWith(src)) f.src = src;
     el.hidden = false;
   }
   const hidePrivacy = () => { const el = $('#privacyView'); if (el) el.hidden = true; };
@@ -2549,6 +2551,7 @@
         : 'Misafir hesaptan çıkınca bu hesaba bir daha giremezsin; çiplerin ve seviyen kaybolur. Önce profilinden Google\'a bağlaman önerilir. Emin misin?', 'Çık', logout);
     };
     $('#privacyLink').onclick = (e) => { e.preventDefault(); open(false); showPrivacy(); };
+    $('#termsLink').onclick = (e) => { e.preventDefault(); open(false); showPrivacy('kosullar.html'); };
     $('#blockedBtn').onclick = (e) => { e.stopPropagation(); open(false); blockedSheet(); };
     $('#reportsBtn').onclick = (e) => { e.stopPropagation(); open(false); adminReports(); };
     $('#deleteBtn').onclick = (e) => {
