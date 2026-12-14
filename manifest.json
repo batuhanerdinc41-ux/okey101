@@ -1,3 +1,8 @@
-{ "name": "101 Okey", "short_name": "101 Okey", "start_url": "./", "display": "standalone", "orientation": "landscape",
-  "background_color": "#0e3b2c", "theme_color": "#0e3b2c",
-  "icons": [ { "src": "icon-180.png", "sizes": "180x180", "type": "image/png" }, { "src": "icon-512.png", "sizes": "512x512", "type": "image/png" } ] }
+{ "name": "ALAZ 101 Okey", "short_name": "ALAZ 101", "start_url": "./", "display": "standalone", "orientation": "landscape",
+  "background_color": "#0b1d3a", "theme_color": "#0b1d3a",
+  "icons": [
+    { "src": "logo.webp", "sizes": "192x192", "type": "image/webp", "purpose": "any" },
+    { "src": "logo.webp", "sizes": "512x512", "type": "image/webp", "purpose": "any" },
+    { "src": "icon-180.png", "sizes": "180x180", "type": "image/png" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png" }
+  ] }

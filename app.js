@@ -17,6 +17,9 @@
   let rack = Array(SLOTS).fill(null), rackKey = '', selected = null, fresh = null, wantSlot = null;
   let lastEvent = 0, lastTurn = '', turnEnds = 0, shownResult = '', drag = null, toastTimer = null, audio = null;
   const bubbles = {};
+  // Tüm ekranlar yatay sahnede çizilir; telefon dik tutulsa bile sahne döner
+  document.body.classList.add('playing');
+  document.documentElement.classList.add('lock');
 
   /* ---------- bağlantılar ---------- */
   function onlineConn(code, token) {
@@ -107,10 +110,8 @@
     if (id === 'menu') renderMenu();
     if (id === 'setup') renderSetup();
     if (id === 'login') initGoogle();
-    const playing = id === 'game';
-    document.body.classList.toggle('playing', playing);
-    document.documentElement.classList.toggle('lock', playing);
-    if (playing) window.scrollTo(0, 0);
+    document.body.dataset.screen = id;
+    window.scrollTo(0, 0);
     layout();
   }
 
@@ -130,7 +131,7 @@
   // Oyun ekranı taşıyorsa taşları küçült (kaydırma gerekmesin)
   function fit() {
     const g = $('#game');
-    if (!document.body.classList.contains('playing') || g.hidden) return;
+    if (g.hidden) return;
     const root = document.documentElement.style;
     let tw = parseFloat(root.getPropertyValue('--rt')) || 36;
     for (let i = 0; i < 40 && tw > 18 && (g.scrollHeight > g.clientHeight + 1 || g.scrollWidth > g.clientWidth + 1); i++) {
@@ -140,9 +141,14 @@
     }
   }
 
+  let lastVh = 0;
   function layout() {
     const [vw, vh] = viewport();
-    const rot = document.body.classList.contains('playing') && vh > vw;
+    // Klavye açılınca sahneyi küçültme: yazı alanı görünür kalsın, sayfa kendi içinde kayar
+    const typing = /^(INPUT|SELECT|TEXTAREA)$/.test((document.activeElement || {}).tagName || '');
+    if (typing && lastVh && vh < lastVh * 0.8 && vw === layout.vw) return;
+    lastVh = vh; layout.vw = vw;
+    const rot = vh > vw;
     const W = rot ? vh : vw, H = rot ? vw : vh;
     document.body.classList.toggle('rot', rot);
     const root = document.documentElement.style;
@@ -151,10 +157,11 @@
     // Çentik payları için kenarlardan yer bırak
     const notch = rot ? (vh > 700 ? 80 : 0) : (vw > 700 && vh < 500 ? 90 : 0);
     document.body.classList.toggle('compact', H < 430);
-    const tw = Math.floor(Math.max(18, Math.min((W - notch - 2 * 66 - 40) / COLS, (H * 0.355) / 2 / 1.36, 56)));
+    document.body.classList.toggle('tiny', H < 340);
+    const tw = Math.floor(Math.max(18, Math.min((W - notch - 2 * 52 - 44) / COLS, (H * 0.355) / 2 / 1.36, 56)));
     root.setProperty('--tw', tw + 'px');
     root.setProperty('--rt', tw + 'px');
-    if (document.body.classList.contains('playing')) window.scrollTo(0, 0);
+    window.scrollTo(0, 0);
     fit();
   }
 
@@ -597,7 +604,8 @@
   };
 
   /* ---------- pencereler ---------- */
-  function sheet(html, buttons) {
+  function sheet(html, buttons, cls = '') {
+    $('#sheet').className = cls;
     $('#sheet').innerHTML = html + '<div class="buttons"></div>';
     for (const [text, cls, fn] of buttons) {
       const b = document.createElement('button');
@@ -634,7 +642,11 @@
     const host = snap.me === snap.host;
     const buttons = [['Masayı gör', '', () => toast('Sonuçlar ☰ menüsünde')]];
     if (done) {
-      if (host) buttons.push(['Yeni maç', 'gold', () => send('start')]);
+      if (host) buttons.push(['Yeni maç', 'gold', () => {
+        const err = snap.options.stake ? P.stakeError(prof, snap.options.stake) : '';
+        if (err) return toast(err);
+        send('start');
+      }]);
       buttons.push(['Ana menü', '', leave]);
     } else if (host) buttons.push(['Sonraki el', 'gold', () => send('next')]);
     sheet(`<h2>${title}</h2>${r.notes.length ? `<p class="note">${r.notes.join(' · ')} (×${r.mult})</p>` : ''}
@@ -779,7 +791,7 @@
     $('#seats').innerHTML = '<div class="felt">Masa</div>' + snap.seats.map((s, i) => {
       const team = o.esli ? `<small class="team">${i % 2 ? 'B' : 'A'} takımı</small>` : '';
       const cls = `seat s${i}${i === snap.me ? ' me' : ''}${s ? '' : ' free'}${o.esli ? (i % 2 ? ' team-b' : ' team-a') : ''}`;
-      if (!s) return `<button type="button" class="${cls}" data-sit="${i}"><b>Buraya otur</b><small>${i + 1}. koltuk<span class="port-only"> · boşsa bot</span></small>${team}</button>`;
+      if (!s) return `<button type="button" class="${cls}" data-sit="${i}"><b>Buraya otur</b><small>${i + 1}. koltuk · boşsa bot</small>${team}</button>`;
       const st = i === snap.me ? 'sen' : i === snap.host ? 'masa sahibi' : s.connected ? 'hazır' : 'koptu';
       return `<div class="${cls}"><b>${esc(s.name)}</b><small>${i + 1}. koltuk · ${st}</small>${team}</div>`;
     }).join('');
@@ -789,6 +801,8 @@
     $('#opts').disabled = !host;
     $('#startBtn').hidden = !host;
     $('#lobbyNote').textContent = host ? 'Boş koltuklara bot oturur. Arkadaşların sonradan gelirse botun yerine geçer.' : 'Masa sahibinin başlatması bekleniyor…';
+    const st = P.stakeOf(o.stake);
+    $('#lobbyCode').dataset.table = st ? st.name : 'Serbest masa';
   }
   $('#opts').onchange = () => {
     const stake = Number($('#oStake').value);
@@ -842,7 +856,99 @@
     $('#dailyDot').hidden = !P.dailyStatus(prof, Date.now()).ready;
     $('#friendDot').hidden = !Object.values(friendInfo).some((f) => f && f.room);
     $('#modeClassic').classList.toggle('resume', !!store.get('okey.local'));
+    tickWheel();
   }
+
+  /* ---------- günlük çark ---------- */
+  const WHEEL_COL = ['#6b8794', '#2f9e9a', '#38b56a', '#9bc53d', '#f2c230', '#f08a24', '#e0493e', '#c23a86', '#7c4dd6', '#ffcf4a'];
+  const WHEEL_TXT = ['#fff', '#fff', '#07261a', '#1b2706', '#2a1b04', '#2a1200', '#fff', '#fff', '#fff', '#3a2300'];
+  const kfmt = (n) => (n >= 1000 ? String(n / 1000).replace('.', ',') + 'K' : String(n));
+  const pol = (deg, r) => { const a = (deg * Math.PI) / 180; return [(r * Math.cos(a)).toFixed(2), (r * Math.sin(a)).toFixed(2)]; };
+  // Dilimler: üstten saat yönünde, düşükten yükseğe
+  function wheelSlices(R, labels) {
+    const n = P.WHEEL.length, step = 360 / n;
+    let out = '';
+    for (let i = 0; i < n; i++) {
+      const a0 = -90 + step * i, a1 = a0 + step, mid = a0 + step / 2;
+      const [x0, y0] = pol(a0, R), [x1, y1] = pol(a1, R);
+      out += `<path d="M0 0L${x0} ${y0}A${R} ${R} 0 0 1 ${x1} ${y1}Z" fill="${i === n - 1 ? (labels ? 'url(#wgold)' : 'url(#wgoldm)') : WHEEL_COL[i]}" stroke="rgba(8,20,16,.85)" stroke-width="${labels ? 1.4 : 1}"/>`;
+      if (labels) {
+        const [tx, ty] = pol(mid, R * 0.70), flip = Math.cos((mid * Math.PI) / 180) < 0;
+        out += `<text transform="translate(${tx} ${ty}) rotate(${flip ? mid + 180 : mid})" fill="${WHEEL_TXT[i]}" text-anchor="middle" dominant-baseline="central" font-size="13" font-weight="700" font-family="Sora, system-ui, sans-serif">${kfmt(P.WHEEL[i])}</text>`;
+      }
+    }
+    return out;
+  }
+  function wheelSvg() {
+    let bulbs = '';
+    for (let i = 0; i < 20; i++) { const [x, y] = pol(i * 18, 99.5); bulbs += `<circle cx="${x}" cy="${y}" r="2.1" fill="#ffe9b0"/>`; }
+    return `<svg id="wheelSvg" class="wheel" viewBox="-106 -106 212 212" aria-hidden="true"><defs><linearGradient id="wgold" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff2b8"/><stop offset=".5" stop-color="#ffcf4a"/><stop offset="1" stop-color="#d9962a"/></linearGradient></defs>
+      <circle r="105" fill="#2a1b04"/><circle r="103" fill="none" stroke="#e3b25a" stroke-width="5"/>${wheelSlices(96, true)}${bulbs}</svg>`;
+  }
+  const hms = (ms) => { const t = Math.ceil(ms / 1000); return [Math.floor(t / 3600), Math.floor((t % 3600) / 60), t % 60].map((n) => String(n).padStart(2, '0')).join(':'); };
+  let spinning = false, wheelDone = false;
+  function tickWheel() {
+    if (!prof) return;
+    const st = P.wheelStatus(prof, Date.now());
+    const b = $('#wheelBtn');
+    b.classList.toggle('ready', st.ready);
+    $('#wheelState').textContent = st.ready ? 'Hazır!' : hms(st.wait);
+    const cd = $('#wheelCd'), sb = $('#spinBtn');
+    if (cd) cd.textContent = st.ready || spinning ? '' : `Sonraki çark ${hms(st.wait)} sonra`;
+    if (sb && !spinning && !wheelDone) { sb.disabled = !st.ready; sb.textContent = st.ready ? 'ÇEVİR' : 'Bekle'; }
+  }
+  function wheelSheet() {
+    if (!prof) return;
+    spinning = false; wheelDone = false;
+    const legend = P.WHEEL.map((v, i) => `<span style="--c:${i === P.WHEEL.length - 1 ? '#ffcf4a' : WHEEL_COL[i]}"><i></i>${fmt(v)}</span>`).join('');
+    sheet(`<button type="button" class="x wclose" data-act="close" aria-label="Kapat">✕</button>
+      <div class="wheelbox">
+        <div class="wheelwrap">${wheelSvg()}<i class="wpointer"></i><i class="whub"></i></div>
+        <div class="wside">
+          <h2>Günlük çark</h2>
+          <p class="note">24 saatte bir çevir, ${fmt(P.WHEEL[0])} ile ${fmt(P.WHEEL[P.WHEEL.length - 1])} çip arası hediye kazan.</p>
+          <div class="wlegend">${legend}</div>
+          <div id="wheelMsg" class="wmsg" aria-live="polite"></div>
+          <div id="wheelCd" class="note"></div>
+          <button id="spinBtn" type="button" class="btn gold big">ÇEVİR</button>
+        </div>
+      </div>`, [], 'wheelsheet');
+    $('#spinBtn').onclick = doSpin;
+    tickWheel();
+    const st = P.wheelStatus(prof, Date.now());
+    $('#wheelMsg').textContent = st.ready ? 'Bugünkü hakkın hazır. Bol şans!' : 'Bugünkü çarkı çevirdin.';
+  }
+  function doSpin() {
+    if (spinning || wheelDone || !prof) return;
+    const r = P.wheelSpin(prof, Date.now());
+    if (!r) return tickWheel();
+    spinning = true;
+    store.set('okey.profile', prof);              // çip hemen yazılır; kapatılsa bile kaybolmaz
+    unlockAudio();
+    const reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const step = 360 / P.WHEEL.length, jitter = (Math.random() - 0.5) * step * 0.6;
+    const deg = 360 * 6 + (360 - (step * r.index + step / 2)) + jitter;
+    const el = $('#wheelSvg');
+    $('#spinBtn').disabled = true; $('#spinBtn').textContent = 'Dönüyor…';
+    $('#wheelMsg').textContent = '';
+    if (el) { el.style.transition = reduce ? 'none' : 'transform 5.2s cubic-bezier(.13,.62,.12,1)'; el.style.transform = `rotate(${deg}deg)`; }
+    setTimeout(() => {
+      spinning = false; wheelDone = true;
+      renderMenu();
+      ping();
+      const msg = $('#wheelMsg');
+      if (msg) {
+        msg.innerHTML = `<span class="won"><b>+${fmt(r.prize)}</b> çip kazandın!</span>`;
+        const hit = document.querySelectorAll('.wlegend span')[r.index];
+        if (hit) hit.classList.add('hit');
+        $('#spinBtn').hidden = true;
+        tickWheel();
+      } else toast(`Çarktan +${fmt(r.prize)} çip kazandın`);
+    }, reduce ? 60 : 5350);
+  }
+  $('#wheelBtn').onclick = wheelSheet;
+  $('#miniWheel').innerHTML = wheelSlices(46, false);
+  setInterval(tickWheel, 1000);
 
   /* giriş */
   let googleOn = false;
@@ -892,6 +998,8 @@
       return true;
     }
     if (stake && s.status === 'playing' && s.round === 1 && !prof.activeMatch) {
+      const err = P.stakeError(prof, stake);
+      if (err) { send('leave'); goHome(); toast(err); return true; }   // yeni maçta çipi/seviyesi tutmayan oturamaz
       const paid = P.beginMatch(prof, stake, s.code);
       saveProfile();
       toast(`Giriş ücreti: ${fmt(paid)} çip`);
@@ -937,15 +1045,23 @@
   }
 
   /* masa seçimi */
-  const stakeSel = () => { const s = store.get('okey.stake') || 0; return s && !P.stakeError(prof, s) ? s : 0; };
+  const stakeSel = () => {
+    const s = store.get('okey.stake'), b = P.bestStake(prof);
+    if (s === 0) return 0;
+    if (s && P.stakeOf(s) && !P.stakeError(prof, s)) return s;
+    return b ? b.entry : 0;
+  };
   function renderSetup() {
     if (!prof) return;
-    const sel = stakeSel(), lv = myLevel();
-    const list = [{ entry: 0, name: 'Serbest masa', minLevel: 1 }, ...P.STAKES];
-    $('#stakes').innerHTML = list.map((s) => {
-      const err = s.entry ? P.stakeError(prof, s.entry) : '';
-      const sub = err ? (lv < s.minLevel ? `${s.minLevel}. seviyede açılır` : 'Çipin yetmiyor') : s.entry ? `Kazanana ${fmt(s.entry * 4)}` : 'Antrenman';
-      return `<button type="button" class="stake${s.entry === sel ? ' on' : ''}${err ? ' locked' : ''}" data-stake="${s.entry}"><b>${s.name}</b><span class="fee">${s.entry ? fmt(s.entry) + ' çip' : 'Çipsiz'}</span><small>${sub}</small></button>`;
+    const sel = stakeSel(), best = P.bestStake(prof);
+    $('#stakeHint').textContent = `Çipin ${fmt(prof.chips)} · Seviye ${myLevel()} · ` + (best ? `Sana uygun: ${best.name}` : 'Şimdilik Serbest masa uygun');
+    const free = `<button type="button" class="stake t0${sel === 0 ? ' on' : ''}" data-stake="0"><b>Serbest masa</b><span class="fee">Çipsiz</span><small class="rng">Antrenman</small><small class="lv">Çip kazanılmaz, kaybedilmez</small><span class="tag ok">Açık</span></button>`;
+    $('#stakes').innerHTML = free + P.STAKES.map((s, i) => {
+      const st = P.stakeStatus(prof, s.entry);
+      const tag = st.ok ? (best && best.entry === s.entry ? 'Sana uygun' : 'Açık')
+        : st.kind === 'level' ? `🔒 ${s.minLevel}. seviye` : st.kind === 'low' ? 'Çipin yetersiz' : 'Fazla iyisin';
+      const range = s.max === null ? `${fmt(s.entry)} ve üzeri` : `${fmt(s.entry)} – ${fmt(s.max)}`;
+      return `<button type="button" class="stake t${i + 1}${s.entry === sel ? ' on' : ''}${st.ok ? '' : ' locked ' + st.kind}" data-stake="${s.entry}"><b>${s.name}</b><span class="fee"><i class="coin sm" aria-hidden="true"></i>${fmt(s.entry)}</span><small class="rng">${range}</small><small class="lv">Seviye ${s.levels}</small><span class="tag ${st.ok ? 'ok' : st.kind}">${tag}</span></button>`;
     }).join('');
     $('#resume').hidden = !store.get('okey.local');
   }
@@ -1029,11 +1145,12 @@
   }
   function chipsSheet() {
     const r = P.rescueStatus(prof, Date.now()), d = P.dailyStatus(prof, Date.now());
-    const rows = P.STAKES.map((s) => `<tr><td>${s.name}</td><td>${fmt(s.entry)}</td><td>${s.minLevel}. seviye</td></tr>`).join('');
+    const rows = P.STAKES.map((s) => `<tr><td>${s.name}</td><td>${fmt(s.entry)}</td><td>${s.max === null ? fmt(s.entry) + '+' : fmt(s.entry) + '–' + fmt(s.max)}</td><td>${s.minLevel}+</td></tr>`).join('');
     const buttons = [['Kapat', '', null]];
-    if (d.ready) buttons.push(['Günlük bonus', 'gold', dailySheet]);
+    if (P.wheelStatus(prof, Date.now()).ready) buttons.push(['Günlük çark', 'gold', wheelSheet]);
+    else if (d.ready) buttons.push(['Günlük bonus', 'gold', dailySheet]);
     if (r.ready) buttons.push([`Acil çip +${r.reward}`, 'gold', () => { const n = P.claimRescue(prof, Date.now()); saveProfile(); toast(`+${n} çip`); }]);
-    sheet(`<h2>${fmt(prof.chips)} çip</h2><table><tr><th>Masa</th><th>Giriş</th><th>Açılış</th></tr>${rows}</table>
+    sheet(`<h2>${fmt(prof.chips)} çip</h2><table><tr><th>Masa</th><th>Giriş</th><th>Çip aralığı</th><th>Seviye</th></tr>${rows}</table>
       <p class="note">${r.low && !r.ready ? `Çipin bitti. Acil çip ${P.duration(r.wait)} sonra. ` : ''}Çipler oyun içi puandır, gerçek paraya çevrilmez. Hesabın bu cihazda saklanır.</p>`, buttons);
   }
 
@@ -1063,7 +1180,8 @@
     const b = e.target.closest('[data-act]');
     if (!b || !prof) return;
     const a = b.dataset.act;
-    if (a === 'copy-fc') copyText(prof.fc, 'Kod kopyalandı');
+    if (a === 'close') closeSheet();
+    else if (a === 'copy-fc') copyText(prof.fc, 'Kod kopyalandı');
     else if (a === 'share-fc') {
       const t = `101 Okey'de arkadaşım ol! Kodum: ${prof.fc}`;
       if (navigator.share) navigator.share({ title: '101 Okey', text: t, url: location.origin + location.pathname }).catch(() => {});
@@ -1117,6 +1235,20 @@
   }
 
   /* ---------- açılış ---------- */
+  $('#oStake').innerHTML = '<option value="0">Serbest (çipsiz)</option>' + P.STAKES.map((s) => `<option value="${s.entry}">${s.name} · ${fmt(s.entry)} çip</option>`).join('');
+  (function touchIcon() {
+    const img = $('#logoImg');
+    const make = () => {
+      try {
+        const c = document.createElement('canvas'); c.width = c.height = 180;
+        const x = c.getContext('2d'); x.fillStyle = '#0c2247'; x.fillRect(0, 0, 180, 180); x.drawImage(img, -9, -9, 198, 198);
+        let l = document.querySelector('link[rel="apple-touch-icon"]');
+        if (!l) { l = document.createElement('link'); l.rel = 'apple-touch-icon'; document.head.appendChild(l); }
+        l.href = c.toDataURL('image/png');
+      } catch {}
+    };
+    if (img.complete && img.naturalWidth) make(); else img.addEventListener('load', make, { once: true });
+  })();
   window.addEventListener('resize', layout);
   if (window.visualViewport) window.visualViewport.addEventListener('resize', layout);
   window.addEventListener('orientationchange', () => setTimeout(layout, 200));

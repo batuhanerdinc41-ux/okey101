@@ -5,30 +5,38 @@
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
 
-  const START_CHIPS = 10000;
+  const START_CHIPS = 5000;
   const HOUR = 3600 * 1000;
   const DAILY_GAP = 20 * HOUR;       // günlük bonus bekleme süresi
   const DAILY_KEEP = 48 * HOUR;      // seri bozulmadan önce en çok bekleme
   const RESCUE_GAP = 4 * HOUR;       // çipi bitenlere acil çip bekleme süresi
-  const RESCUE_CHIPS = 500;
+  const RESCUE_BELOW = 2500;         // bunun altına düşen acil çip alabilir
+  const RESCUE_CHIPS = 2500;
+  const WHEEL_GAP = 24 * HOUR;       // çark 24 saatte bir
   const MAX_FRIENDS = 50;
   const ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 
+  // Masalar: giriş ücreti = aralığın alt sınırı. max: bu çipin üstündekiler "fazla iyi" sayılır (null = sınırsız).
   const STAKES = [
-    { entry: 100, name: 'Çaylak Masa', minLevel: 1 },
-    { entry: 500, name: 'Usta Masa', minLevel: 3 },
-    { entry: 2500, name: 'Ağa Masası', minLevel: 6 },
-    { entry: 10000, name: 'Kral Masası', minLevel: 10 },
+    { entry: 2500, max: 5000, name: 'Çaylak Masa', minLevel: 1, levels: '1-5' },
+    { entry: 3500, max: 23000, name: 'Usta Masa', minLevel: 6, levels: '6-10' },
+    { entry: 50000, max: 150000, name: 'Ağa Masası', minLevel: 11, levels: '11-19' },
+    { entry: 200000, max: 1000000, name: 'Kral Masası', minLevel: 20, levels: '20-29' },
+    { entry: 1500000, max: null, name: 'Padişah Masası', minLevel: 30, levels: '30+' },
   ];
-  const TITLES = ['Çırak', 'Çaylak', 'Oyuncu', 'Usta', 'Ağa', 'Efe', 'Kral', 'Efsane'];
+  const TITLES = [[30, 'Padişah'], [20, 'Kral'], [11, 'Ağa'], [6, 'Usta'], [1, 'Çaylak']];
 
-  const need = (level) => 100 + 60 * (level - 1); // bu seviyeden sonrakine geçmek için gereken XP
+  // Çark: düşükten yükseğe 10 dilim, yüksek ödüller seyrek
+  const WHEEL = [3000, 4500, 6000, 8000, 12000, 18000, 25000, 35000, 48000, 60000];
+  const WHEEL_W = [24, 20, 16, 12, 9, 7, 5, 3.5, 2.5, 1];
+
+  const need = (level) => 60 + 30 * (level - 1); // bu seviyeden sonrakine geçmek için gereken XP
   function levelInfo(xp) {
     let level = 1, rest = Math.max(0, Math.floor(xp || 0));
     while (rest >= need(level)) { rest -= need(level); level++; }
     return { level, into: rest, need: need(level), pct: rest / need(level), title: titleOf(level) };
   }
-  const titleOf = (level) => TITLES[Math.min(TITLES.length - 1, Math.floor((level - 1) / 3))];
+  const titleOf = (level) => (TITLES.find((t) => level >= t[0]) || TITLES[TITLES.length - 1])[1];
 
   const stakeOf = (entry) => STAKES.find((s) => s.entry === entry) || null;
   const fmt = (n) => String(Math.round(n || 0)).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
@@ -67,7 +75,7 @@
       v: 1, uid: id, fc: friendCode(id), name: cleanName(name) || 'Oyuncu', provider, email,
       xp: 0, chips: START_CHIPS, friends: [],
       stats: { matches: 0, wins: 0, hands: 0, handWins: 0 },
-      lastDaily: 0, streak: 0, rescueAt: 0, activeMatch: null, lastHandKey: '', created: Date.now(),
+      lastDaily: 0, streak: 0, rescueAt: 0, lastWheel: 0, activeMatch: null, lastHandKey: '', created: Date.now(),
     };
   }
 
@@ -80,6 +88,7 @@
     out.friends = Array.isArray(p.friends) ? p.friends.slice(0, MAX_FRIENDS) : [];
     out.chips = p.chips === undefined ? base.chips : Math.max(0, Math.floor(Number(p.chips) || 0));
     out.xp = Math.max(0, Math.floor(Number(p.xp) || 0));
+    out.lastWheel = Math.max(0, Number(p.lastWheel) || 0);
     out.fc = friendCode(out.uid);
     return out;
   }
@@ -93,14 +102,31 @@
     return ups;
   }
 
-  function stakeError(p, entry) {
-    const s = stakeOf(entry);
-    if (!s) return '';
+  // Bu masa bu oyuncuya uygun mu? kind: ok | level | low | high
+  function check(p, s) {
     const lv = levelInfo(p.xp).level;
-    if (lv < s.minLevel) return `${s.name} ${s.minLevel}. seviyede açılır.`;
-    if (p.chips < s.entry) return 'Yetersiz çip. Günlük bonusu almayı dene.';
-    return '';
+    if (lv < s.minLevel) return 'level';
+    if (p.chips < s.entry) return 'low';
+    if (s.max !== null && p.chips > s.max) return 'high';
+    return 'ok';
   }
+  // Seviyesi ve çipi tutan en yüksek masa
+  function bestStake(p) {
+    for (let i = STAKES.length - 1; i >= 0; i--) if (check(p, STAKES[i]) === 'ok') return STAKES[i];
+    return null;
+  }
+  function stakeStatus(p, entry) {
+    const s = stakeOf(entry);
+    if (!s) return { ok: true, kind: 'ok', msg: '' };
+    const kind = check(p, s);
+    const b = bestStake(p);
+    const hint = b ? ` Sana uygun masa: ${b.name}.` : ' Şimdilik Serbest masada oyna.';
+    const msg = kind === 'level' ? `${s.name} ${s.minLevel}. seviyede açılır.`
+      : kind === 'low' ? `Çipin yetersiz. ${s.name} için en az ${fmt(s.entry)} çip gerekir.` + hint
+      : kind === 'high' ? `Burası için fazla iyisin. ${s.name} ${fmt(s.max)} çipe kadar.` + hint : '';
+    return { ok: kind === 'ok', kind, msg };
+  }
+  const stakeError = (p, entry) => stakeStatus(p, entry).msg;
 
   /* ---- maç: giriş ücreti ve ödül ---- */
   function beginMatch(p, entry, key) {
@@ -172,7 +198,7 @@
     return s.reward;
   }
   function rescueStatus(p, now) {
-    const low = p.chips < STAKES[0].entry;
+    const low = p.chips < RESCUE_BELOW;
     const wait = Math.max(0, (p.rescueAt || 0) + RESCUE_GAP - now);
     return { ready: low && wait === 0, low, wait, reward: RESCUE_CHIPS };
   }
@@ -182,6 +208,27 @@
     p.chips += s.reward;
     p.rescueAt = now;
     return s.reward;
+  }
+
+  /* ---- çark ---- */
+  function wheelPick(r) {
+    const total = WHEEL_W.reduce((a, b) => a + b, 0);
+    let x = Math.min(0.999999, Math.max(0, r)) * total;
+    for (let i = 0; i < WHEEL.length; i++) { if (x < WHEEL_W[i]) return i; x -= WHEEL_W[i]; }
+    return WHEEL.length - 1;
+  }
+  function wheelStatus(p, now) {
+    const wait = Math.min(WHEEL_GAP, Math.max(0, (p.lastWheel || 0) + WHEEL_GAP - now)); // ileri tarihli saat kilitlemesin
+    return { ready: wait === 0, wait };
+  }
+  // Çipi hemen yazar; animasyon yarıda kesilirse ödül kaybolmaz
+  function wheelSpin(p, now, r) {
+    if (!wheelStatus(p, now).ready) return null;
+    const index = wheelPick(r === undefined ? rand(1)[0] / 4294967296 : r);
+    const prize = WHEEL[index];
+    p.chips += prize;
+    p.lastWheel = now;
+    return { index, prize };
   }
 
   /* ---- arkadaşlar ---- */
@@ -203,8 +250,8 @@
   }
 
   return {
-    START_CHIPS, STAKES, TITLES, need, levelInfo, titleOf, stakeOf, fmt, friendCode, normCode, newUid, cleanName,
-    newProfile, normalize, addXp, stakeError, beginMatch, refundMatch, abandonMatch, settleMatch, handDone,
+    START_CHIPS, RESCUE_BELOW, WHEEL, WHEEL_W, STAKES, TITLES, need, levelInfo, titleOf, stakeOf, fmt, friendCode, normCode, newUid, cleanName,
+    newProfile, normalize, addXp, stakeStatus, stakeError, bestStake, wheelPick, wheelStatus, wheelSpin, beginMatch, refundMatch, abandonMatch, settleMatch, handDone,
     dailyStatus, claimDaily, rescueStatus, claimRescue, addFriend, removeFriend, duration,
   };
 });

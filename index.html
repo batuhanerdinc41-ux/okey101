@@ -1,45 +1,46 @@
 <!doctype html>
-<html lang="tr">
+<html lang="tr" class="lock">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-<title>101 Okey</title>
+<title>ALAZ 101 Okey</title>
 <meta name="author" content="Batuhan ERDİNÇ">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="101 Okey">
-<meta name="theme-color" content="#0e3b2c">
+<meta name="apple-mobile-web-app-title" content="ALAZ 101">
+<meta name="theme-color" content="#0b1d3a">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" type="image/webp" href="logo.webp">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sora:wght@600;700&family=Barlow+Semi+Condensed:wght@500;700&display=swap">
 <link rel="stylesheet" href="style.css">
 </head>
-<body>
+<body class="playing">
 <!--APP-->
+<div id="stage">
 <main id="login" class="page" hidden>
   <div class="col brand">
-    <div class="logo" aria-hidden="true">
-      <span class="tile c0"><b>1</b><i></i></span><span class="tile c3"><b>0</b><i></i></span><span class="tile c2"><b>1</b><i></i></span>
-    </div>
-    <h1>101 Okey</h1>
-    <p class="note tagline">Arkadaşlarınla online, botlara karşı çevrimdışı.</p>
+    <img id="logoImg" class="logoimg" src="logo.webp" alt="ALAZ 101 Okey" draggable="false">
   </div>
-  <div class="col">
-    <p class="note port-only">Nasıl devam etmek istersin?</p>
+  <div class="col panel">
+    <h2>Hoş geldin</h2>
+    <p class="note">Nasıl devam etmek istersin?</p>
     <div id="googleWrap"><button id="googleBtn" type="button" class="btn sso google"><span class="glyph" aria-hidden="true">G</span>Google ile devam et</button></div>
     <button id="appleBtn" type="button" class="btn sso apple" disabled><span class="glyph" aria-hidden="true">A</span>Apple ile devam et<em>yakında</em></button>
     <div class="or"><span>veya misafir ol</span></div>
-    <label class="field"><span class="port-only">Oyuncu adın</span><input id="guestName" maxlength="14" autocomplete="nickname" placeholder="Adını yaz"></label>
+    <label class="field"><span class="sr">Oyuncu adın</span><input id="guestName" maxlength="14" autocomplete="nickname" placeholder="Oyuncu adın"></label>
     <button id="guestBtn" type="button" class="btn gold">Misafir olarak gir</button>
-    <p class="note gift">Başlangıç hediyesi: <b>10.000 çip</b></p>
+    <p class="note gift">Hediye: <b>5.000 çip</b> + günlük çark</p>
     <p class="credit">Yapımcı: <b>Batuhan ERDİNÇ</b></p>
   </div>
 </main>
 
 <main id="menu" class="page" hidden>
   <div class="mbar">
+    <img class="minilogo" src="logo.webp" alt="" draggable="false">
     <button id="meBtn" type="button" aria-label="Profil"></button>
+    <button id="wheelBtn" type="button" aria-label="Günlük çark"><svg viewBox="-50 -50 100 100" aria-hidden="true"><defs><linearGradient id="wgoldm" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff2b8"/><stop offset=".5" stop-color="#ffcf4a"/><stop offset="1" stop-color="#d9962a"/></linearGradient></defs><circle r="49" fill="#2a1b04"/><g id="miniWheel"></g></svg><span class="wtxt"><b>ÇARK</b><small id="wheelState">Hazır!</small></span></button>
     <button id="chipsBtn" type="button" aria-label="Çipler"><span class="coin" aria-hidden="true"></span><b id="chipsNum">0</b><u aria-hidden="true">+</u></button>
   </div>
   <section class="modes" aria-label="Oyun modları">
@@ -62,70 +63,70 @@
 </main>
 
 <main id="setup" class="page" hidden>
-  <div class="col">
-    <div class="sbar"><button id="setupBack" type="button" class="chip" aria-label="Geri">‹</button><h2>Klasik 101</h2></div>
-    <p class="note">Masa seç. Giriş ücretini herkes öder, kazanan havuzu alır.</p>
+  <div class="col wide">
+    <div class="sbar"><button id="setupBack" type="button" class="chip" aria-label="Geri">‹</button><h2>Klasik 101</h2><span id="stakeHint" class="note"></span></div>
     <div id="stakes"></div>
+  </div>
+  <div class="col side">
     <div class="mode" role="radiogroup" aria-label="Oyun modu">
-      <span>Oyun modu</span>
+      <span>Mod</span>
       <label><input type="radio" name="homeMode" value="1" checked> Yardımlı</label>
       <label><input type="radio" name="homeMode" value="0"> Yardımsız</label>
     </div>
-  </div>
-  <div class="col">
     <button id="resume" class="btn gold" hidden>Yarım kalan oyuna devam et</button>
     <div id="online">
       <button id="create" class="btn gold">Online masa kur</button>
       <form id="joinForm" class="row">
         <input id="code" inputmode="numeric" maxlength="5" placeholder="Masa kodu" aria-label="Masa kodu">
-        <button class="btn">Masaya katıl</button>
+        <button class="btn">Katıl</button>
       </form>
     </div>
-    <p id="offlineNote" class="note" hidden>Bu deneme sürümünde botlara karşı oynanır. Arkadaşlarla online oyun, sunucu kurulunca açılır.</p>
+    <p id="offlineNote" class="note" hidden>Bu deneme sürümünde botlara karşı oynanır. Online oyun, yayındaki sürümde açılır.</p>
     <button id="practice" class="btn">Botlara karşı oyna</button>
-    <p class="note fine">Çipler yalnızca oyun içi puandır. Gerçek paraya çevrilmez.</p>
-    <p id="a2hs" class="note" hidden>Tam ekran için: Safari'de Paylaş düğmesi → <b>Ana Ekrana Ekle</b>.</p>
+    <p class="note fine">Giriş ücretini herkes öder, kazanan havuzu alır. Çipler yalnızca oyun içi puandır, gerçek paraya çevrilmez.</p>
+    <p id="a2hs" class="note" hidden>Tam ekran için: Safari'de Paylaş → <b>Ana Ekrana Ekle</b>.</p>
   </div>
 </main>
 
 <main id="lobby" class="page" hidden>
   <div class="col">
-  <p class="note port-only">Masa kodu</p>
-  <div id="lobbyCode" class="code"></div>
-  <button id="share" class="btn">Davet bağlantısını paylaş</button>
-  <input id="shareUrl" readonly hidden aria-label="Davet bağlantısı">
-  <p class="note port-only">Oturmak istediğin boş koltuğa dokun</p>
-  <div id="seats"></div>
+    <div class="codebar"><div id="lobbyCode" class="code"></div><button id="share" class="btn">Davet bağlantısı</button></div>
+    <input id="shareUrl" readonly hidden aria-label="Davet bağlantısı">
+    <div id="seats"></div>
   </div>
   <div class="col">
-  <fieldset id="opts">
-    <label class="wide">Masa<select id="oStake"><option value="0">Serbest (çipsiz)</option><option value="100">Çaylak · 100 çip</option><option value="500">Usta · 500 çip</option><option value="2500">Ağa · 2.500 çip</option><option value="10000">Kral · 10.000 çip</option></select></label>
-    <label class="wide">Oyun modu<select id="oMode"><option value="1">Yardımlı</option><option value="0">Yardımsız</option></select></label>
-    <label>El sayısı<select id="oRounds"><option>1</option><option>3</option><option selected>5</option><option>7</option><option>9</option><option>11</option></select></label>
-    <label>Hamle süresi<select id="oTime"><option value="0">Sınırsız</option><option value="30">30 sn</option><option value="45">45 sn</option><option value="60" selected>60 sn</option><option value="90">90 sn</option><option value="120">120 sn</option></select></label>
-    <label class="check"><input type="checkbox" id="oKat"> Katlamalı</label>
-    <label class="check"><input type="checkbox" id="oEs"> Eşli (karşılıklı)</label>
-  </fieldset>
-  <button id="startBtn" class="btn gold">Oyunu başlat</button>
-  <p id="lobbyNote" class="note port-only"></p>
-  <button id="lobbyChat" class="btn">Sohbet <span class="dot" hidden></span></button>
-  <button id="lobbyLeave" class="link">Masadan kalk</button>
-  <p class="credit port-only">Yapımcı: <b>Batuhan ERDİNÇ</b></p>
+    <fieldset id="opts">
+      <label class="wide">Masa<select id="oStake"><option value="0">Serbest (çipsiz)</option></select></label>
+      <label class="wide">Oyun modu<select id="oMode"><option value="1">Yardımlı</option><option value="0">Yardımsız</option></select></label>
+      <label>El sayısı<select id="oRounds"><option>1</option><option>3</option><option selected>5</option><option>7</option><option>9</option><option>11</option></select></label>
+      <label>Hamle süresi<select id="oTime"><option value="0">Sınırsız</option><option value="30">30 sn</option><option value="45">45 sn</option><option value="60" selected>60 sn</option><option value="90">90 sn</option><option value="120">120 sn</option></select></label>
+      <label class="check"><input type="checkbox" id="oKat"> Katlamalı</label>
+      <label class="check"><input type="checkbox" id="oEs"> Eşli (karşılıklı)</label>
+    </fieldset>
+    <button id="startBtn" class="btn gold">Oyunu başlat</button>
+    <p id="lobbyNote" class="note"></p>
+    <div class="lrow"><button id="lobbyChat" class="btn">Sohbet <span class="dot" hidden></span></button><button id="lobbyLeave" class="link">Masadan kalk</button></div>
+    <p class="credit">Yapımcı: <b>Batuhan ERDİNÇ</b></p>
   </div>
 </main>
 
-<div id="stage">
   <div id="game" hidden>
     <header>
-      <button id="menuBtn" class="chip" aria-label="Menü">☰</button>
-      <button id="reactBtn" class="chip" aria-label="Tepki gönder">☺</button>
-      <button id="chatBtn" class="chip" aria-label="Sohbet">💬<span class="dot" hidden></span></button>
-      <button id="scoreBtn" class="chip" aria-label="Skor tablosu">🏆</button>
-      <div id="ticker" aria-live="polite"></div>
+      <div class="hl">
+        <div class="hbtns">
+          <button id="menuBtn" class="chip" aria-label="Menü">☰</button>
+          <button id="reactBtn" class="chip" aria-label="Tepki gönder">☺</button>
+          <button id="chatBtn" class="chip" aria-label="Sohbet">💬<span class="dot" hidden></span></button>
+          <button id="scoreBtn" class="chip" aria-label="Skor tablosu">🏆</button>
+        </div>
+        <div id="ticker" aria-live="polite"></div>
+      </div>
       <div id="reactions" hidden></div>
       <div id="pTop" class="player"></div>
-      <div id="dTop" class="pile"></div>
-      <div id="roundInfo"></div>
+      <div class="hr">
+        <div id="dTop" class="pile"></div>
+        <div id="roundInfo"></div>
+      </div>
     </header>
     <section id="middle">
       <aside class="left">

@@ -23,6 +23,7 @@ const FILES = {
   '/room.js': ['room.js', 'text/javascript; charset=utf-8'],
   '/profile.js': ['profile.js', 'text/javascript; charset=utf-8'],
   '/manifest.json': ['manifest.json', 'application/manifest+json'],
+  '/logo.webp': ['logo.webp', 'image/webp'],
   '/icon-180.png': ['icon-180.png', 'image/png'],
   '/icon-512.png': ['icon-512.png', 'image/png'],
   '/apple-touch-icon.png': ['icon-180.png', 'image/png'],
