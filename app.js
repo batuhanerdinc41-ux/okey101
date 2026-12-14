@@ -28,6 +28,8 @@
   const $ = (s) => document.querySelector(s);
   const OFFLINE = !!window.OFFLINE_ONLY || location.protocol === 'file:';
   // Android uygulaması (Capacitor): sayfa telefondan açılır, sunucu yayındaki adrestir
+  // Hafif mod: Android ve zayıf cihazlarda bulanıklık ve sürekli parıltı animasyonları kapanır
+  if (/Android/i.test(navigator.userAgent) || (navigator.hardwareConcurrency || 8) <= 4 || (navigator.deviceMemory || 8) <= 4) document.documentElement.classList.add('lite');
   const NATIVE = !!(window.Capacitor && typeof window.Capacitor.isNativePlatform === 'function' && window.Capacitor.isNativePlatform());
   const SERVER = String(window.OKEY_SERVER || (NATIVE ? 'https://okey101-tuqa.onrender.com/' : '')).replace(/\/*$/, '/');
   const API = SERVER.length > 1 ? SERVER : '';
@@ -293,8 +295,8 @@
     root.setProperty('--tw', tw + 'px');
     root.setProperty('--rt', tw + 'px');
     // Oyun ekranı hâlâ taşıyorsa taşları küçült (kaydırma gerekmesin)
-    for (let i = 0; i < 40 && tw > 18 && (g.scrollHeight > g.clientHeight + 1 || g.scrollWidth > g.clientWidth + 1); i++) {
-      tw -= 1;
+    for (let i = 0; i < 20 && tw > 18 && (g.scrollHeight > g.clientHeight + 1 || g.scrollWidth > g.clientWidth + 1); i++) {
+      tw = Math.max(18, tw - 2);
       root.setProperty('--tw', tw + 'px');
       root.setProperty('--rt', tw + 'px');
     }
@@ -310,6 +312,19 @@
   }
 
   let lastVh = 0;
+  // Aynı karede gelen birçok yeniden çizim tek bir ölçümde toplanır (her çizimde ağır ölçüm yapılmaz)
+  let fitQueued = false;
+  function scheduleFit() {
+    if (fitQueued) return;
+    fitQueued = true;
+    requestAnimationFrame(() => { fitQueued = false; fit(); });
+  }
+  let layoutQueued = false;
+  function scheduleLayout() {
+    if (layoutQueued) return;
+    layoutQueued = true;
+    requestAnimationFrame(() => { layoutQueued = false; layout(); });
+  }
   function layout() {
     const [vw, vh] = viewport();
     // Klavye açılınca sahneyi küçültme: yazı alanı görünür kalsın, sayfa kendi içinde kayar
@@ -657,7 +672,7 @@
     $('#autoAddBtn').hidden = !help;
     $('#sortSeries').hidden = !help;
     $('#sortPairs').hidden = !help;
-    requestAnimationFrame(fit);
+    scheduleFit();
     $('#autoAddBtn').disabled = !(canPlay && me.opened && g.hand.some((id) => !E.isWild(id, g.okey) && g.melds.some((m) => E.tryAdd(m, id, g.okey))));
   }
 
@@ -2799,7 +2814,7 @@
     sky.setAttribute('aria-hidden', 'true');
     let seed = 7;
     const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
-    for (let i = 0; i < 54; i++) {
+    for (let i = 0; i < (document.documentElement.classList.contains('lite') ? 20 : 54); i++) {
       const st = document.createElement('i');
       st.style.cssText = `left:${(rnd() * 100).toFixed(1)}%;top:${(rnd() * 100).toFixed(1)}%;--sz:${(1.5 + rnd() * 3.5).toFixed(1)}px;--d:${(1.4 + rnd() * 2.2).toFixed(2)}s;--dl:${(rnd() * 2.4).toFixed(2)}s`;
       if (i % 9 === 0) st.className = 'big';
@@ -2835,9 +2850,17 @@
     };
     if (img.complete && img.naturalWidth) make(); else img.addEventListener('load', make, { once: true });
   })();
-  window.addEventListener('resize', layout);
-  if (window.visualViewport) window.visualViewport.addEventListener('resize', layout);
-  window.addEventListener('orientationchange', () => setTimeout(layout, 200));
+  window.addEventListener('resize', scheduleLayout);
+  if (window.visualViewport) window.visualViewport.addEventListener('resize', scheduleLayout);
+  window.addEventListener('orientationchange', () => { setTimeout(scheduleLayout, 200); setTimeout(scheduleLayout, 700); });
+  // Android'de durum çubuğu/tam ekran değişince resize olayı gelmeyebilir: ölçü değiştiyse yeniden ölç
+  setInterval(() => {
+    const [vw, vh] = viewport();
+    if (vw !== layout.vw || vh !== lastVh) scheduleLayout();
+  }, 700);
+  // Yazı tipi yüklenince ya da oyun alanı boyutu değişince ıstaka ve perleri yeniden sığdır
+  if (window.ResizeObserver) { const ro = new ResizeObserver(() => scheduleFit()); ro.observe(document.querySelector('#game')); }
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(scheduleFit);
   prof = P.normalize(store.get('okey.profile'));
   $('#online').hidden = OFFLINE;
   $('#offlineNote').hidden = !OFFLINE;
