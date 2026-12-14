@@ -1875,3 +1875,5 @@ body.playing.rot #stage { transform-origin: 0 0; transform: translateX(var(--Hp,
 .zone > small { letter-spacing: .03em; word-spacing: .3em; }
 #stage #game .tools .btn { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 #stage #game #undoBtn { letter-spacing: 0; font-size: .88em; background: linear-gradient(180deg, #3d6fb3, #2a4f86); border-color: rgba(140,190,255,.45); color: #fff; }
+#stage #game #undoBtn { font-size: 11px; padding-left: 2px; padding-right: 2px; text-overflow: clip; }
+.tiny #stage #game #undoBtn { font-size: 10px; }
