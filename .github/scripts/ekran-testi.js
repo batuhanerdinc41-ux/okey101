@@ -3,7 +3,10 @@ const { chromium } = require('playwright');
 const path = require('path');
 const fs = require('fs');
 const OUT = process.argv[2] || 'ekran';
-const FILE = 'file://' + path.resolve('okey101-deneme.html');
+// Deneme dosyasında başlık etiketleri yok: telefondaki gibi görünür alan etiketi eklenir
+const SRC = fs.readFileSync('okey101-deneme.html', 'utf8');
+fs.writeFileSync('ekran-test.html', '<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">' + SRC);
+const FILE = 'file://' + path.resolve('ekran-test.html');
 const UA_ANDROID = 'Mozilla/5.0 (Linux; Android 14; SM-A546B) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36';
 const SIZES = [
   ['telefon-800x360', 800, 360, true],
