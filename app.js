@@ -135,26 +135,31 @@
     return [Math.round(w), Math.round(h)];
   }
 
-  // Oyun ekranı taşıyorsa taşları küçült (kaydırma gerekmesin)
+  // Istaka boyutu: yükseklik sınırı (--tw0) ile footer'ın gerçek boş genişliğinden hesaplanır.
+  // Genişlik, ıstakanın kendi boyuna bağlı değil: "Seri diz" gibi yeniden çizimlerde küçülmez.
   function fit() {
     const g = $('#game');
     if (g.hidden) return;
     const root = document.documentElement.style;
-    let tw = parseFloat(root.getPropertyValue('--rt')) || 36;
+    let tw = parseFloat(root.getPropertyValue('--tw0')) || 36;
+    const ft = document.querySelector('footer'), rw = $('#rackWrap'), rk = $('#rack');
+    if (ft && rw && rk && ft.clientWidth > 0) {
+      const fcs = getComputedStyle(ft), rcs = getComputedStyle(rk);
+      const gap = parseFloat(fcs.columnGap) || 0;
+      const kids = [...ft.children].filter((c) => c !== rw && c.offsetParent !== null);
+      const others = kids.reduce((sum, c) => sum + c.getBoundingClientRect().width, 0);
+      const avail = ft.clientWidth - (parseFloat(fcs.paddingLeft) || 0) - (parseFloat(fcs.paddingRight) || 0) - others - gap * kids.length;
+      const extra = (parseFloat(rcs.paddingLeft) || 0) + (parseFloat(rcs.paddingRight) || 0) + (parseFloat(rcs.borderLeftWidth) || 0) + (parseFloat(rcs.borderRightWidth) || 0)
+        + (parseFloat(rcs.columnGap) || 0) * (COLS - 1);
+      tw = Math.min(tw, Math.max(16, Math.floor((avail - extra - 2) / COLS)));
+    }
+    root.setProperty('--tw', tw + 'px');
+    root.setProperty('--rt', tw + 'px');
+    // Oyun ekranı hâlâ taşıyorsa taşları küçült (kaydırma gerekmesin)
     for (let i = 0; i < 40 && tw > 18 && (g.scrollHeight > g.clientHeight + 1 || g.scrollWidth > g.clientWidth + 1); i++) {
       tw -= 1;
       root.setProperty('--tw', tw + 'px');
       root.setProperty('--rt', tw + 'px');
-    }
-    // Istaka kendi kutusuna sığmalı: kaydırma çubuğu ya da yan düğmelerin altına taşma olmasın
-    const rw = $('#rackWrap'), rk = $('#rack');
-    if (rw && rk && rw.clientWidth > 0) {
-      const cs = getComputedStyle(rk);
-      const extra = (parseFloat(cs.paddingLeft) || 0) + (parseFloat(cs.paddingRight) || 0) + (parseFloat(cs.borderLeftWidth) || 0) + (parseFloat(cs.borderRightWidth) || 0)
-        + (parseFloat(cs.columnGap) || 0) * (COLS - 1);
-      const max = Math.max(16, Math.floor((rw.clientWidth - extra - 2) / COLS));
-      const cur = parseFloat(root.getPropertyValue('--tw')) || 36;
-      if (max < cur) { root.setProperty('--tw', max + 'px'); root.setProperty('--rt', max + 'px'); }
     }
   }
 
@@ -175,9 +180,11 @@
     const notch = rot ? (vh > 700 ? 80 : 0) : (vw > 700 && vh < 500 ? 90 : 0);
     document.body.classList.toggle('compact', H < 430);
     document.body.classList.toggle('tiny', H < 340);
-    const tw = Math.floor(Math.max(18, Math.min((W - notch - 2 * 52 - 44) / COLS, (H * 0.355) / 2 / 1.36, 56)));
-    root.setProperty('--tw', tw + 'px');
-    root.setProperty('--rt', tw + 'px');
+    // Yüksekliğe göre üst sınır: ıstaka ekranın yaklaşık %36'sını kaplar. Genişlik fit() içinde ölçülür.
+    const tw0 = Math.floor(Math.max(18, Math.min((H * 0.36 - 30) / 2.72, 46)));
+    root.setProperty('--tw0', tw0 + 'px');
+    root.setProperty('--tw', tw0 + 'px');
+    root.setProperty('--rt', tw0 + 'px');
     window.scrollTo(0, 0);
     fit();
   }
@@ -1484,6 +1491,39 @@
   }
 
   /* ---------- açılış ---------- */
+  (function splash() {
+    const s = $('#splash');
+    if (!s) return;
+    const img = $('#splashLogo'), src = $('#logoImg');
+    if (img && src) img.src = src.currentSrc || src.src;
+    const calm = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const sky = document.createElement('div');
+    sky.className = 'splash-sky';
+    sky.setAttribute('aria-hidden', 'true');
+    let seed = 7;
+    const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+    for (let i = 0; i < 54; i++) {
+      const st = document.createElement('i');
+      st.style.cssText = `left:${(rnd() * 100).toFixed(1)}%;top:${(rnd() * 100).toFixed(1)}%;--sz:${(1.5 + rnd() * 3.5).toFixed(1)}px;--d:${(1.4 + rnd() * 2.2).toFixed(2)}s;--dl:${(rnd() * 2.4).toFixed(2)}s`;
+      if (i % 9 === 0) st.className = 'big';
+      sky.appendChild(st);
+    }
+    for (let i = 0; i < 3; i++) {
+      const sh = document.createElement('b');
+      sh.style.cssText = `left:${(10 + rnd() * 55).toFixed(0)}%;top:${(4 + rnd() * 30).toFixed(0)}%;--dl:${(0.5 + i * 0.9).toFixed(1)}s`;
+      sky.appendChild(sh);
+    }
+    s.insertBefore(sky, s.firstChild);
+    let finished = false;
+    const done = () => {
+      if (finished) return;
+      finished = true;
+      s.classList.add('out');
+      setTimeout(() => s.remove(), 700);
+    };
+    s.addEventListener('click', done);
+    setTimeout(done, calm ? 900 : 3300);
+  })();
   $('#oStake').innerHTML = '<option value="0">Serbest (çipsiz)</option>' + P.STAKES.map((s, i) => `<option value="${i + 1}">${s.name} · ${fmt(s.entry)}${s.max === null ? '+' : ' – ' + fmt(s.max)} çip</option>`).join('');
   (function touchIcon() {
     const img = $('#logoImg');
