@@ -1367,3 +1367,17 @@ input[type=range] { width: 100%; accent-color: var(--gold); height: 26px; margin
 @keyframes pickIn { from { opacity: 0; transform: translateY(-6px); } }
 .avpick:not([hidden]) { animation: pickIn .22s ease-out; padding: 10px; border-radius: 14px; background: rgba(255,255,255,.04); border: 1px solid var(--line); }
 .tiny .pfedit { width: 18px; height: 18px; } .tiny .pfedit svg { width: 10px; height: 10px; }
+
+/* v13: ALAZ filigranı: ince altın çizgi harfler, geniş aralık, yavaş parıltı */
+@keyframes alazSheen { 0%, 35% { background-position: 160% 0; } 100% { background-position: -60% 0; } }
+@keyframes alazGlow { 0%, 100% { filter: drop-shadow(0 0 6px rgba(240,193,76,.10)); } 50% { filter: drop-shadow(0 0 14px rgba(240,193,76,.28)); } }
+#melds::before, #melds::after {
+  font: 600 min(calc((100cqw - 94px) / 10.4), calc(var(--H, 380px) * .26), 82px) / 1 var(--display, serif);
+  letter-spacing: .34em; padding-left: .34em; box-sizing: border-box;
+  color: transparent; -webkit-text-stroke: 1.1px rgba(242,205,132,.62); text-shadow: none;
+  background: linear-gradient(105deg, transparent 0 42%, rgba(255,240,200,.55) 50%, transparent 58% 100%) 160% 0 / 250% 100% no-repeat;
+  -webkit-background-clip: text; background-clip: text;
+  animation: alazSheen 7s ease-in-out infinite, alazGlow 7s ease-in-out infinite;
+}
+#melds::after { animation-delay: 3.5s, 3.5s; }
+@media (prefers-reduced-motion: reduce) { #melds::before, #melds::after { animation: none; } }
