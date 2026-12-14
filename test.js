@@ -73,7 +73,7 @@ test('Market: seviye ve Elmas kontrolü, alınan ürün takılır, sahte kayıt 
   assert.ok(P.owns(p, 'rack', 'ceviz') && P.owns(p, 'frame', 'sade'));
   assert.ok(!P.buyItem(p, 'rack', 'buzul').ok);                          // Elmas yok
   p.gems = 100000;
-  assert.ok(P.buyItem(p, 'rack', 'gold').msg.includes('seviyede'));        // seviye yetmez
+  p.gems = 100; assert.ok(P.buyItem(p, 'rack', 'gold').msg.includes('Elmasın yetmiyor')); p.gems = 100000;
   const r = P.buyItem(p, 'rack', 'buzul');
   assert.ok(r.ok); assert.strictEqual(p.gems, 100000 - 250); assert.strictEqual(p.rack, 'buzul');
   assert.ok(!P.buyItem(p, 'rack', 'buzul').ok);                          // ikinci kez alınmaz

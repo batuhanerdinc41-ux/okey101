@@ -500,25 +500,25 @@
     return { streak, gems, next: loginGems(streak + 1) };
   }
 
-  // Market: ıstaka temaları ve sohbet çerçeveleri. price 0 = herkeste var. lv = gereken seviye.
+  // Market: ıstaka temaları ve sohbet çerçeveleri. price 0 = herkeste var. Fiyat merdiveni: en iyileri çok Elmas ister.
   const RACKS = [
     { id: 'ceviz', name: 'Ceviz', price: 0, lv: 1, tier: 0, desc: 'Klasik ahşap ıstaka' },
     { id: 'buzul', name: 'Buzul', price: 250, lv: 1, tier: 1, desc: 'Buz kristalleri ve parıltı' },
-    { id: 'zumrut', name: 'Zümrüt', price: 450, lv: 3, tier: 1, desc: 'Damarlı yeşil taş' },
-    { id: 'alev', name: 'Alevli', price: 800, lv: 5, tier: 2, desc: 'Altından yükselen alevler' },
-    { id: 'elektrik', name: 'Elektrikli', price: 1200, lv: 8, tier: 2, desc: 'Çakan şimşekler' },
-    { id: 'galaksi', name: 'Galaksi', price: 2000, lv: 12, tier: 3, desc: 'Kayan yıldızlar, mor bulutsu' },
-    { id: 'gold', name: 'Gold', price: 3800, lv: 16, tier: 3, desc: 'Parlayan saf altın' },
-    { id: 'elmas', name: 'Elmas', price: 7500, lv: 25, tier: 4, desc: 'Gökkuşağı yansımalı kristal' },
+    { id: 'zumrut', name: 'Zümrüt', price: 450, lv: 1, tier: 1, desc: 'Damarlı yeşil taş' },
+    { id: 'alev', name: 'Alevli', price: 800, lv: 1, tier: 2, desc: 'Altından yükselen alevler' },
+    { id: 'elektrik', name: 'Elektrikli', price: 1200, lv: 1, tier: 2, desc: 'Çakan şimşekler' },
+    { id: 'galaksi', name: 'Galaksi', price: 2000, lv: 1, tier: 3, desc: 'Kayan yıldızlar, mor bulutsu' },
+    { id: 'gold', name: 'Gold', price: 3800, lv: 1, tier: 3, desc: 'Parlayan saf altın' },
+    { id: 'elmas', name: 'Elmas', price: 7500, lv: 1, tier: 4, desc: 'Gökkuşağı yansımalı kristal' },
   ];
   const FRAMES = [
     { id: 'sade', name: 'Sade', price: 0, lv: 1, tier: 0, desc: 'Klasik mesaj balonu' },
     { id: 'gul', name: 'Gül', price: 150, lv: 1, tier: 1, desc: 'Pembe gül çerçeve' },
-    { id: 'okyanus', name: 'Okyanus', price: 300, lv: 3, tier: 1, desc: 'Turkuaz dalga' },
-    { id: 'neon', name: 'Neon', price: 650, lv: 6, tier: 2, desc: 'Yanıp sönen neon ışık' },
-    { id: 'ates', name: 'Ateş', price: 1000, lv: 9, tier: 2, desc: 'Alevli kenar' },
-    { id: 'altin', name: 'Altın', price: 2400, lv: 14, tier: 3, desc: 'Çift altın çerçeve' },
-    { id: 'elmas', name: 'Elmas', price: 5000, lv: 22, tier: 4, desc: 'Işık kıran kristal' },
+    { id: 'okyanus', name: 'Okyanus', price: 300, lv: 1, tier: 1, desc: 'Turkuaz dalga' },
+    { id: 'neon', name: 'Neon', price: 650, lv: 1, tier: 2, desc: 'Yanıp sönen neon ışık' },
+    { id: 'ates', name: 'Ateş', price: 1000, lv: 1, tier: 2, desc: 'Alevli kenar' },
+    { id: 'altin', name: 'Altın', price: 2400, lv: 1, tier: 3, desc: 'Çift altın çerçeve' },
+    { id: 'elmas', name: 'Elmas', price: 5000, lv: 1, tier: 4, desc: 'Işık kıran kristal' },
   ];
   // Elmas paketleri (gerçek ödeme henüz yok; Market'te "yakında" görünür)
   const GEM_PACKS = [
