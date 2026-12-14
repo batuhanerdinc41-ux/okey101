@@ -1,0 +1,122 @@
+// Arayüz testi: menü, ayarlar, pencereler ve oyun masası telefon boyutlarında (yalnızca test için).
+// Kullanım: node arayuz-testi.js <klasör>
+const { chromium } = require('playwright');
+const path = require('path');
+const fs = require('fs');
+const OUT = process.argv[2] || 'arayuz';
+const SRC = fs.readFileSync('okey101-deneme.html', 'utf8');
+fs.writeFileSync('arayuz-test.html', '<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">' + SRC);
+const FILE = 'file://' + path.resolve('arayuz-test.html');
+const UA = 'Mozilla/5.0 (Linux; Android 11; CPH2195) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36';
+const SIZES = (process.env.SIZES || 'a54-800x360,a54nav-752x360,genis-915x412,tablet-1280x800').split(',').map((s) => {
+  const [name, wh] = [s, s.split('-').pop()]; const [w, h] = wh.split('x').map(Number); return [name, w, h];
+});
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const ev = (page, fn, arg) => page.evaluate(fn, arg).catch((e) => 'hata: ' + String(e).slice(0, 120));
+const closeSheet = (page) => ev(page, async () => {
+  const q = (s) => document.querySelector(s), sl = (ms) => new Promise((r) => setTimeout(r, ms));
+  for (let i = 0; i < 5 && !q('#overlay').hidden; i++) { const x = q('#sheet .x, #sheet [data-close], #sheet .close'); if (x) x.click(); else q('#overlay').click(); await sl(250); }
+  if (!q('#overlay').hidden) q('#overlay').hidden = true;
+});
+// Görünen öğeler birbirinin üstüne biniyor mu (oyun masası)
+const overlaps = (page, sels) => ev(page, (sels) => {
+  const box = (s) => { const e = document.querySelector(s); if (!e || e.hidden || e.offsetParent === null) return null; const r = e.getBoundingClientRect(); return r.width && r.height ? r : null; };
+  const out = [];
+  for (let i = 0; i < sels.length; i++) for (let j = i + 1; j < sels.length; j++) {
+    const a = box(sels[i]), b = box(sels[j]); if (!a || !b) continue;
+    const ox = Math.min(a.right, b.right) - Math.max(a.left, b.left), oy = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top);
+    if (ox > 2 && oy > 2) out.push(`${sels[i]} ∩ ${sels[j]} (${Math.round(ox)}x${Math.round(oy)})`);
+  }
+  const boxes = {}; for (const s of sels) { const r = box(s); if (r) boxes[s] = [Math.round(r.left), Math.round(r.top), Math.round(r.width), Math.round(r.height)]; }
+  return { out, boxes };
+}, sels);
+const GAME = ['header .hbtns', '#ticker', '#pTop', '#roundInfo', '#pLeft', '#pRight', '#dTop', '#dLeft', '#dRight', '#dMe', '#table', '#rackWrap', 'footer .tools:first-child', 'footer .tools:last-child', '#indicator', '#deck'];
+(async () => {
+  fs.mkdirSync(OUT, { recursive: true });
+  const browser = await chromium.launch();
+  const report = [];
+  for (const [name, w, h] of SIZES) {
+    const mobile = w < 1000;
+    const ctx = await browser.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: 2, isMobile: mobile, hasTouch: mobile, userAgent: mobile ? UA : undefined });
+    const page = await ctx.newPage();
+    const errs = [], rep = { name };
+    page.on('pageerror', (e) => errs.push(String(e).slice(0, 200)));
+    await page.addInitScript(() => { localStorage.setItem('okey.music', '0'); });
+    const shot = async (tag) => { await sleep(450); await page.screenshot({ path: `${OUT}/${name}-${tag}.png` }); };
+    await page.goto(FILE);
+    await sleep(3200);
+    await ev(page, async () => {
+      const q = (s) => document.querySelector(s), sl = (ms) => new Promise((r) => setTimeout(r, ms));
+      if (!q('#login').hidden) { q('#guestName').value = 'Batu'; q('#guestBtn').click(); await sl(500); }
+      for (let i = 0; i < 6 && !q('#overlay').hidden; i++) { const b = [...document.querySelectorAll('#sheet .buttons button')].pop(); if (b) b.click(); await sl(500); }
+    });
+    await sleep(800);
+    await shot('01-menu');
+    rep.menuScroll = await ev(page, () => { const m = document.querySelector('#menu'); return [m.scrollHeight, m.clientHeight, document.scrollingElement.scrollHeight, innerHeight]; });
+    await ev(page, () => document.querySelector('#setBtn').click());
+    await shot('02-ayarlar');
+    rep.ayarlar = await ev(page, () => { const p = document.querySelector('#setPop'); const r = p.getBoundingClientRect(); return { top: Math.round(r.top), bottom: Math.round(r.bottom), h: Math.round(r.height), scrollH: p.scrollHeight, clientH: p.clientHeight, ih: innerHeight, ow: getComputedStyle(p).overflowY }; });
+    await ev(page, () => document.querySelector('#setBtn').click());
+    await sleep(200);
+    for (const [tag, fn] of [['03-profil', () => document.querySelector('#meBtn').click()], ['04-market', () => document.querySelector('#gemsBtn').click()],
+      ['05-turnuva', () => document.querySelector('#modeTourney').click()], ['06-siralama', () => document.querySelector('#modeRank').click()]]) {
+      await ev(page, fn); await shot(tag); await closeSheet(page); await sleep(300);
+    }
+    await ev(page, () => document.querySelector('#modeClassic').click());
+    await shot('07-masa-sec');
+    // oyuna gir: klasik, ilk uygun masa
+    await ev(page, async () => {
+      const q = (s) => document.querySelector(s), sl = (ms) => new Promise((r) => setTimeout(r, ms));
+      q('#practice').click(); await sl(600);
+      if (!q('#overlay').hidden) { const c = [...document.querySelectorAll('#sheet .buttons button')].pop(); if (c) c.click(); }
+      for (let i = 0; i < 60 && q('#game').hidden; i++) await sl(150);
+    });
+    if (await ev(page, () => document.querySelector('#game').hidden)) {
+      await ev(page, async () => {
+        const q = (s) => document.querySelector(s), sl = (ms) => new Promise((r) => setTimeout(r, ms));
+        q('#setup').hidden = true; q('#menu').hidden = false; q('#modeTourney').click(); await sl(400);
+        q('[data-id="gunluk"]').click(); await sl(400);
+        [...document.querySelectorAll('#sheet .buttons button')].pop().click();
+        for (let i = 0; i < 60 && q('#game').hidden; i++) await sl(150);
+      });
+    }
+    await sleep(1600);
+    await ev(page, () => { const q = (s) => document.querySelector(s); if (!q('#overlay').hidden) { const b = q('#sheet .buttons button'); b && b.click(); } });
+    await shot('08-oyun-basi');
+    rep.oyunBasi = await overlaps(page, GAME);
+    // otomatik oyna: yerden çek, son taşı at; botlar per açsın
+    const t0 = Date.now();
+    let moves = 0;
+    while (Date.now() - t0 < 55000) {
+      const st = await ev(page, () => {
+        const q = (s) => document.querySelector(s);
+        if (!q('#overlay').hidden) { const b = [...document.querySelectorAll('#sheet .buttons button')].pop(); if (b) b.click(); return 'sheet'; }
+        if (q('#deck').classList.contains('hot')) return 'draw';
+        if (q('footer').classList.contains('mine')) return 'play';
+        return 'wait';
+      });
+      if (st === 'draw') { await page.tap('#deck .tile').catch(() => {}); moves++; }
+      else if (st === 'play') {
+        const tiles = await page.$$('#rack .tile:not(.wild)');
+        if (tiles.length) { await tiles[tiles.length - 1].tap().catch(() => {}); await sleep(120); await page.tap('#discardBtn').catch(() => {}); moves++; }
+      }
+      await sleep(350);
+      const melds = await ev(page, () => document.querySelectorAll('#melds .meld').length);
+      if (melds >= 6 && Date.now() - t0 > 20000) break;
+    }
+    rep.moves = moves;
+    // sıra bana gelene kadar bekle (yerden çekme anı)
+    for (let i = 0; i < 30; i++) { if (await ev(page, () => document.querySelector('#deck').classList.contains('hot'))) break; await sleep(300); }
+    await shot('09-oyun-ortasi');
+    rep.oyunOrtasi = await overlaps(page, GAME);
+    rep.melds = await ev(page, () => document.querySelectorAll('#melds .meld').length);
+    rep.vars = await ev(page, () => { const s = getComputedStyle(document.documentElement); return ['--W', '--H', '--Z', '--tw', '--tw0'].map((k) => k + '=' + s.getPropertyValue(k)).join(' '); });
+    await ev(page, () => document.querySelector('#menuBtn').click()); await shot('10-oyun-menu'); await closeSheet(page);
+    await ev(page, () => document.querySelector('#chatBtn').click()); await shot('11-sohbet');
+    report.push({ ...rep, errs });
+    await ctx.close();
+  }
+  await browser.close();
+  fs.writeFileSync(`${OUT}/rapor.json`, JSON.stringify(report, null, 2));
+  console.log(JSON.stringify(report, null, 2));
+})();
