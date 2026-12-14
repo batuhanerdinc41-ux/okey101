@@ -994,3 +994,19 @@ input[type=range] { width: 100%; accent-color: var(--gold); height: 26px; margin
 /* v9c: her yarıda tek bir ALAZ okunsun: bölüm çizgileri silik, filigran biraz daha belirgin */
 .zone.zM, .zone.zR { border-left: 1px dashed rgba(232,206,140,.12); }
 #melds::before, #melds::after { color: rgba(255,244,214,.15); -webkit-text-stroke: 1px rgba(232,206,140,.22); letter-spacing: .1em; }
+
+/* v10: promosyon kodu */
+.promo { display: flex; flex-direction: column; gap: 5px; margin: 8px 0 4px; text-align: left; }
+.promo label { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.promo-row { display: flex; gap: 6px; }
+.promo-row input { flex: 1; min-width: 0; height: 34px; padding: 0 10px; border-radius: 9px; border: 1px solid rgba(227,178,90,.35); background: rgba(0,0,0,.28); color: var(--text, #f4efe0); font: 600 14px var(--body, system-ui); }
+.promo-row input:focus { outline: 2px solid var(--gold, #e3b25a); outline-offset: 1px; }
+.promo-row .btn { height: 34px; padding: 0 14px; }
+.promo-msg { min-height: 16px; margin: 0; font-size: 12px; color: var(--muted); }
+.promo-msg.bad { color: #ff8a80; }
+#sheet .promo-row .btn.gold { opacity: 1; filter: none; }
+.compact #sheet table { font-size: 13px; }
+.compact #sheet td, .compact #sheet th { padding: 2px 6px; }
+.compact .promo { margin: 2px 0; }
+.btn.gold:hover:not(:disabled) { background: linear-gradient(180deg, var(--gold-hi), var(--gold)); filter: brightness(1.06); }
+.btn.red:hover:not(:disabled) { background: linear-gradient(180deg, #e5675e, var(--red)); filter: brightness(1.06); }

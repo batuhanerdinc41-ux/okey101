@@ -1260,8 +1260,20 @@
     if (P.wheelStatus(prof, Date.now()).ready) buttons.push(['Günlük çark', 'gold', wheelSheet]);
     else if (d.ready) buttons.push(['Günlük bonus', 'gold', dailySheet]);
     if (r.ready) buttons.push([`Acil çip +${r.reward}`, 'gold', () => { const n = P.claimRescue(prof, Date.now()); saveProfile(); toast(`+${n} çip`); }]);
-    sheet(`<h2>${fmt(prof.chips)} çip</h2><table><tr><th>Masa</th><th>Giriş</th><th>Çip aralığı</th><th>Seviye</th></tr>${rows}</table>
+    sheet(`<h2>${fmt(prof.chips)} çip</h2>
+      <form class="promo" id="promoForm" autocomplete="off"><label for="promoIn">Promosyon kodu</label>
+        <div class="promo-row"><input id="promoIn" type="text" maxlength="32" placeholder="Kodu yaz" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="done"><button class="btn gold" id="promoGo" type="submit">Kullan</button></div>
+        <p class="promo-msg" id="promoMsg" role="status" aria-live="polite"></p></form>
+      <table><tr><th>Masa</th><th>Giriş</th><th>Çip aralığı</th><th>Seviye</th></tr>${rows}</table>
       <p class="note">${r.low && !r.ready ? `Çipin bitti. Acil çip ${P.duration(r.wait)} sonra. ` : ''}Çipler oyun içi puandır, gerçek paraya çevrilmez. Hesabın bu cihazda saklanır.</p>`, buttons);
+    const form = $('#promoForm');
+    if (form) form.onsubmit = (e) => {
+      e.preventDefault();
+      const res = P.redeemPromo(prof, $('#promoIn').value);
+      const msg = $('#promoMsg');
+      if (res.ok) { saveProfile(); closeSheet(); toast(`Kod kabul edildi: ${res.msg}`); return; }
+      msg.textContent = res.msg; msg.className = 'promo-msg bad';
+    };
   }
 
   /* arkadaşlar */

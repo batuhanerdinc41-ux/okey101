@@ -10,6 +10,20 @@ const T = (c, n, copy = 0) => copy * 52 + c * 13 + (n - 1); // c: 0 kırmızı 1
 const W = T(0, 5), W2 = T(0, 5, 1), FAKE = 104;
 let passed = 0;
 const test = (name, fn) => { fn(); passed++; };
+test('promosyon kodu: bir kez, büyük/küçük harf ve boşluk fark etmez', () => {
+  const P = require('./profile.js');
+  const p = P.newProfile({ name: 'T' });
+  const c0 = p.chips;
+  assert.strictEqual(P.redeemPromo(p, 'yanlis').ok, false);
+  assert.strictEqual(P.redeemPromo(p, '').ok, false);
+  const r = P.redeemPromo(p, '  BatuhanAkile ');
+  assert.ok(r.ok); assert.strictEqual(p.chips, c0 + 100000);
+  assert.strictEqual(P.redeemPromo(p, 'batuhanakile').ok, false);
+  assert.strictEqual(p.chips, c0 + 100000);
+  assert.deepStrictEqual(P.normalize(JSON.parse(JSON.stringify(p))).promos, ['batuhanakile']);
+  assert.strictEqual(P.redeemPromo(P.newProfile({ name: 'U' }), '__proto__').ok, false);
+  assert.strictEqual(P.redeemPromo(P.newProfile({ name: 'U' }), 'constructor').ok, false);
+});
 
 test('hediye: fiyat sırası, sunucu doğrulaması ve oyun sonuna kadar kalma', () => {
   const P = require('./profile.js');

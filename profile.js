@@ -101,7 +101,7 @@
       v: 1, uid: id, fc: friendCode(id), name: cleanName(name) || 'Oyuncu', provider, email,
       xp: 0, chips: START_CHIPS, friends: [],
       stats: { matches: 0, wins: 0, hands: 0, handWins: 0 },
-      lastDaily: 0, streak: 0, rescueAt: 0, lastWheel: 0, activeMatch: null, lastHandKey: '', created: Date.now(),
+      lastDaily: 0, streak: 0, rescueAt: 0, lastWheel: 0, promos: [], activeMatch: null, lastHandKey: '', created: Date.now(),
     };
   }
 
@@ -115,6 +115,7 @@
     out.chips = p.chips === undefined ? base.chips : Math.max(0, Math.floor(Number(p.chips) || 0));
     out.xp = Math.max(0, Math.floor(Number(p.xp) || 0));
     out.lastWheel = Math.max(0, Number(p.lastWheel) || 0);
+    out.promos = Array.isArray(p.promos) ? p.promos.filter((x) => typeof x === 'string').slice(0, 50) : [];
     out.fc = friendCode(out.uid);
     return out;
   }
@@ -240,6 +241,21 @@
     return s.reward;
   }
 
+  /* ---- promosyon kodu: her kod bir profilde bir kez kullanılır ---- */
+  const PROMOS = { batuhanakile: 100000 };
+  const promoKey = (s) => String(s || '').toLocaleLowerCase('tr-TR').replace(/İ/g, 'i').replace(/ı/g, 'i').replace(/[^a-z0-9]/g, '');
+  function redeemPromo(p, code) {
+    const k = promoKey(code);
+    if (!k) return { ok: false, msg: 'Kodu yaz.' };
+    const reward = Object.prototype.hasOwnProperty.call(PROMOS, k) ? PROMOS[k] : 0;
+    if (!reward) return { ok: false, msg: 'Geçersiz kod.' };
+    if (!Array.isArray(p.promos)) p.promos = [];
+    if (p.promos.includes(k)) return { ok: false, msg: 'Bu kodu zaten kullandın.' };
+    p.promos.push(k);
+    p.chips += reward;
+    return { ok: true, chips: reward, msg: `+${fmt(reward)} çip` };
+  }
+
   /* ---- çark ---- */
   function wheelPick(r) {
     const total = WHEEL_W.reduce((a, b) => a + b, 0);
@@ -282,6 +298,6 @@
   return {
     START_CHIPS, RESCUE_BELOW, WHEEL, WHEEL_W, STAKES, GIFTS, TITLES, tierFor, clampStake, feeMax, dailyReward, need, levelInfo, titleOf, stakeOf, fmt, friendCode, normCode, newUid, cleanName,
     newProfile, normalize, addXp, stakeStatus, stakeError, bestStake, wheelPick, wheelStatus, wheelSpin, beginMatch, refundMatch, abandonMatch, settleMatch, handDone,
-    dailyStatus, claimDaily, rescueStatus, claimRescue, addFriend, removeFriend, duration,
+    dailyStatus, claimDaily, rescueStatus, claimRescue, redeemPromo, addFriend, removeFriend, duration,
   };
 });
