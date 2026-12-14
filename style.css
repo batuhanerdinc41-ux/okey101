@@ -1387,6 +1387,8 @@ input[type=range] { width: 100%; accent-color: var(--gold); height: 26px; margin
   font-weight: 200;
   -webkit-text-stroke: 0;
   color: transparent;
-  background: linear-gradient(105deg, rgba(242,205,132,.42) 0 42%, rgba(255,240,200,.85) 50%, rgba(242,205,132,.42) 58% 100%) 160% 0 / 250% 100% no-repeat;
+  background:
+    linear-gradient(105deg, transparent 0 42%, rgba(255,244,214,.9) 50%, transparent 58% 100%) 160% 0 / 250% 100% no-repeat,
+    linear-gradient(180deg, rgba(246,214,150,.5), rgba(214,170,92,.42)) 0 0 / 100% 100% no-repeat;
   -webkit-background-clip: text; background-clip: text;
 }
