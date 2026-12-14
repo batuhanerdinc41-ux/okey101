@@ -1660,3 +1660,8 @@ footer.mine #rack[data-th]:not([data-th="ceviz"]) { box-shadow: inset 0 2px 0 rg
 .compact .trophy, .compact .podium { width: 84px; height: 84px; }
 .tiny .trophy, .tiny .podium { width: 64px; height: 64px; }
 @media (prefers-reduced-motion: reduce) { .trophy *, .podium * { animation: none !important; } .trophy .em { display: none; } }
+
+/* v18: Turnuva, Hazard ve Sıralama logoları yazının üstündeki boşlukta ortada, biraz aşağıda */
+.mcard.tcard .art, .mcard.hcard .art, .mcard.rcard .art { top: 12px; bottom: 66px; display: flex; align-items: center; justify-content: center; }
+.compact .mcard.tcard .art, .compact .mcard.hcard .art, .compact .mcard.rcard .art { top: 10px; bottom: 58px; }
+.tiny .mcard.tcard .art, .tiny .mcard.hcard .art, .tiny .mcard.rcard .art { top: 8px; bottom: 50px; }
