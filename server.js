@@ -106,7 +106,8 @@ function boardView(uid) {
 // Masada görünen seviye ve arkadaş kodu (kod, oyuncunun kimliğinden sunucuda türetilir)
 function seatInfo(b) {
   const uid = String(b.uid || '');
-  return { level: Number(b.level) || 1, pic: Profile.cleanPic(b.pic), fc: /^[A-Za-z0-9_-]{6,40}$/.test(uid) ? Profile.friendCode(uid) : '' };
+  return { level: Number(b.level) || 1, pic: Profile.cleanPic(b.pic), fc: /^[A-Za-z0-9_-]{6,40}$/.test(uid) ? Profile.friendCode(uid) : '',
+    fr: Profile.cleanFrame(b.fr), bd: Profile.cleanBadges(b.bd) };
 }
 function touchUser(b) {
   const uid = String(b.uid || '');

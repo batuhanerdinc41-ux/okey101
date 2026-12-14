@@ -13,6 +13,17 @@
   // Botların seviyesi isimden sabit türetilir (her açılışta aynı görünür)
   const botPic = (name) => { let h = 3; for (const c of String(name)) h = (h * 37 + c.charCodeAt(0)) % 9973; return h % 12; };
   const botLevel = (name) => { let h = 7; for (const c of String(name)) h = (h * 31 + c.charCodeAt(0)) % 9973; return 4 + (h % 35); };
+  // botlara isimden sabit, seviyesine uygun birkaç rozet ve bir sohbet çerçevesi
+  const botBadges = (name) => {
+    const P = prof(), lv = botLevel(name);
+    let h = 11; for (const c of String(name)) h = (h * 41 + c.charCodeAt(0)) % 9973;
+    const pool = P.BADGES.filter((b) => b.tier <= (lv >= 25 ? 4 : lv >= 15 ? 3 : 2));
+    const n = Math.min(pool.length, 1 + (h % 4) + (lv >= 20 ? 1 : 0)), out = [];
+    for (let i = 0; i < n; i++) { const b = pool[(h + i * 5) % pool.length]; if (!out.includes(b.id)) out.push(b.id); }
+    return out.sort((a, b) => P.badgeDef(b).tier - P.badgeDef(a).tier);
+  };
+  const botFrame = (name) => { const P = prof(), lv = botLevel(name); let h = 5; for (const c of String(name)) h = (h * 43 + c.charCodeAt(0)) % 9973;
+    const ok = P.FRAMES.filter((f) => f.lv <= lv); return h % 3 ? ok[h % ok.length].id : 'sade'; };
 
   class Room {
     constructor({ code = '', options = {}, onChange = () => {}, rng, newToken, botDelay = 900, autoNext = 45000, botNames }) {
@@ -85,7 +96,8 @@
       const t = this.newToken();
       const lv = info && Number(info.level), fc = info && String(info.fc || ''), pc = info ? Number(info.pic) : -1;
       this.seats[seat] = { name: clean(name), token: t, bot: false, connected: true,
-        level: lv >= 1 && lv <= 999 ? Math.floor(lv) : 1, fc: /^[A-Z0-9]{4}-[A-Z0-9]{4}$/.test(fc) ? fc : '', pic: Number.isInteger(pc) && pc >= 0 && pc < 12 ? pc : -1 };
+        level: lv >= 1 && lv <= 999 ? Math.floor(lv) : 1, fc: /^[A-Z0-9]{4}-[A-Z0-9]{4}$/.test(fc) ? fc : '', pic: Number.isInteger(pc) && pc >= 0 && pc < 12 ? pc : -1,
+        fr: prof().cleanFrame(info && info.fr), bd: prof().cleanBadges(info && info.bd) };
       this.turnKey = ''; // bot yerine oturana süre baştan başlar
       if (!this.humans().some((s) => s === this.seats[this.host])) this.host = seat;
       this.log(seat, `${this.seats[seat].name} masaya katıldı`);
@@ -240,7 +252,7 @@
       if (!s || !text || now - (s.lastChat || 0) < 250) return;
       s.lastChat = now;
       const team = this.options.esli && channel === 'team';
-      this.chatLog.push({ n: ++this.chatSeq, seat, name: s.name, text, ch: team ? 'team' : 'all', team: seat % 2 });
+      this.chatLog.push({ n: ++this.chatSeq, seat, name: s.name, text, ch: team ? 'team' : 'all', team: seat % 2, fr: s.bot ? botFrame(s.name) : (s.fr || 'sade') });
       if (this.chatLog.length > 40) this.chatLog.shift();
       this.changed();
     }
@@ -327,7 +339,7 @@
         status: this.status,
         me: seat,
         host: this.host,
-        seats: this.seats.map((s) => s && { name: s.name, bot: s.bot, connected: s.connected, level: s.bot ? botLevel(s.name) : (s.level || 1), fc: s.bot ? '' : (s.fc || ''), pic: s.bot ? botPic(s.name) : (Number.isInteger(s.pic) ? s.pic : -1) }),
+        seats: this.seats.map((s) => s && { name: s.name, bot: s.bot, connected: s.connected, level: s.bot ? botLevel(s.name) : (s.level || 1), fc: s.bot ? '' : (s.fc || ''), pic: s.bot ? botPic(s.name) : (Number.isInteger(s.pic) ? s.pic : -1), fr: s.bot ? botFrame(s.name) : (s.fr || 'sade'), bd: s.bot ? botBadges(s.name) : (s.bd || []) }),
         options: this.options,
         round: this.round,
         totals: this.totals,

@@ -30,3 +30,11 @@ Tarayıcıda çalışan, ana ekrana eklenince uygulama gibi tam ekran açılan b
 - Oyunda bir oyuncuya dokununca bilgi kartı: isim, seviye, arkadaş ekle, hediye gönder.
 - Her zaman yatay: telefon dik tutulsa da sahne döner; Android'de ilk dokunuşta tam ekran + yatay kilit denenir.
 - Arka plan müziği: hicaz makamında, tarayıcıda üretilen saz + darbuka döngüsü. Menüdeki nota düğmesi ve oyun içi ☰ menüsünden açılıp kapanır.
+
+## v2.2: Elmas, Market, görevler, rozetler
+- **Elmas** ikinci para birimidir. Kazanma yolları: üst üste giriş (2. gün +5, 3. gün +8 … 7. günden sonra her gün +20), çarktaki iki nadir mavi dilim (10 ve 50 Elmas, toplam %3 şans), günlük görevlerin üçünü bitirmek (+5) ve rozetler.
+- **Market** (menüdeki altın düğme ya da üstteki Elmas sayacı): 7 hareketli ıstaka teması (Buzul 250 → Elmas 7.500, üst seviyeler seviye ister) ve 6 sohbet çerçevesi (Gül 150 → Elmas 5.000). Satın alma iki dokunuşla onaylanır, alınan ürün hemen takılır.
+- **Elmas paketleri** Market'te fiyatıyla görünür ama gerçek ödeme kapalıdır ("Yakında"). Açmak için bir ödeme sağlayıcısı (uygulama mağazası için Google Play / Apple, web için iyzico, PayTR ya da Stripe), sunucuda ödeme doğrulama ve Elmas bakiyesinin cihaz yerine sunucuda tutulması gerekir.
+- **Günlük görevler:** her gün Türkiye saatiyle gece yarısı yenilenen 3 görev; çip ve XP verir.
+- **Rozetler:** 14 rozet (bronz, gümüş, altın, elmas). Profilde hepsi ilerlemesiyle görünür; masada oyuncu kartında en iyi 6 rozet görünür.
+- **elika58** kodu her girişte +200.000 çip ve +50.000 Elmas verir.

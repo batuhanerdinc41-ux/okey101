@@ -40,17 +40,92 @@ test('profil resmi: geçerli aralıkta kalır, masada görünür', () => {
   assert.strictEqual(sn.seats[0].pic, 5);
   assert.strictEqual(sn.seats[1].pic, -1);
 });
-test('promosyon kodu elika58: her girişte 100.000 çip', () => {
+test('promosyon kodu elika58: her girişte 200.000 çip ve 50.000 Elmas', () => {
   const P = require('./profile.js');
   const p = P.newProfile({ name: 'E' });
   const c0 = p.chips;
   for (let i = 1; i <= 3; i++) {
     const r = P.redeemPromo(p, i === 2 ? ' ELIKA58 ' : 'elika58');
-    assert.ok(r.ok); assert.strictEqual(p.chips, c0 + 100000 * i);
+    assert.ok(r.ok); assert.strictEqual(p.chips, c0 + 200000 * i); assert.strictEqual(p.gems, 50000 * i);
   }
   assert.deepStrictEqual(p.promos, []);
 });
 
+{
+const T0 = Date.UTC(2026, 11, 14, 9);
+test('Elmas: giriş serisi 2. günden itibaren, ara verince sıfırlanır', () => {
+  const P = require('./profile.js');
+  const p = P.newProfile({ name: 'G' }), D = 24 * 3600e3;
+  assert.strictEqual(P.loginCheck(p, T0).gems, 0);
+  assert.strictEqual(P.loginCheck(p, T0 + 1000), null);                  // aynı gün tekrar yok
+  assert.deepStrictEqual(P.loginCheck(p, T0 + D), { streak: 2, gems: 5, next: 8 });
+  assert.strictEqual(P.loginCheck(p, T0 + 2 * D).gems, 8);
+  assert.strictEqual(p.gems, 13);
+  assert.strictEqual(P.loginCheck(p, T0 + 4 * D).streak, 1);             // bir gün atlandı
+  for (let i = 5; i < 15; i++) P.loginCheck(p, T0 + i * D);
+  assert.strictEqual(P.loginGems(10), 20);
+  assert.ok(p.stats.bestStreak >= 7);
+});
+
+test('Market: seviye ve Elmas kontrolü, alınan ürün takılır, sahte kayıt temizlenir', () => {
+  const P = require('./profile.js');
+  const p = P.newProfile({ name: 'M' });
+  assert.ok(P.owns(p, 'rack', 'ceviz') && P.owns(p, 'frame', 'sade'));
+  assert.ok(!P.buyItem(p, 'rack', 'buzul').ok);                          // Elmas yok
+  p.gems = 100000;
+  assert.ok(P.buyItem(p, 'rack', 'gold').msg.includes('seviyede'));        // seviye yetmez
+  const r = P.buyItem(p, 'rack', 'buzul');
+  assert.ok(r.ok); assert.strictEqual(p.gems, 100000 - 250); assert.strictEqual(p.rack, 'buzul');
+  assert.ok(!P.buyItem(p, 'rack', 'buzul').ok);                          // ikinci kez alınmaz
+  assert.ok(P.equip(p, 'rack', 'ceviz') && !P.equip(p, 'rack', 'alev'));
+  const prices = P.RACKS.map((x) => x.price);
+  assert.ok(prices.every((v, i, a) => !i || v > a[i - 1]));              // fiyat merdiveni
+  const bad = P.normalize(Object.assign(JSON.parse(JSON.stringify(p)), { rack: 'elmas', frame: 'yok', owned: { rack: ['buzul', 'sahte'], frame: 'x' }, gems: -5 }));
+  assert.strictEqual(bad.rack, 'ceviz'); assert.strictEqual(bad.frame, 'sade'); assert.deepStrictEqual(bad.owned.rack, ['buzul']); assert.strictEqual(bad.gems, 0);
+  assert.ok(P.GEM_PACKS.length === 5 && P.GEM_PACKS.every((g) => g.price.includes('₺')));
+});
+
+test('günlük görevler: her gün 3 farklı görev, ilerleme, ödül ve üçü bitince Elmas', () => {
+  const P = require('./profile.js');
+  const p = P.newProfile({ name: 'T' });
+  const v = P.missionView(p, T0);
+  assert.strictEqual(v.list.length, 3); assert.strictEqual(new Set(v.list.map((x) => x.id)).size, 3);
+  assert.deepStrictEqual(P.missionView(p, T0 + 1000).list.map((x) => x.id), v.list.map((x) => x.id));
+  const c0 = p.chips, x0 = p.xp;
+  for (const m of v.list) {
+    assert.strictEqual(P.claimMission(p, m.id, T0), null);               // bitmeden alınmaz
+    P.track(p, m.ev, m.goal, T0);
+  }
+  let gems = 0, chips = 0;
+  for (const m of v.list) { const r = P.claimMission(p, m.id, T0); chips += r.chips; gems += r.gems; }
+  assert.strictEqual(p.chips, c0 + chips); assert.ok(p.xp > x0); assert.strictEqual(gems, P.MISSION_BONUS_GEMS);
+  assert.strictEqual(P.claimMission(p, v.list[0].id, T0), null);         // ikinci kez yok
+  assert.strictEqual(p.stats.missions, 3);
+  // ertesi gün yeni görevler
+  const ids = new Set();
+  for (let d = 1; d < 8; d++) P.missionView(p, T0 + d * 24 * 3600e3).list.forEach((x) => ids.add(x.id));
+  assert.ok(ids.size >= 6);
+});
+
+test('rozetler: koşul sağlanınca bir kez verilir, Elmas ödüllü, masada en fazla 6', () => {
+  const P = require('./profile.js');
+  const p = P.newProfile({ name: 'R' });
+  assert.deepStrictEqual(P.checkBadges(p, T0), []);
+  p.stats.hands = 100;
+  const g = P.checkBadges(p, T0);
+  assert.deepStrictEqual(g.map((b) => b.id), ['el100']); assert.strictEqual(p.gems, 20);
+  assert.deepStrictEqual(P.checkBadges(p, T0), []);
+  p.stats.hazardWins = 10; P.track(p, 'hazardHit', 50, T0); p.stats.wins = 200; p.stats.hands = 2000;
+  P.checkBadges(p, T0);
+  assert.ok(p.badges.hazard && p.badges.renk && p.badges.galip100);
+  assert.strictEqual(P.showBadges(p)[0], 'galip100');
+  assert.ok(P.showBadges(p).length <= 6);
+  assert.deepStrictEqual(P.cleanBadges(['hazard', 'sahte', 'hazard']), ['hazard']);
+  const n = P.normalize(Object.assign(JSON.parse(JSON.stringify(p)), { badges: { hazard: 5, sahte: 9 } }));
+  assert.deepStrictEqual(Object.keys(n.badges), ['hazard']);
+});
+
+}
 test('masada oyuncu bilgisi: seviye ve arkadaş kodu, botlara sabit seviye', () => {
   const r = new Room({ code: '', options: {}, autoNext: 0 });
   r.join('Ali', '', { level: 17, fc: 'AB12-CD34' });
@@ -141,14 +216,15 @@ test('masa sınıfları: giriş ücreti ve çip aralığı (seviyeden bağımsı
   p.chips = 1500000; assert.strictEqual(P.bestStake(p).name, 'Padişah Masası');
   p.chips = 9000000; assert.strictEqual(P.stakeError(p, 1500000), '');
 });
-test('çark: 24 saatte bir, 3.000-60.000, ağırlıklar', () => {
-  assert.strictEqual(Math.min(...P.WHEEL), 3000);
-  assert.strictEqual(Math.max(...P.WHEEL), 60000);
-  assert.ok(P.WHEEL.every((v, i, a) => !i || v > a[i - 1]));          // düşükten yükseğe
+test('çark: 24 saatte bir, 3.000-60.000 çip ve iki nadir Elmas dilimi', () => {
+  assert.strictEqual(Math.min(...P.WHEEL_CHIPS), 3000);
+  assert.strictEqual(Math.max(...P.WHEEL_CHIPS), 60000);
+  assert.ok(P.WHEEL_CHIPS.every((v, i, a) => !i || v > a[i - 1]));      // düşükten yükseğe
+  assert.strictEqual(P.WHEEL_GEM.filter(Boolean).length, 2);
   const p = P.newProfile({ name: 'A' }), c0 = p.chips;
   assert.ok(P.wheelStatus(p, NOW).ready);
   const r = P.wheelSpin(p, NOW, 0);
-  assert.deepStrictEqual(r, { index: 0, prize: 3000 });
+  assert.deepStrictEqual(r, { index: 0, prize: 3000, gem: false });
   assert.strictEqual(p.chips, c0 + 3000);
   assert.strictEqual(P.wheelSpin(p, NOW + 3600e3, 0.5), null);         // 1 saat sonra yok
   assert.strictEqual(P.wheelSpin(p, NOW + 23.9 * 3600e3, 0.5), null);
@@ -158,8 +234,16 @@ test('çark: 24 saatte bir, 3.000-60.000, ağırlıklar', () => {
   assert.ok(P.wheelStatus(q, NOW).wait <= 24 * 3600e3);
   const cnt = new Array(P.WHEEL.length).fill(0);
   for (let i = 0; i < 20000; i++) cnt[P.wheelPick((i + 0.5) / 20000)]++;
-  assert.ok(cnt[0] > cnt[4] && cnt[4] > cnt[9] && cnt[9] > 0);
-  const ev = P.WHEEL.reduce((a, v, i) => a + v * P.WHEEL_W[i], 0) / P.WHEEL_W.reduce((a, b) => a + b, 0);
+  const tot = P.WHEEL_W.reduce((a, b) => a + b, 0);
+  assert.ok(cnt[0] > cnt[4] && cnt[4] > cnt[11] && cnt[11] > 0);
+  const gemIdx = P.WHEEL_GEM.map((g, i) => (g ? i : -1)).filter((i) => i >= 0);
+  const gemShare = gemIdx.reduce((a, i) => a + P.WHEEL_W[i], 0) / tot;
+  assert.ok(gemShare > 0.02 && gemShare < 0.05);                        // Elmas nadir
+  const g = P.newProfile({ name: 'C' }); const c1 = g.chips;
+  let acc = 0; for (let i = 0; i < gemIdx[0]; i++) acc += P.WHEEL_W[i];
+  const gr = P.wheelSpin(g, NOW, (acc + 0.1) / tot);
+  assert.ok(gr.gem && gr.prize === 10 && g.gems === 10 && g.chips === c1);
+  const ev = P.WHEEL.reduce((a, v, i) => a + (P.WHEEL_GEM[i] ? 0 : v * P.WHEEL_W[i]), 0) / tot;
   assert.ok(ev > 8000 && ev < 14000);
 });
 test('klasik maç: kazanan masa x4, 2. olan kaybetmez, diğerleri masa kadar kaybeder', () => {

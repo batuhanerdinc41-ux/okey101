@@ -103,7 +103,7 @@
       room.options = room.sanitize(room.options || {});
       room.changed();
     } else {
-      room.join(name, '', { level: prof ? myLevel() : 1, fc: prof ? prof.fc : '', pic: myPic() });
+      room.join(name, '', Object.assign({ level: prof ? myLevel() : 1, fc: prof ? prof.fc : '', pic: myPic() }, myLook()));
       room.start(0);
     }
     return self;
@@ -127,7 +127,7 @@
   /* ---------- ekranlar ---------- */
   function show(id) {
     for (const s of ['login', 'menu', 'setup', 'lobby', 'game']) $('#' + s).hidden = s !== id;
-    if (id === 'menu') { renderMenu(); setTimeout(weeklyCheck, 900); }
+    if (id === 'menu') { renderMenu(); setTimeout(() => { const got = loginStreak(); setTimeout(weeklyCheck, got ? 4200 : 0); }, 900); }
     if (id === 'setup') renderSetup();
     if (id === 'login') initGoogle();
     document.body.dataset.screen = id;
@@ -437,7 +437,7 @@
       el.innerHTML = `${avatar(s && s.name, seat, s && s.pic)}<b>${esc(s ? s.name : '—')}${s && !s.connected ? ' ⚠' : ''}${mate ? '<em class="mate">Eş</em>' : ''}</b>
         <small class="st"><span>${state}</span><span class="pts">${snap.totals[seat]}p${pen}</span></small>
         <span class="minirack" aria-hidden="true"><i>ALAZ</i></span><span class="timer"><i></i></span>
-        ${giftsHtml(seat)}${b && b.until > Date.now() ? `<span class="bubble${b.emoji ? ' emoji' : ''}">${esc(b.text)}</span>` : ''}`;
+        ${giftsHtml(seat)}${b && b.until > Date.now() ? `<span class="bubble${b.emoji ? ' emoji' : ` fr-${esc(b.fr || 'sade')}`}">${esc(b.text)}</span>` : ''}`;
     }
   }
   function giftsHtml(seat) {
@@ -557,6 +557,7 @@
     const { sets, pairs, sum } = readRack();
     const marked = new Set([...sets, ...pairs].flat());
     const help = !!snap.options.yardimli;
+    $('#rack').dataset.th = prof ? prof.rack : 'ceviz';
     $('#rack').innerHTML = rack.map((id, i) => {
       if (id === null) return `<div class="slot" data-drop="slot" data-slot="${i}"></div>`;
       const cls = (id === selected ? 'sel ' : '') + (id === fresh || id === g.taken ? 'new ' : '') + (marked.has(id) ? 'inset' : '');
@@ -724,14 +725,22 @@
     const opened = g.players[g.me].opened;
     const melds = opened && g.players.some((p) => p.opened === 'pairs') ? [...sets, ...pairs] : sets;
     if (!melds.length) return toast('Perleri aralarında boşluk bırakarak diz (ya da "Seri diz").');
-    act(opened ? { type: 'lay', melds } : { type: 'open', kind: 'series', melds });
+    if (opened) act({ type: 'lay', melds }); else act({ type: 'open', kind: 'series', melds }).then((r) => opensDone(r, 'series'));
   };
   $('#openPairs').onclick = () => {
     const g = snap.game, { pairs } = readRack();
     const opened = g.players[g.me].opened;
     if (!pairs.length) return toast('Çiftleri aralarında boşluk bırakarak diz (ya da "Çift diz").');
-    act(opened ? { type: 'lay', melds: pairs } : { type: 'open', kind: 'pairs', melds: pairs });
+    if (opened) act({ type: 'lay', melds: pairs }); else act({ type: 'open', kind: 'pairs', melds: pairs }).then((r) => opensDone(r, 'pairs'));
   };
+  // El açılınca görev ilerlemesi: aç, çiftten aç, hazard taşıyla aç
+  function opensDone(r, kind) {
+    if (!r || !r.ok || !r.opened) return;
+    progress('open', 1, true);
+    if (kind === 'pairs') progress('pairsOpen', 1, true);
+    if (r.hazard && r.hazard.hits && r.hazard.hits.length) progress('hazardOpen', 1, true);
+    flushProgress();
+  }
 
   /* ---------- pencereler ---------- */
   function sheet(html, buttons, cls = '') {
@@ -874,7 +883,7 @@
     for (const m of list) {
       if (m.n <= chatLast || !snap || !chatPrimed) continue;
       if (m.seat === snap.me) continue;
-      bubbles[m.seat] = { text: m.text.length > 40 ? m.text.slice(0, 38) + '…' : m.text, until: Date.now() + 4000 };
+      bubbles[m.seat] = { text: m.text.length > 40 ? m.text.slice(0, 38) + '…' : m.text, until: Date.now() + 4000, fr: m.fr || 'sade' };
       setTimeout(() => snap && snap.game && !drag && renderPlayers(), 4100);
     }
     chatPrimed = true;
@@ -894,7 +903,7 @@
     const log = $('#chatLog');
     const atBottom = log.scrollHeight - log.scrollTop - log.clientHeight < 40;
     log.innerHTML = shown.length
-      ? shown.map((m) => `<div class="msg${m.seat === snap.me ? ' me' : ''}${m.ch === 'team' ? ' team' : ''}"><small>${m.ch === 'team' ? 'Takım · ' : ''}${esc(m.name)}</small>${esc(m.text)}</div>`).join('')
+      ? shown.map((m) => `<div class="msg fr-${esc(m.fr || 'sade')}${m.seat === snap.me ? ' me' : ''}${m.ch === 'team' ? ' team' : ''}"><small>${m.ch === 'team' ? 'Takım · ' : ''}${esc(m.name)}</small>${esc(m.text)}</div>`).join('')
       : `<p class="empty">${chatCh === 'team' ? 'Takım kanalı boş. Burayı sadece eşin görür.' : 'Henüz mesaj yok. İlk mesajı sen yaz!'}</p>`;
     if (atBottom || chatOpen) log.scrollTop = log.scrollHeight;
   }
@@ -915,6 +924,7 @@
     if (!text) return;
     send('chat', { text, channel: chatCh });
     $('#chatInput').value = '';
+    progress('chat');
   }
   $('#chatBtn').onclick = () => (chatOpen ? closeChat() : openChat());
   $('#lobbyChat').onclick = () => (chatOpen ? closeChat() : openChat());
@@ -1018,6 +1028,8 @@
     const li = P.levelInfo(prof.xp);
     $('#meBtn').innerHTML = `${avatar(prof.name, 0, myPic())}<span class="who"><b>${esc(prof.name)}</b><span class="xpbar"><i style="width:${Math.round(li.pct * 100)}%"></i></span><small>${li.title} · ${li.into}/${li.need} XP</small></span><span class="lvbadge" aria-label="Seviye ${li.level}">${li.level}</span>`;
     $('#chipsNum').textContent = fmt(prof.chips);
+    $('#gemsNum').textContent = fmt(prof.gems);
+    paintMissionDot();
     $('#dailyDot').hidden = !P.dailyStatus(prof, Date.now()).ready;
     $('#friendDot').hidden = !(reqs.length || Object.values(friendInfo).some((f) => f && f.room));
     const saved = store.get('okey.local'), so = (saved && saved.options) || {};
@@ -1032,8 +1044,10 @@
   }
 
   /* ---------- günlük çark ---------- */
-  const WHEEL_COL = ['#6b8794', '#2f9e9a', '#38b56a', '#9bc53d', '#f2c230', '#f08a24', '#e0493e', '#c23a86', '#7c4dd6', '#ffcf4a'];
-  const WHEEL_TXT = ['#fff', '#fff', '#07261a', '#1b2706', '#2a1b04', '#2a1200', '#fff', '#fff', '#fff', '#3a2300'];
+  // 12 dilim: çipler düşükten yükseğe, 4. ve 9. dilim nadir Elmas (mavi)
+  const WHEEL_COL = ['#6b8794', '#2f9e9a', '#38b56a', '#1f7fd6', '#9bc53d', '#f2c230', '#f08a24', '#e0493e', '#1747b8', '#c23a86', '#7c4dd6', '#ffcf4a'];
+  const WHEEL_TXT = ['#fff', '#fff', '#07261a', '#fff', '#1b2706', '#2a1b04', '#2a1200', '#fff', '#fff', '#fff', '#fff', '#3a2300'];
+  const gemGlyph = (x, y, rot, s) => `<g transform="translate(${x} ${y}) rotate(${rot}) scale(${s})"><path d="M-6 -5h12l4 5-10 11-10-11z" fill="#bff1ff" stroke="#0b2a4a" stroke-width="1.2"/><path d="M-10 0h20M-6 -5l2 5 4-5 4 5 2-5M-4 0l4 11 4-11" fill="none" stroke="#3aa6e0" stroke-width="1"/></g>`;
   const kfmt = (n) => (n >= 1000 ? String(n / 1000).replace('.', ',') + 'K' : String(n));
   const pol = (deg, r) => { const a = (deg * Math.PI) / 180; return [(r * Math.cos(a)).toFixed(2), (r * Math.sin(a)).toFixed(2)]; };
   // Dilimler: üstten saat yönünde, düşükten yükseğe
@@ -1046,7 +1060,11 @@
       out += `<path d="M0 0L${x0} ${y0}A${R} ${R} 0 0 1 ${x1} ${y1}Z" fill="${i === n - 1 ? (labels ? 'url(#wgold)' : 'url(#wgoldm)') : WHEEL_COL[i]}" stroke="rgba(8,20,16,.85)" stroke-width="${labels ? 1.4 : 1}"/>`;
       if (labels) {
         const [tx, ty] = pol(mid, R * 0.70), flip = Math.cos((mid * Math.PI) / 180) < 0;
-        out += `<text transform="translate(${tx} ${ty}) rotate(${flip ? mid + 180 : mid})" fill="${WHEEL_TXT[i]}" text-anchor="middle" dominant-baseline="central" font-size="13" font-weight="700" font-family="Sora, system-ui, sans-serif">${kfmt(P.WHEEL[i])}</text>`;
+        if (P.WHEEL_GEM[i]) {
+          const [gx, gy] = pol(mid, R * 0.84), rot = flip ? mid + 180 : mid;
+          out += gemGlyph(gx, gy, mid + 90, 0.62);
+          out += `<text transform="translate(${tx} ${ty}) rotate(${rot})" fill="#fff" text-anchor="middle" dominant-baseline="central" font-size="12.5" font-weight="700" font-family="Sora, system-ui, sans-serif">${P.WHEEL[i]}</text>`;
+        } else out += `<text transform="translate(${tx} ${ty}) rotate(${flip ? mid + 180 : mid})" fill="${WHEEL_TXT[i]}" text-anchor="middle" dominant-baseline="central" font-size="12" font-weight="700" font-family="Sora, system-ui, sans-serif">${kfmt(P.WHEEL[i])}</text>`;
       }
     }
     return out;
@@ -1072,13 +1090,13 @@
   function wheelSheet() {
     if (!prof) return;
     spinning = false; wheelDone = false;
-    const legend = P.WHEEL.map((v, i) => `<span style="--c:${i === P.WHEEL.length - 1 ? '#ffcf4a' : WHEEL_COL[i]}"><i></i>${fmt(v)}</span>`).join('');
+    const legend = P.WHEEL.map((v, i) => `<span class="${P.WHEEL_GEM[i] ? 'gm' : ''}" style="--c:${i === P.WHEEL.length - 1 ? '#ffcf4a' : WHEEL_COL[i]}"><i></i>${P.WHEEL_GEM[i] ? `${v} Elmas` : fmt(v)}</span>`).join('');
     sheet(`<button type="button" class="x wclose" data-act="close" aria-label="Kapat">✕</button>
       <div class="wheelbox">
         <div class="wheelwrap">${wheelSvg()}<i class="wpointer"></i><i class="whub"></i></div>
         <div class="wside">
           <h2>Günlük çark</h2>
-          <p class="note">24 saatte bir çevir, ${fmt(P.WHEEL[0])} ile ${fmt(P.WHEEL[P.WHEEL.length - 1])} çip arası hediye kazan.</p>
+          <p class="note">24 saatte bir çevir, ${fmt(P.WHEEL_CHIPS[0])} ile ${fmt(P.WHEEL_CHIPS[P.WHEEL_CHIPS.length - 1])} çip arası hediye kazan. Mavi dilimler nadir çıkar ve Elmas verir.</p>
           <div class="wlegend">${legend}</div>
           <div id="wheelMsg" class="wmsg" aria-live="polite"></div>
           <div id="wheelCd" class="note"></div>
@@ -1110,12 +1128,13 @@
       ping();
       const msg = $('#wheelMsg');
       if (msg) {
-        msg.innerHTML = `<span class="won"><b>+${fmt(r.prize)}</b> çip kazandın!</span>`;
+        msg.innerHTML = r.gem ? `<span class="won gm">${gemIco()}<b>+${fmt(r.prize)}</b> Elmas çıktı!</span>` : `<span class="won"><b>+${fmt(r.prize)}</b> çip kazandın!</span>`;
+        if (r.gem) fanfare();
         const hit = document.querySelectorAll('.wlegend span')[r.index];
         if (hit) hit.classList.add('hit');
         $('#spinBtn').hidden = true;
         tickWheel();
-      } else toast(`Çarktan +${fmt(r.prize)} çip kazandın`);
+      } else toast(r.gem ? `Çarktan +${r.prize} Elmas çıktı` : `Çarktan +${fmt(r.prize)} çip kazandın`);
     }, reduce ? 60 : 5350);
   }
   $('#wheelBtn').onclick = wheelSheet;
@@ -1188,16 +1207,25 @@
     const hzHits = g.hazard ? g.hazard.hits.filter((x) => x.seat === g.me).length : 0;
     const h = P.handDone(prof, r.winner === g.me, hzHits * P.WEEK_POINTS.hazardHit);
     reward = { xp: h.xp, levelUps: h.levelUps.slice(), won: r.winner === g.me, match: null, points: h.points, tourney: null };
+    progress('hand', 1, true);
+    if (r.winner === g.me) progress('handWin', 1, true);
+    if (hzHits) progress('hazardHit', hzHits, true);
     if (snap.status === 'matchEnd') {
       if (!prof.activeMatch && !snap.options.tourney) { const pts = P.WEEK_POINTS.match + (Math.min(...snap.totals) === snap.totals[g.me] ? P.WEEK_POINTS.matchWin : 0); P.addWeekPoints(prof, pts); reward.points += pts; }
       const m = P.settleMatch(prof, { totals: snap.totals, me: g.me, esli: !!snap.options.esli, hazard: snap.options.hazard ? (r.hazard || (g.hazard && g.hazard.mult) || 1) : 0 });
       if (m) { reward.match = m; reward.xp += m.xp; reward.levelUps.push(...m.levelUps); reward.points += m.points; }
+      const iWon = m ? !!m.won : Math.min(...snap.totals) === snap.totals[g.me];
+      progress('match', 1, true);
+      if (iWon) { progress('matchWin', 1, true); if (snap.options.hazard) progress('hazardWin', 1, true); }
       if (snap.options.tourney && prof.tourney && snap.options.tourney === tourneyMatchKey(prof.tourney)) {
         reward.tourney = P.tourneyFinish(prof, snap.totals, Date.now());
         if (reward.tourney) reward.points += reward.tourney.points;
+        if (reward.tourney && (reward.tourney.advanced || (reward.tourney.finished && reward.tourney.place === 1))) progress('tourneyStage', 1, true);
       }
     }
+    badgeCheck(true);
     saveProfile();
+    setTimeout(flushProgress, 1200);
   }
   function rewardHtml() {
     if (!reward) return '';
@@ -1304,14 +1332,14 @@
   async function joinCode(code) {
     code = String(code).replace(/\D/g, '');
     if (code.length !== 5) return toast('Masa kodu 5 haneli.');
-    const r = await post('api/join', { code, name: myName(), uid: prof && prof.uid, level: prof ? myLevel() : 1, pic: myPic() });
+    const r = await post('api/join', Object.assign({ code, name: myName(), uid: prof && prof.uid, level: prof ? myLevel() : 1, pic: myPic() }, myLook()));
     if (r.error) return toast(r.error);
     connect(r.code, r.token);
   }
   $('#create').onclick = async () => {
     const sel = stakeSel();
     $('#create').disabled = true;
-    const r = await post('api/create', { name: myName(), uid: prof && prof.uid, level: prof ? myLevel() : 1, pic: myPic(), options: { yardimli: homeMode(), hazard: setupMode === 'hazard', stake: sel.amt, table: sel.t } });
+    const r = await post('api/create', { ...myLook(), name: myName(), uid: prof && prof.uid, level: prof ? myLevel() : 1, pic: myPic(), options: { yardimli: homeMode(), hazard: setupMode === 'hazard', stake: sel.amt, table: sel.t } });
     $('#create').disabled = false;
     if (r.error) return toast(r.error);
     connect(r.code, r.token);
@@ -1353,7 +1381,9 @@
     sheet(`<div class="pf-head"><button type="button" id="pfAv" class="pfav" aria-label="Profil resmini değiştir" aria-expanded="false" aria-controls="avPick">${avatar(prof.name, 0, myPic())}<span class="pfedit" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg></span></button><div><b>${esc(prof.name)}</b><small>${li.title} · Seviye ${li.level}${prof.provider === 'google' ? ' · Google' : ' · Misafir'}</small><small class="pfhint">Resmini değiştirmek için resmine dokun</small></div></div>
       <div class="avpick" id="avPick" hidden><span class="avp-t">Bir profil resmi seç</span><div class="avp-grid" role="radiogroup" aria-label="Profil resmi">${picChoices()}</div></div>
       <div class="xpbar big"><i style="width:${Math.round(li.pct * 100)}%"></i></div><p class="note">${li.into}/${li.need} XP · sonraki seviyeye ${li.need - li.into} XP</p>
-      <div class="stats"><div><b>${st.matches}</b><small>Maç</small></div><div><b>${st.wins}</b><small>Galibiyet</small></div><div><b>%${rate}</b><small>Başarı</small></div><div><b>${st.hands}</b><small>El</small></div><div><b>${st.cups || 0}</b><small>Kupa</small></div><div><b>${fmt(prof.week.pts)}</b><small>Hafta puanı</small></div></div>
+      <div class="stats"><div><b>${st.matches}</b><small>Maç</small></div><div><b>${st.wins}</b><small>Galibiyet</small></div><div><b>%${rate}</b><small>Başarı</small></div><div><b>${st.hands}</b><small>El</small></div><div><b>${st.cups || 0}</b><small>Kupa</small></div><div><b>${fmt(prof.week.pts)}</b><small>Hafta puanı</small></div><div class="gm"><b>${gemIco('xs')}${fmt(prof.gems)}</b><small>Elmas</small></div></div>
+      <div class="pf-sec"><b>Rozetler</b><small>${Object.keys(prof.badges).length}/${P.BADGES.length} kazanıldı · masada en iyi 6 rozetin görünür</small></div>
+      <div class="bgrid">${badgeGrid()}</div>
       <label class="field"><span>Oyuncu adı</span><input id="pfName" maxlength="14" value="${esc(prof.name)}"></label>
       <p class="note">Arkadaş kodun: <b class="fc">${prof.fc}</b></p>`,
       [['Kapat', '', null], ['Kaydet', 'gold', () => { const n = P.cleanName($('#pfName').value); if (n) { prof.name = n; saveProfile(); toast('Adın güncellendi'); } }],
@@ -1508,6 +1538,186 @@
   $('#chipsBtn').onclick = chipsSheet;
   $('#dockDaily').onclick = dailySheet;
   $('#dockFriends').onclick = friendsSheet;
+  $('#dockMarket').onclick = () => marketSheet('rack');
+  $('#dockMissions').onclick = missionsSheet;
+  $('#gemsBtn').onclick = () => marketSheet('gems');
+
+
+  /* ---------- Elmas, Market, görevler, rozetler ---------- */
+  const gemIco = (cls = '') => `<i class="gem${cls ? ' ' + cls : ''}" aria-hidden="true"><svg viewBox="0 0 24 24"><path class="g1" d="M6.5 3h11L22 9l-10 12L2 9z"/><path class="g2" d="M2 9h20L12 21z"/><path class="g3" d="M6.5 3L9 9l3-6 3 6 2.5-6"/><path class="g4" d="M9 9l3 12 3-12"/></svg></i>`;
+  // Masada başkalarına giden görünüm: sohbet çerçevesi ve öne çıkan rozetler
+  function myLook() { return prof ? { fr: prof.frame, bd: P.showBadges(prof) } : {}; }
+  // Rozet simgeleri (özgün çizimler)
+  const BADGE_ICON = {
+    cards: '<path d="M7 5h8a2 2 0 0 1 2 2v12H9a2 2 0 0 1-2-2z"/><path d="M11 3h7a2 2 0 0 1 2 2v11"/>',
+    laurel: '<path d="M12 20V9M12 9c-3 0-5-2-5-5 3 0 5 2 5 5zM12 9c3 0 5-2 5-5-3 0-5 2-5 5z"/><path d="M6 11c0 4 2 7 6 9M18 11c0 4-2 7-6 9"/>',
+    pair: '<rect x="4" y="5" width="7" height="13" rx="1.5"/><rect x="13" y="5" width="7" height="13" rx="1.5"/><path d="M7.5 9v5M16.5 9v5"/>',
+    gem: '<path d="M7 4h10l4 6-9 10L3 10z"/><path d="M3 10h18M9 4l3 6 3-6M12 10v10"/>',
+    bolt: '<path d="M13 2L5 13h6l-1 9 8-11h-6z"/>',
+    flame: '<path d="M12 21c-4 0-6-3-6-6 0-4 4-6 4-10 3 2 4 4 4 6 1-1 2-2 2-4 2 2 2 5 2 8 0 3-2 6-6 6z"/>',
+    gift: '<rect x="4" y="9" width="16" height="11" rx="1.5"/><path d="M12 9v11M4 13h16M12 9c-3 0-5-1-5-3s2-2 3-1 2 4 2 4zM12 9c3 0 5-1 5-3s-2-2-3-1-2 4-2 4z"/>',
+    check: '<circle cx="12" cy="12" r="8"/><path d="M8 12l3 3 5-6"/>',
+    cup: '<path d="M8 4h8v6a4 4 0 0 1-8 0zM8 6H5v2a3 3 0 0 0 3 3M16 6h3v2a3 3 0 0 1-3 3M12 14v4M8 20h8"/>',
+    crown: '<path d="M4 18h16l1-10-5 4-4-7-4 7-5-4z"/><path d="M5 21h14"/>',
+    coin: '<circle cx="12" cy="12" r="8"/><path d="M12 8v8M9.5 10c0-1 1-2 2.5-2s2.5.8 2.5 2-1 1.6-2.5 2-2.5 1-2.5 2 1 2 2.5 2 2.5-1 2.5-2"/>',
+    star: '<path d="M12 3l2.6 5.6 6 .7-4.5 4.1 1.2 6L12 16.4 6.7 19.4l1.2-6L3.4 9.3l6-.7z"/>',
+  };
+  const TIER = ['', 'Bronz', 'Gümüş', 'Altın', 'Elmas'];
+  const medal = (b, extra = '') => `<i class="medal t${b.tier}${extra}" title="${esc(b.name)}"><svg viewBox="0 0 24 24" aria-hidden="true">${BADGE_ICON[b.icon] || BADGE_ICON.star}</svg></i>`;
+  const badgeRow = (ids) => (ids || []).map((id) => P.badgeDef(id)).filter(Boolean).map((b) => `<span class="bdg">${medal(b)}<small>${esc(b.name)}</small></span>`).join('');
+  function badgeGrid() {
+    return P.BADGES.map((b) => {
+      const got = !!prof.badges[b.id], v = Math.min(b.goal, b.val(prof));
+      const pct = Math.round((v / b.goal) * 100);
+      return `<div class="bcell${got ? ' got' : ''}">${medal(b, got ? '' : ' off')}<b>${esc(b.name)}</b><small>${esc(b.desc)}</small>
+        ${got ? `<em class="bt t${b.tier}">${TIER[b.tier]}</em>` : `<span class="bprog"><i style="width:${pct}%"></i></span><small class="bnum">${fmt(v)}/${fmt(b.goal)} · ${gemIco('xs')}${b.gems}</small>`}</div>`;
+    }).join('');
+  }
+
+  // Bir ilerleme olayı: görevleri ilerletir, rozetleri kontrol eder, haber verir
+  let progQueue = [];
+  function progress(ev, n = 1, quiet = false) {
+    if (!prof || !n) return;
+    const done = P.track(prof, ev, n, Date.now());
+    for (const d of done) progQueue.push({ t: 'm', text: `Görev tamam: ${d.text}` });
+    badgeCheck(true);
+    store.set('okey.profile', prof);
+    paintMissionDot();
+    if (!quiet) flushProgress();
+  }
+  function badgeCheck(queue) {
+    const got = P.checkBadges(prof, Date.now());
+    for (const b of got) progQueue.push({ t: 'b', text: `Yeni rozet: ${b.name} · +${b.gems} Elmas` });
+    if (got.length && !queue) { store.set('okey.profile', prof); flushProgress(); }
+    return got;
+  }
+  let progBusy = false;
+  function flushProgress() {
+    if (progBusy || !progQueue.length) return;
+    progBusy = true;
+    const x = progQueue.shift();
+    if (x.t === 'b') { banner(x.text, 'cup'); ping(); } else toast(x.text);
+    setTimeout(() => { progBusy = false; flushProgress(); }, x.t === 'b' ? 3600 : 2700);
+  }
+  function paintMissionDot() {
+    const d = $('#missionDot');
+    if (!d || !prof) return;
+    const v = P.missionView(prof, Date.now());
+    d.hidden = !v.ready;
+    d.textContent = v.ready;
+  }
+  // Uygulamaya günün ilk girişi: üst üste giriş serisi Elmas verir
+  function loginStreak() {
+    if (!prof) return false;
+    const r = P.loginCheck(prof, Date.now());
+    if (!r) return false;
+    badgeCheck(true);
+    store.set('okey.profile', prof);
+    renderMenu();
+    if (r.gems) { setTimeout(() => { banner(`${r.streak}. gün üst üste! +${r.gems} Elmas`, 'up'); ping(); }, 700); return true; }
+    return false;
+  }
+
+  /* Market */
+  let mkTab = 'rack', mkArm = '';
+  const itemList = (kind) => (kind === 'rack' ? P.RACKS : P.FRAMES);
+  function rackPreview(id) {
+    return `<span class="rkprev" data-th="${id}"><span class="tile c2"><b>7</b><i></i></span><span class="tile c2"><b>8</b><i></i></span><span class="tile c2"><b>9</b><i></i></span><span class="tile c0"><b>5</b><i></i></span></span>`;
+  }
+  const framePreview = (id) => `<span class="frprev"><span class="msg fr-${id}"><small>${esc(prof.name)}</small>Kolay gelsin!</span></span>`;
+  function marketBody() {
+    const lv = myLevel();
+    if (mkTab === 'gems') {
+      const packs = P.GEM_PACKS.map((g) => `<div class="pack${g.tag ? ' hot' : ''}">${g.tag ? `<em class="ptag">${g.tag}</em>` : ''}
+          <span class="pgems">${gemIco('lg')}</span><b>${fmt(g.gems)}</b><small>${g.name}${g.bonus ? ` · %${g.bonus} bonus` : ''}</small>
+          <button type="button" class="btn small" disabled>${g.price}<i class="soon">Yakında</i></button></div>`).join('');
+      return `<div class="packs">${packs}</div>
+        <p class="note mk-note">Gerçek parayla satın alma yakında açılacak. Şimdilik Elmas'ı şöyle kazanabilirsin: üst üste her gün gir, günlük görevlerin üçünü bitir, rozet kazan, çarkta nadir Elmas dilimini yakala.</p>`;
+    }
+    const cur = prof[mkTab];
+    return `<div class="mk-grid">${itemList(mkTab).map((it) => {
+      const own = P.owns(prof, mkTab, it.id), on = cur === it.id, locked = !own && lv < it.lv;
+      const arm = mkArm === mkTab + ':' + it.id;
+      const btn = on ? '<button type="button" class="btn small" disabled>✓ Kullanılıyor</button>'
+        : own ? `<button type="button" class="btn small gold" data-act="mk-eq" data-id="${it.id}">Kullan</button>`
+        : locked ? `<button type="button" class="btn small" disabled>🔒 ${it.lv}. seviye</button>`
+        : `<button type="button" class="btn small ${arm ? 'green' : 'gold'}" data-act="mk-buy" data-id="${it.id}">${arm ? 'Onayla' : 'Al'} ${gemIco('xs')}${fmt(it.price)}</button>`;
+      return `<div class="mk-item t${it.tier}${on ? ' on' : ''}${locked ? ' lock' : ''}">${mkTab === 'rack' ? rackPreview(it.id) : framePreview(it.id)}
+        <div class="mk-txt"><b>${esc(it.name)}</b><small>${esc(it.desc)}</small></div>${btn}</div>`;
+    }).join('')}</div>`;
+  }
+  function paintMarket() {
+    const box = $('#mkBody');
+    if (!box) return;
+    box.innerHTML = marketBody();
+    for (const b of document.querySelectorAll('.mk-tabs [data-tab]')) b.classList.toggle('on', b.dataset.tab === mkTab);
+    const g = $('#mkGems'); if (g) g.textContent = fmt(prof.gems);
+  }
+  function marketSheet(tab) {
+    if (!prof) return;
+    mkTab = tab || mkTab; mkArm = '';
+    sheet(`<button type="button" class="x wclose" data-act="close" aria-label="Kapat">✕</button>
+      <div class="mk-head"><h2>Market</h2><span class="mk-bal">${gemIco()}<b id="mkGems">${fmt(prof.gems)}</b><small>Elmas</small></span></div>
+      <div class="mk-tabs" role="tablist"><button type="button" data-tab="rack" role="tab">Istaka</button><button type="button" data-tab="frame" role="tab">Sohbet çerçevesi</button><button type="button" data-tab="gems" role="tab">${gemIco('xs')}Elmas al</button></div>
+      <div id="mkBody" class="mk-body"></div>`, [], 'mksheet');
+    paintMarket();
+  }
+  $('#sheet').addEventListener('click', (e) => {
+    const t = e.target.closest('.mk-tabs [data-tab]');
+    if (t) { mkTab = t.dataset.tab; mkArm = ''; return paintMarket(); }
+    const b = e.target.closest('[data-act="mk-buy"],[data-act="mk-eq"]');
+    if (!b || !prof) return;
+    const id = b.dataset.id;
+    if (b.dataset.act === 'mk-eq') {
+      P.equip(prof, mkTab, id); saveProfile(); presence(); paintMarket();
+      return toast(`${P.shopItem(mkTab, id).name} takıldı`);
+    }
+    if (mkArm !== mkTab + ':' + id) { mkArm = mkTab + ':' + id; return paintMarket(); }   // ilk dokunuş onay ister
+    mkArm = '';
+    const r = P.buyItem(prof, mkTab, id);
+    if (!r.ok) { toast(r.msg); return paintMarket(); }
+    badgeCheck(true);
+    saveProfile(); presence(); paintMarket(); fanfare();
+    banner(r.msg, 'up');
+    setTimeout(flushProgress, 3400);
+  });
+
+  /* Günlük görevler */
+  function missionsSheet() {
+    if (!prof) return;
+    const v = P.missionView(prof, Date.now());
+    const rows = v.list.map((m) => {
+      const pct = Math.round((m.n / m.goal) * 100);
+      const btn = m.claimed ? '<span class="ms-ok">✓ Alındı</span>'
+        : m.done ? `<button type="button" class="btn small gold" data-act="ms-claim" data-id="${m.id}">Ödülü al</button>`
+        : `<span class="ms-cnt">${m.n}/${m.goal}</span>`;
+      return `<div class="ms${m.done ? ' done' : ''}${m.claimed ? ' claimed' : ''}"><span class="ms-ic" aria-hidden="true">${m.claimed ? '✓' : m.done ? '★' : ''}</span>
+        <div class="ms-txt"><b>${esc(m.text)}</b><span class="ms-bar"><i style="width:${pct}%"></i></span>
+        <small><i class="coin sm" aria-hidden="true"></i>${fmt(m.chips)} çip · +${m.xp} XP</small></div>${btn}</div>`;
+    }).join('');
+    const done = v.list.filter((m) => m.claimed).length;
+    const bonus = v.bonus ? '<span class="ms-ok">✓ Alındı</span>' : `<span class="ms-cnt">${done}/3</span>`;
+    const next = P.loginGems(prof.loginStreak + 1);
+    sheet(`<button type="button" class="x wclose" data-act="close" aria-label="Kapat">✕</button>
+      <div class="ms-head"><h2>Günlük görevler</h2><small>Yenilenmesine <b id="msLeft">${hms(v.left)}</b></small></div>
+      <div class="ms-list">${rows}
+        <div class="ms bonus${v.bonus ? ' claimed' : ''}"><span class="ms-ic" aria-hidden="true">${gemIco()}</span><div class="ms-txt"><b>Üç görevi de bitir</b><small>+${P.MISSION_BONUS_GEMS} Elmas bonus</small></div>${bonus}</div>
+      </div>
+      <p class="note ms-streak">${gemIco('xs')} Giriş serin: <b>${prof.loginStreak} gün</b>. Yarın da gelirsen <b>+${next} Elmas</b>.</p>`, [], 'mssheet');
+  }
+  $('#sheet').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-act="ms-claim"]');
+    if (!b || !prof) return;
+    const r = P.claimMission(prof, b.dataset.id, Date.now());
+    if (!r) return;
+    badgeCheck(true);
+    saveProfile(); paintMissionDot(); ping();
+    missionsSheet();
+    banner(`+${fmt(r.chips)} çip · +${r.xp} XP${r.gems ? ` · +${r.gems} Elmas` : ''}`, 'up');
+    for (const lv of r.levelUps) progQueue.push({ t: 'b', text: `Seviye atladın: ${lv}. seviye` });
+    setTimeout(flushProgress, 3400);
+  });
+  setInterval(() => { const el = $('#msLeft'); if (el && prof) el.textContent = hms(P.dayLeft(Date.now())); }, 1000);
 
   /* ---------- ses ve titreşim ---------- */
   function unlockAudio() {
@@ -1572,6 +1782,7 @@
     sheet(`<div class="pcard">${avatar(s.name, seat, s.pic)}<div class="pc-info"><b>${esc(s.name)}</b>${tag}
         <span class="pc-lv"><i>Seviye</i>${lv}</span>
         <small>${snap.totals[seat]} puan bu maçta${s.fc && !s.bot ? ` · kod ${esc(s.fc)}` : ''}</small></div></div>
+      ${s.bd && s.bd.length ? `<div class="pc-badges">${badgeRow(s.bd)}</div>` : '<p class="note pc-nob">Henüz rozeti yok.</p>'}
       <div class="pc-acts">${add}<button type="button" class="btn" data-act="pgifts" data-seat="${seat}">🎁 Hediye gönder</button></div>`,
     [['Kapat', '', null]], 'pcsheet');
   }
@@ -1597,7 +1808,7 @@
     if (prof.chips < g.price) return toast('Çipin yetmiyor.');
     closeSheet();
     const r = await send('gift', { to: Number(to), id });
-    if (r && r.ok) { prof.chips = Math.max(0, prof.chips - (r.price || g.price)); saveProfile(); }
+    if (r && r.ok) { prof.chips = Math.max(0, prof.chips - (r.price || g.price)); saveProfile(); progress('gift'); }
   }
   // Sahne koordinatları: dik tutulan telefonda sahne döndürülmüş durur
   function toLocal(px, py) {

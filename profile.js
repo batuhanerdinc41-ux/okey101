@@ -37,9 +37,12 @@
   ];
   const TITLES = [[30, 'Padişah'], [20, 'Kral'], [11, 'Ağa'], [6, 'Usta'], [1, 'Çaylak']];
 
-  // Çark: düşükten yükseğe 10 dilim, yüksek ödüller seyrek
-  const WHEEL = [3000, 4500, 6000, 8000, 12000, 18000, 25000, 35000, 48000, 60000];
-  const WHEEL_W = [24, 20, 16, 12, 9, 7, 5, 3.5, 2.5, 1];
+  // Çark: 12 dilim. Çip dilimleri düşükten yükseğe, araya iki nadir Elmas dilimi girer.
+  // WHEEL: dilimin değeri, WHEEL_GEM: o dilim Elmas mı, WHEEL_W: ağırlık (yüksek ödüller seyrek)
+  const WHEEL = [3000, 4500, 6000, 10, 8000, 12000, 18000, 25000, 50, 35000, 48000, 60000];
+  const WHEEL_GEM = [false, false, false, true, false, false, false, false, true, false, false, false];
+  const WHEEL_W = [23, 19, 15, 3, 12, 9, 7, 5, 0.6, 3.4, 2.5, 0.5];
+  const WHEEL_CHIPS = WHEEL.filter((v, i) => !WHEEL_GEM[i]);
 
   const need = (level) => 60 + 30 * (level - 1); // bu seviyeden sonrakine geçmek için gereken XP
   function levelInfo(xp) {
@@ -246,9 +249,10 @@
     return {
       v: 1, uid: id, fc: friendCode(id), name: cleanName(name) || 'Oyuncu', provider, email,
       xp: 0, chips: START_CHIPS, friends: [],
-      stats: { matches: 0, wins: 0, hands: 0, handWins: 0 },
+      stats: { matches: 0, wins: 0, hands: 0, handWins: 0, opens: 0, pairsOpens: 0, hazardOpens: 0, hazardHits: 0, hazardWins: 0, gifts: 0, chats: 0, missions: 0, bestStreak: 0, maxChips: 0 },
       lastDaily: 0, streak: 0, rescueAt: 0, lastWheel: 0, promos: [], activeMatch: null, lastHandKey: '', created: Date.now(),
       week: { key: weekKey(Date.now()), pts: 0 }, weekPrev: null, weekRank: 0, tourney: null, tourneyLast: null, tourneyWeek: '', sound: true, pic: -1,
+      gems: 0, owned: { rack: [], frame: [] }, rack: 'ceviz', frame: 'sade', missions: null, badges: {}, loginDay: 0, loginStreak: 0,
     };
   }
 
@@ -258,6 +262,7 @@
     const base = newProfile({ name: p.name, provider: p.provider, uid: p.uid, email: p.email });
     const out = Object.assign(base, p);
     out.stats = Object.assign(base.stats, p.stats || {});
+    for (const k of Object.keys(out.stats)) out.stats[k] = Math.max(0, Math.floor(Number(out.stats[k]) || 0));
     out.friends = Array.isArray(p.friends) ? p.friends.slice(0, MAX_FRIENDS) : [];
     out.chips = p.chips === undefined ? base.chips : Math.max(0, Math.floor(Number(p.chips) || 0));
     out.xp = Math.max(0, Math.floor(Number(p.xp) || 0));
@@ -269,6 +274,20 @@
     if (out.tourney && (!Array.isArray(out.tourney.field) || !Array.isArray(out.tourney.table) || !tourneyDef(out.tourney.id))) out.tourney = null;
     out.sound = out.sound !== false;
     out.pic = cleanPic(p.pic);
+    out.gems = Math.max(0, Math.floor(Number(p.gems) || 0));
+    const own = p.owned && typeof p.owned === 'object' ? p.owned : {};
+    out.owned = {
+      rack: Array.isArray(own.rack) ? own.rack.filter((id) => RACKS.some((x) => x.id === id && x.price)).slice(0, 40) : [],
+      frame: Array.isArray(own.frame) ? own.frame.filter((id) => FRAMES.some((x) => x.id === id && x.price)).slice(0, 40) : [],
+    };
+    out.rack = owns(out, 'rack', p.rack) ? p.rack : 'ceviz';
+    out.frame = owns(out, 'frame', p.frame) ? p.frame : 'sade';
+    const bd = p.badges && typeof p.badges === 'object' && !Array.isArray(p.badges) ? p.badges : {};
+    out.badges = {};
+    for (const b of BADGES) if (Number(bd[b.id]) > 0) out.badges[b.id] = Number(bd[b.id]);
+    if (!out.missions || typeof out.missions !== 'object' || !Array.isArray(out.missions.list)) out.missions = null;
+    out.loginDay = Math.max(0, Math.floor(Number(p.loginDay) || 0));
+    out.loginStreak = Math.max(0, Math.floor(Number(p.loginStreak) || 0));
     return out;
   }
 
@@ -420,15 +439,16 @@
 
   /* ---- promosyon kodu: tek seferlik kodlar bir profilde bir kez, tekrar kodları her seferinde ---- */
   const PROMOS = { batuhanakile: 100000 };
-  const PROMOS_REPEAT = { elika58: 100000 };
+  const PROMOS_REPEAT = { elika58: { chips: 200000, gems: 50000 } };
   const promoKey = (s) => String(s || '').toLocaleLowerCase('tr-TR').replace(/İ/g, 'i').replace(/ı/g, 'i').replace(/[^a-z0-9]/g, '');
   function redeemPromo(p, code) {
     const k = promoKey(code);
     if (!k) return { ok: false, msg: 'Kodu yaz.' };
     if (Object.prototype.hasOwnProperty.call(PROMOS_REPEAT, k)) {
       const r = PROMOS_REPEAT[k];
-      p.chips += r;
-      return { ok: true, chips: r, msg: `+${fmt(r)} çip` };
+      p.chips += r.chips;
+      p.gems += r.gems;
+      return { ok: true, chips: r.chips, gems: r.gems, msg: `+${fmt(r.chips)} çip ve +${fmt(r.gems)} Elmas` };
     }
     const reward = Object.prototype.hasOwnProperty.call(PROMOS, k) ? PROMOS[k] : 0;
     if (!reward) return { ok: false, msg: 'Geçersiz kod.' };
@@ -454,11 +474,188 @@
   function wheelSpin(p, now, r) {
     if (!wheelStatus(p, now).ready) return null;
     const index = wheelPick(r === undefined ? rand(1)[0] / 4294967296 : r);
-    const prize = WHEEL[index];
-    p.chips += prize;
+    const prize = WHEEL[index], gem = WHEEL_GEM[index];
+    if (gem) p.gems += prize; else p.chips += prize;
     p.lastWheel = now;
-    return { index, prize };
+    return { index, prize, gem };
   }
+
+  /* ---- Elmas: ikinci para birimi ----
+     Kazanma yolları: üst üste giriş serisi, çarktaki nadir dilimler, günlük görevlerin üçünü bitirmek,
+     rozetler ve (ileride) satın alma. Harcama yeri: Market (ıstaka temaları ve sohbet çerçeveleri). */
+  const DAY = 24 * HOUR;
+  const dayNo = (now) => Math.floor((now + TR_OFFSET) / DAY);          // Türkiye saatiyle gün numarası
+  const dayLeft = (now) => (dayNo(now) + 1) * DAY - TR_OFFSET - now;
+  const loginGems = (streak) => (streak < 2 ? 0 : [0, 0, 5, 8, 10, 12, 15][Math.min(streak, 7)] || 20);
+  // Uygulamaya her gün ilk girişte çağrılır. Dün de girdiyse seri uzar; 2. günden itibaren Elmas verir.
+  function loginCheck(p, now) {
+    const d = dayNo(now);
+    if (p.loginDay === d) return null;
+    const streak = p.loginDay === d - 1 ? p.loginStreak + 1 : 1;
+    p.loginDay = d;
+    p.loginStreak = streak;
+    p.stats.bestStreak = Math.max(p.stats.bestStreak || 0, streak);
+    const gems = loginGems(streak);
+    p.gems += gems;
+    return { streak, gems, next: loginGems(streak + 1) };
+  }
+
+  // Market: ıstaka temaları ve sohbet çerçeveleri. price 0 = herkeste var. lv = gereken seviye.
+  const RACKS = [
+    { id: 'ceviz', name: 'Ceviz', price: 0, lv: 1, tier: 0, desc: 'Klasik ahşap ıstaka' },
+    { id: 'buzul', name: 'Buzul', price: 250, lv: 1, tier: 1, desc: 'Buz kristalleri ve parıltı' },
+    { id: 'zumrut', name: 'Zümrüt', price: 450, lv: 3, tier: 1, desc: 'Damarlı yeşil taş' },
+    { id: 'alev', name: 'Alevli', price: 800, lv: 5, tier: 2, desc: 'Altından yükselen alevler' },
+    { id: 'elektrik', name: 'Elektrikli', price: 1200, lv: 8, tier: 2, desc: 'Çakan şimşekler' },
+    { id: 'galaksi', name: 'Galaksi', price: 2000, lv: 12, tier: 3, desc: 'Kayan yıldızlar, mor bulutsu' },
+    { id: 'gold', name: 'Gold', price: 3800, lv: 16, tier: 3, desc: 'Parlayan saf altın' },
+    { id: 'elmas', name: 'Elmas', price: 7500, lv: 25, tier: 4, desc: 'Gökkuşağı yansımalı kristal' },
+  ];
+  const FRAMES = [
+    { id: 'sade', name: 'Sade', price: 0, lv: 1, tier: 0, desc: 'Klasik mesaj balonu' },
+    { id: 'gul', name: 'Gül', price: 150, lv: 1, tier: 1, desc: 'Pembe gül çerçeve' },
+    { id: 'okyanus', name: 'Okyanus', price: 300, lv: 3, tier: 1, desc: 'Turkuaz dalga' },
+    { id: 'neon', name: 'Neon', price: 650, lv: 6, tier: 2, desc: 'Yanıp sönen neon ışık' },
+    { id: 'ates', name: 'Ateş', price: 1000, lv: 9, tier: 2, desc: 'Alevli kenar' },
+    { id: 'altin', name: 'Altın', price: 2400, lv: 14, tier: 3, desc: 'Çift altın çerçeve' },
+    { id: 'elmas', name: 'Elmas', price: 5000, lv: 22, tier: 4, desc: 'Işık kıran kristal' },
+  ];
+  // Elmas paketleri (gerçek ödeme henüz yok; Market'te "yakında" görünür)
+  const GEM_PACKS = [
+    { id: 'avuc', name: 'Bir avuç', gems: 120, price: '29,99 ₺' },
+    { id: 'kese', name: 'Kese', gems: 650, bonus: 8, price: '149,99 ₺' },
+    { id: 'sandik', name: 'Sandık', gems: 1400, bonus: 16, price: '299,99 ₺', tag: 'En çok tercih' },
+    { id: 'hazine', name: 'Hazine', gems: 3000, bonus: 25, price: '599,99 ₺' },
+    { id: 'kraliyet', name: 'Kraliyet', gems: 8000, bonus: 33, price: '1.499,99 ₺', tag: 'En iyi değer' },
+  ];
+  const shopList = (kind) => (kind === 'frame' ? FRAMES : kind === 'rack' ? RACKS : null);
+  const shopItem = (kind, id) => { const l = shopList(kind); return l ? l.find((x) => x.id === id) || null : null; };
+  function owns(p, kind, id) {
+    const it = shopItem(kind, id);
+    if (!it) return false;
+    return !it.price || (p.owned && Array.isArray(p.owned[kind]) && p.owned[kind].includes(id));
+  }
+  function buyItem(p, kind, id) {
+    const it = shopItem(kind, id);
+    if (!it) return { ok: false, msg: 'Ürün bulunamadı.' };
+    if (owns(p, kind, id)) return { ok: false, msg: 'Bu sende zaten var.' };
+    if (levelInfo(p.xp).level < it.lv) return { ok: false, msg: `${it.name} ${it.lv}. seviyede açılır.` };
+    if (p.gems < it.price) return { ok: false, msg: `Elmasın yetmiyor. ${fmt(it.price - p.gems)} Elmas daha gerekli.` };
+    p.gems -= it.price;
+    p.owned[kind].push(id);
+    p[kind] = id;
+    return { ok: true, item: it, msg: `${it.name} senin! Hemen kullanılıyor.` };
+  }
+  function equip(p, kind, id) {
+    if (!owns(p, kind, id)) return false;
+    p[kind] = id;
+    return true;
+  }
+  const ownedCount = (p) => (p.owned ? p.owned.rack.length + p.owned.frame.length : 0);
+
+  /* ---- günlük görevler: her gün 3 görev, Türkiye saatiyle gece yarısı yenilenir ---- */
+  const MISSIONS = [
+    { id: 'el3', ev: 'handWin', goal: 3, text: '3 el kazan', chips: 3000, xp: 45 },
+    { id: 'el6', ev: 'hand', goal: 6, text: '6 el oyna', chips: 2000, xp: 30 },
+    { id: 'hzac', ev: 'hazardOpen', goal: 1, text: 'Hazard 101\'de elini hazard taşıyla aç', chips: 4000, xp: 55 },
+    { id: 'hz3', ev: 'hazardHit', goal: 3, text: '3 hazard taşı indir', chips: 3500, xp: 45 },
+    { id: 'cift', ev: 'pairsOpen', goal: 1, text: 'Elini çiftten aç', chips: 3000, xp: 40 },
+    { id: 'ac2', ev: 'open', goal: 2, text: '2 kez elini aç', chips: 2500, xp: 35 },
+    { id: 'mac1', ev: 'matchWin', goal: 1, text: '1 maç kazan', chips: 5000, xp: 70 },
+    { id: 'mac2', ev: 'match', goal: 2, text: '2 maç bitir', chips: 3500, xp: 45 },
+    { id: 'hediye', ev: 'gift', goal: 1, text: 'Bir oyuncuya hediye gönder', chips: 1500, xp: 25 },
+    { id: 'sohbet', ev: 'chat', goal: 3, text: 'Masada 3 mesaj yaz', chips: 1200, xp: 20 },
+    { id: 'tur', ev: 'tourneyStage', goal: 1, text: 'Turnuvada bir tur atla', chips: 5000, xp: 60 },
+  ];
+  const MISSION_BONUS_GEMS = 5;   // üç görevin üçü de bitince
+  function missionsFor(uid, d) {
+    const pool = MISSIONS.slice(), out = [];
+    let h = hash(String(uid) + ':' + d, 31);
+    while (out.length < 3) {
+      const i = h % pool.length;
+      out.push(pool.splice(i, 1)[0].id);
+      h = Math.imul(h ^ (h >>> 15), 2246822507) >>> 0;
+    }
+    return out;
+  }
+  function missionRoll(p, now) {
+    const d = dayNo(now);
+    if (p.missions && p.missions.day === d) return p.missions;
+    p.missions = { day: d, list: missionsFor(p.uid, d).map((id) => ({ id, n: 0, claimed: false })), bonus: false };
+    return p.missions;
+  }
+  const missionDef = (id) => MISSIONS.find((m) => m.id === id) || null;
+  function missionView(p, now) {
+    const m = missionRoll(p, now);
+    const list = m.list.map((x) => { const d = missionDef(x.id); return d && Object.assign({}, d, { n: Math.min(x.n, d.goal), done: x.n >= d.goal, claimed: x.claimed }); }).filter(Boolean);
+    return { list, bonus: m.bonus, allDone: list.every((x) => x.done), allClaimed: list.every((x) => x.claimed), left: dayLeft(now),
+      ready: list.filter((x) => x.done && !x.claimed).length + (list.every((x) => x.claimed) && !m.bonus ? 1 : 0) };
+  }
+  function claimMission(p, id, now) {
+    const m = missionRoll(p, now);
+    const x = m.list.find((y) => y.id === id), d = missionDef(id);
+    if (!x || !d || x.claimed || x.n < d.goal) return null;
+    x.claimed = true;
+    p.chips += d.chips;
+    p.stats.missions = (p.stats.missions || 0) + 1;
+    const levelUps = addXp(p, d.xp);
+    let gems = 0;
+    if (!m.bonus && m.list.every((y) => y.claimed)) { m.bonus = true; gems = MISSION_BONUS_GEMS; p.gems += gems; }
+    return { chips: d.chips, xp: d.xp, gems, levelUps };
+  }
+
+  /* ---- ilerleme olayları: istatistik + görev ilerlemesi ---- */
+  const EV_STAT = { hazardHit: 'hazardHits', hazardOpen: 'hazardOpens', pairsOpen: 'pairsOpens', gift: 'gifts', chat: 'chats', hazardWin: 'hazardWins', open: 'opens' };
+  function track(p, ev, n, now) {
+    n = Math.max(0, Math.floor(n === undefined ? 1 : n));
+    if (!n) return [];
+    if (EV_STAT[ev]) p.stats[EV_STAT[ev]] = (p.stats[EV_STAT[ev]] || 0) + n;
+    const m = missionRoll(p, now === undefined ? Date.now() : now);
+    const done = [];
+    for (const x of m.list) {
+      const d = missionDef(x.id);
+      if (!d || d.ev !== ev || x.n >= d.goal) continue;
+      x.n = Math.min(d.goal, x.n + n);
+      if (x.n >= d.goal) done.push(d);
+    }
+    return done;
+  }
+
+  /* ---- başarı rozetleri ---- */
+  // tier: 1 bronz, 2 gümüş, 3 altın, 4 elmas. val(p): ilerleme. gems: kazanınca verilen Elmas.
+  const BADGES = [
+    { id: 'el100', name: 'İlk 100 El', desc: '100 el oyna', icon: 'cards', tier: 1, goal: 100, gems: 20, val: (p) => p.stats.hands },
+    { id: 'galip10', name: 'Galip', desc: '10 maç kazan', icon: 'laurel', tier: 1, goal: 10, gems: 20, val: (p) => p.stats.wins },
+    { id: 'cift', name: 'Çift Ustası', desc: '20 kez çiftten aç', icon: 'pair', tier: 2, goal: 20, gems: 30, val: (p) => p.stats.pairsOpens || 0 },
+    { id: 'renk', name: 'Renk Avcısı', desc: '50 hazard taşı indir', icon: 'gem', tier: 2, goal: 50, gems: 30, val: (p) => p.stats.hazardHits || 0 },
+    { id: 'hazard', name: 'Hazard Ustası', desc: 'Hazard 101\'de 10 maç kazan', icon: 'bolt', tier: 3, goal: 10, gems: 60, val: (p) => p.stats.hazardWins || 0 },
+    { id: 'sadik', name: 'Sadık Oyuncu', desc: '7 gün üst üste gir', icon: 'flame', tier: 2, goal: 7, gems: 40, val: (p) => p.stats.bestStreak || 0 },
+    { id: 'comert', name: 'Cömert', desc: '25 hediye gönder', icon: 'gift', tier: 1, goal: 25, gems: 20, val: (p) => p.stats.gifts || 0 },
+    { id: 'gorev', name: 'Görev Adamı', desc: '30 günlük görev bitir', icon: 'check', tier: 2, goal: 30, gems: 50, val: (p) => p.stats.missions || 0 },
+    { id: 'kupa', name: 'Şampiyon', desc: 'Bir turnuva kazan', icon: 'cup', tier: 3, goal: 1, gems: 60, val: (p) => p.stats.cups || 0 },
+    { id: 'el1000', name: 'Bin El', desc: '1.000 el oyna', icon: 'cards', tier: 3, goal: 1000, gems: 100, val: (p) => p.stats.hands },
+    { id: 'galip100', name: 'Fatih', desc: '100 maç kazan', icon: 'crown', tier: 4, goal: 100, gems: 150, val: (p) => p.stats.wins },
+    { id: 'milyoner', name: 'Milyoner', desc: '1.000.000 çipe ulaş', icon: 'coin', tier: 3, goal: 1000000, gems: 100, val: (p) => p.stats.maxChips || p.chips },
+    { id: 'kral', name: 'Kral', desc: '20. seviyeye çık', icon: 'crown', tier: 3, goal: 20, gems: 80, val: (p) => levelInfo(p.xp).level },
+    { id: 'koleksiyon', name: 'Koleksiyoncu', desc: 'Market\'ten 5 ürün al', icon: 'star', tier: 3, goal: 5, gems: 50, val: (p) => ownedCount(p) },
+  ];
+  const BADGE_IDS = BADGES.map((b) => b.id);
+  const badgeDef = (id) => BADGES.find((b) => b.id === id) || null;
+  function checkBadges(p, now) {
+    p.stats.maxChips = Math.max(p.stats.maxChips || 0, p.chips);
+    const got = [];
+    for (const b of BADGES) {
+      if (p.badges[b.id] || b.val(p) < b.goal) continue;
+      p.badges[b.id] = now || Date.now();
+      p.gems += b.gems;
+      got.push(b);
+    }
+    return got;
+  }
+  // Masada başkalarına gösterilecek rozetler: en yüksek seviyeli olanlar önce, en çok 6
+  const showBadges = (p) => BADGES.filter((b) => p.badges[b.id]).sort((a, b) => b.tier - a.tier || p.badges[a.id] - p.badges[b.id]).slice(0, 6).map((b) => b.id);
+  const cleanBadges = (list) => (Array.isArray(list) ? [...new Set(list.filter((x) => BADGE_IDS.includes(x)))].slice(0, 6) : []);
+  const cleanFrame = (id) => (FRAMES.some((f) => f.id === id) ? id : 'sade');
 
   /* ---- arkadaşlar ---- */
   function addFriend(p, f) {
@@ -482,6 +679,8 @@
     START_CHIPS, RESCUE_BELOW, WHEEL, WHEEL_W, STAKES, GIFTS, TITLES, tierFor, clampStake, feeMax, dailyReward, need, levelInfo, titleOf, stakeOf, fmt, friendCode, normCode, newUid, cleanName,
     newProfile, normalize, addXp, stakeStatus, stakeError, bestStake, wheelPick, wheelStatus, wheelSpin, beginMatch, refundMatch, abandonMatch, settleMatch, matchOutcome, WIN_X, handDone,
     dailyStatus, claimDaily, rescueStatus, claimRescue, redeemPromo, PIC_COUNT, cleanPic, addFriend, removeFriend, duration,
+    WHEEL_GEM, WHEEL_CHIPS, dayNo, dayLeft, loginGems, loginCheck, RACKS, FRAMES, GEM_PACKS, shopItem, owns, buyItem, equip, ownedCount,
+    MISSIONS, MISSION_BONUS_GEMS, missionsFor, missionRoll, missionView, claimMission, track, BADGES, BADGE_IDS, badgeDef, checkBadges, showBadges, cleanBadges, cleanFrame,
     WEEK_POINTS, WEEK_REWARDS, WEEK_MAX, weekStart, weekKey, weekLeft, weekRoll, addWeekPoints, weeklyReward, claimWeekly, rankBoard,
     TOURNEYS, T_STAGES, T_PRIZE, tourneyDef, tourneyPrize, tourneyStatus, tourneyStart, tourneyOpponents, tourneyFinish, tourneyAbandon, placeOf,
   };
