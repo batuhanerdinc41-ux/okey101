@@ -1381,3 +1381,12 @@ input[type=range] { width: 100%; accent-color: var(--gold); height: 26px; margin
 }
 #melds::after { animation-delay: 3.5s, 3.5s; }
 @media (prefers-reduced-motion: reduce) { #melds::before, #melds::after { animation: none; } }
+
+/* v14: filigran düz ince harf (çizgi değil): iç içe görünmesin */
+#melds::before, #melds::after {
+  font-weight: 200;
+  -webkit-text-stroke: 0;
+  color: transparent;
+  background: linear-gradient(105deg, rgba(242,205,132,.42) 0 42%, rgba(255,240,200,.85) 50%, rgba(242,205,132,.42) 58% 100%) 160% 0 / 250% 100% no-repeat;
+  -webkit-background-clip: text; background-clip: text;
+}
