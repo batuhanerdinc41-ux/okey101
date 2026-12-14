@@ -24,6 +24,22 @@ test('promosyon kodu: bir kez, büyük/küçük harf ve boşluk fark etmez', () 
   assert.strictEqual(P.redeemPromo(P.newProfile({ name: 'U' }), '__proto__').ok, false);
   assert.strictEqual(P.redeemPromo(P.newProfile({ name: 'U' }), 'constructor').ok, false);
 });
+test('profil resmi: geçerli aralıkta kalır, masada görünür', () => {
+  const P = require('./profile.js');
+  const R = require('./room.js');
+  const p = P.newProfile({ name: 'R' });
+  assert.strictEqual(p.pic, -1);
+  assert.strictEqual(P.normalize(Object.assign({}, p, { pic: 7 })).pic, 7);
+  assert.strictEqual(P.normalize(Object.assign({}, p, { pic: 99 })).pic, -1);
+  assert.strictEqual(P.normalize(Object.assign({}, p, { pic: '3' })).pic, 3);
+  assert.strictEqual(P.normalize(Object.assign({}, p, { pic: 'x' })).pic, -1);
+  const room = new (R.Room || R)('PICS', {});
+  room.join('Ali', '', { level: 3, pic: 5 });
+  room.join('Veli', '', { level: 3, pic: 42 });
+  const sn = room.snapshot(0);
+  assert.strictEqual(sn.seats[0].pic, 5);
+  assert.strictEqual(sn.seats[1].pic, -1);
+});
 test('promosyon kodu elika58: her girişte 100.000 çip', () => {
   const P = require('./profile.js');
   const p = P.newProfile({ name: 'E' });

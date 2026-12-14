@@ -11,6 +11,7 @@
   const clean = (name) => String(name || '').replace(/[<>&"'\\\u0000-\u001f]/g, '').trim().slice(0, 14) || 'Oyuncu';
 
   // Botların seviyesi isimden sabit türetilir (her açılışta aynı görünür)
+  const botPic = (name) => { let h = 3; for (const c of String(name)) h = (h * 37 + c.charCodeAt(0)) % 9973; return h % 12; };
   const botLevel = (name) => { let h = 7; for (const c of String(name)) h = (h * 31 + c.charCodeAt(0)) % 9973; return 4 + (h % 35); };
 
   class Room {
@@ -82,9 +83,9 @@
       if (seat < 0) seat = this.seats.findIndex((s) => s.bot); // bot yerine otur
       if (seat < 0) return { error: 'Masa dolu.' };
       const t = this.newToken();
-      const lv = info && Number(info.level), fc = info && String(info.fc || '');
+      const lv = info && Number(info.level), fc = info && String(info.fc || ''), pc = info ? Number(info.pic) : -1;
       this.seats[seat] = { name: clean(name), token: t, bot: false, connected: true,
-        level: lv >= 1 && lv <= 999 ? Math.floor(lv) : 1, fc: /^[A-Z0-9]{4}-[A-Z0-9]{4}$/.test(fc) ? fc : '' };
+        level: lv >= 1 && lv <= 999 ? Math.floor(lv) : 1, fc: /^[A-Z0-9]{4}-[A-Z0-9]{4}$/.test(fc) ? fc : '', pic: Number.isInteger(pc) && pc >= 0 && pc < 12 ? pc : -1 };
       this.turnKey = ''; // bot yerine oturana süre baştan başlar
       if (!this.humans().some((s) => s === this.seats[this.host])) this.host = seat;
       this.log(seat, `${this.seats[seat].name} masaya katıldı`);
@@ -326,7 +327,7 @@
         status: this.status,
         me: seat,
         host: this.host,
-        seats: this.seats.map((s) => s && { name: s.name, bot: s.bot, connected: s.connected, level: s.bot ? botLevel(s.name) : (s.level || 1), fc: s.bot ? '' : (s.fc || '') }),
+        seats: this.seats.map((s) => s && { name: s.name, bot: s.bot, connected: s.connected, level: s.bot ? botLevel(s.name) : (s.level || 1), fc: s.bot ? '' : (s.fc || ''), pic: s.bot ? botPic(s.name) : (Number.isInteger(s.pic) ? s.pic : -1) }),
         options: this.options,
         round: this.round,
         totals: this.totals,

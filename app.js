@@ -103,7 +103,7 @@
       room.options = room.sanitize(room.options || {});
       room.changed();
     } else {
-      room.join(name, '', { level: prof ? myLevel() : 1, fc: prof ? prof.fc : '' });
+      room.join(name, '', { level: prof ? myLevel() : 1, fc: prof ? prof.fc : '', pic: myPic() });
       room.start(0);
     }
     return self;
@@ -396,7 +396,26 @@
 
   const relSeat = (k) => (snap.game.me + k) % 4; // 1: sağ (sıradaki), 2: karşı, 3: sol (önceki) — saat yönünün tersi
 
-  const avatar = (name, seat) => {
+  /* ---- profil resimleri: oyun için çizilmiş özgün avatarlar (40x40) ---- */
+  const AV_ART = [
+    ['Okey taşı', '#1f6b52', '<rect x="11" y="7" width="18" height="26" rx="3" fill="#f6efdc"/><rect x="11" y="29" width="18" height="4" rx="2" fill="#d9ccab"/><path d="M18 13.5l3.5-2V24" stroke="#d23b30" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/><circle cx="20" cy="27.5" r="1.6" fill="none" stroke="#d23b30" stroke-width="1.2"/>'],
+    ['Lale', '#2c4a7a', '<path d="M20 34V21" stroke="#5fb36b" stroke-width="2.4" stroke-linecap="round"/><path d="M20 30c-4-1-7-4-7-8 3 0 6 2 7 5" fill="#5fb36b"/><path d="M13 12c0 7 3 10 7 10s7-3 7-10l-3.5 3L20 9l-3.5 6z" fill="#e2413a"/><path d="M20 9l-2 6 2 7 2-7z" fill="#f2665c"/>'],
+    ['Kedi', '#f0b44c', '<path d="M10 14l3-7 6 5h2l6-5 3 7v9c0 6-4.5 10-10 10S10 29 10 23z" fill="#6f7680"/><path d="M12.5 10l1.4-.6 2.6 2.6M27.5 10l-1.4-.6-2.6 2.6" stroke="#f3a0a8" stroke-width="1.4"/><ellipse cx="16" cy="21" rx="2" ry="2.4" fill="#d9f2a0"/><ellipse cx="24" cy="21" rx="2" ry="2.4" fill="#d9f2a0"/><path d="M16 21v1.2M24 21v1.2" stroke="#1d1f22" stroke-width="1.2" stroke-linecap="round"/><path d="M19 25.5h2l-1 1.2z" fill="#f3a0a8"/><path d="M20 26.7c-.5 1.3-2 1.5-3 1M20 26.7c.5 1.3 2 1.5 3 1M8 24h6M8 27l6-1.5M32 24h-6M32 27l-6-1.5" stroke="#e7e9ec" stroke-width=".8" fill="none" stroke-linecap="round"/>'],
+    ['Tilki', '#3e7c5a', '<path d="M8 10l7 4h10l7-4-2 12c-1 7-5 11-10 11s-9-4-10-11z" fill="#e8752e"/><path d="M10.5 12.5l4 2.2-2.6 4zM29.5 12.5l-4 2.2 2.6 4z" fill="#3a2a22"/><path d="M11 23c3 0 6 2 9 9-5-1-8-4-9-9zM29 23c-3 0-6 2-9 9 5-1 8-4 9-9z" fill="#fbf1e4"/><circle cx="16" cy="21" r="1.5" fill="#1d1f22"/><circle cx="24" cy="21" r="1.5" fill="#1d1f22"/><ellipse cx="20" cy="30" rx="1.8" ry="1.3" fill="#1d1f22"/>'],
+    ['Baykuş', '#5b3f8c', '<path d="M10 11l4 3h12l4-3v14c0 6-4.5 9-10 9s-10-3-10-9z" fill="#9a6a43"/><path d="M14 27c2 3 4 4 6 4s4-1 6-4c-1 4-3 6-6 6s-5-2-6-6z" fill="#c99a6d"/><circle cx="15.5" cy="19.5" r="4.3" fill="#f6efdc"/><circle cx="24.5" cy="19.5" r="4.3" fill="#f6efdc"/><circle cx="15.5" cy="19.5" r="2.2" fill="#f0b44c"/><circle cx="24.5" cy="19.5" r="2.2" fill="#f0b44c"/><circle cx="15.5" cy="19.5" r="1.1" fill="#1d1f22"/><circle cx="24.5" cy="19.5" r="1.1" fill="#1d1f22"/><path d="M18.7 23.5h2.6L20 26.5z" fill="#f0b44c"/>'],
+    ['Aslan', '#b8442f', '<circle cx="20" cy="21" r="13" fill="#8a4a1f"/><path d="M20 7l3 3 4-1 1 4 4 1-1 4 3 3-3 3 1 4-4 1-1 4-4-1-3 3-3-3-4 1-1-4-4-1 1-4-3-3 3-3-1-4 4-1 1-4 4 1z" fill="#a65a24"/><circle cx="20" cy="21" r="8.5" fill="#f0b44c"/><circle cx="17" cy="19.5" r="1.3" fill="#1d1f22"/><circle cx="23" cy="19.5" r="1.3" fill="#1d1f22"/><path d="M18.3 23h3.4L20 25z" fill="#5a2c14"/><path d="M20 25v1.4c-.8 1-2 1.1-2.8.5M20 26.4c.8 1 2 1.1 2.8.5" stroke="#5a2c14" stroke-width=".9" fill="none" stroke-linecap="round"/>'],
+    ['Taç', '#1d2c4a', '<path d="M9 15l6 5 5-9 5 9 6-5-2 13H11z" fill="#f0c14c"/><rect x="11" y="28" width="18" height="4" rx="1" fill="#d69f2a"/><circle cx="9" cy="14.5" r="1.8" fill="#f0c14c"/><circle cx="20" cy="10.5" r="1.8" fill="#f0c14c"/><circle cx="31" cy="14.5" r="1.8" fill="#f0c14c"/><circle cx="20" cy="22" r="2" fill="#e2413a"/><circle cx="14" cy="24" r="1.3" fill="#3fa7d6"/><circle cx="26" cy="24" r="1.3" fill="#3fa7d6"/>'],
+    ['Çay', '#7a2f2f', '<ellipse cx="20" cy="31.5" rx="11" ry="2.6" fill="#e8e2d2"/><path d="M14 9h12c0 4-2 6-2.4 8 .5 2 2.4 4 2.4 7 0 3-2 5-6 5s-6-2-6-5c0-3 1.9-5 2.4-7C16 15 14 13 14 9z" fill="#f6efdc" fill-opacity=".35" stroke="#f6efdc" stroke-width="1"/><path d="M14.6 12h10.8c-.4 2.2-1.8 3.6-2 5 .5 2 2.1 3.8 2.1 7 0 2.6-1.7 4.2-5.5 4.2s-5.5-1.6-5.5-4.2c0-3.2 1.6-5 2.1-7-.2-1.4-1.6-2.8-2-5z" fill="#c4471f"/><path d="M16.5 13.5c.4 1.4 1.2 2.4 1.4 3.5" stroke="#f9b27a" stroke-width="1" fill="none" stroke-linecap="round"/>'],
+    ['Amca', '#4a6fa5', '<circle cx="20" cy="22" r="10" fill="#e9b48a"/><path d="M9.5 16c1-5 5-8 10.5-8s9.5 3 10.5 8c-3-1.5-7-2-10.5-2S12.5 14.5 9.5 16z" fill="#3b3f46"/><rect x="9" y="15" width="22" height="2.5" rx="1.2" fill="#2a2d33"/><circle cx="16.5" cy="21" r="1.2" fill="#1d1f22"/><circle cx="23.5" cy="21" r="1.2" fill="#1d1f22"/><path d="M13.5 26.5c2-2.5 4.5-2.5 6.5-1 2-1.5 4.5-1.5 6.5 1-2.5.5-4.5 0-6.5-.6-2 .6-4 1.1-6.5.6z" fill="#3b3f46"/><path d="M18 29.5c1.3.8 2.7.8 4 0" stroke="#a5583a" stroke-width="1" fill="none" stroke-linecap="round"/>'],
+    ['Abla', '#c4577a', '<path d="M8.5 34c0-12 4-23 11.5-23s11.5 11 11.5 23z" fill="#3a2418"/><circle cx="20" cy="21" r="8.5" fill="#f0c3a0"/><path d="M11.5 20c1-6 4.5-9 8.5-9s7.5 3 8.5 9c-3-1-6-3.5-7.5-6-1.5 3-5 5.5-9.5 6z" fill="#3a2418"/><circle cx="17" cy="22" r="1.1" fill="#1d1f22"/><circle cx="23" cy="22" r="1.1" fill="#1d1f22"/><path d="M18 25.6c1.3 1 2.7 1 4 0" stroke="#c4475a" stroke-width="1.2" fill="none" stroke-linecap="round"/><circle cx="15" cy="24.5" r="1.3" fill="#f29a9a" fill-opacity=".6"/><circle cx="25" cy="24.5" r="1.3" fill="#f29a9a" fill-opacity=".6"/>'],
+    ['Nazar', '#e9e2cf', '<circle cx="20" cy="20" r="13" fill="#1f4fa8"/><circle cx="20" cy="20" r="9" fill="#f6efdc"/><circle cx="20" cy="20" r="6" fill="#5fb7e8"/><circle cx="20" cy="20" r="3" fill="#13213a"/><circle cx="16.5" cy="15.5" r="1.6" fill="#fff" fill-opacity=".75"/>'],
+    ['Gece', '#18264a', '<path d="M24 8a12 12 0 1 0 6 21A10 10 0 0 1 24 8z" fill="#f2d16b"/><path d="M30 10l.9 2 2.1.3-1.5 1.5.4 2.1-1.9-1-1.9 1 .4-2.1-1.5-1.5 2.1-.3zM33 20l.6 1.3 1.4.2-1 1 .2 1.4-1.2-.7-1.2.7.2-1.4-1-1 1.4-.2z" fill="#fbeec0"/>'],
+  ];
+  const AV_COUNT = AV_ART.length;
+  const avSvg = (k) => `<svg viewBox="0 0 40 40" aria-hidden="true" focusable="false"><rect width="40" height="40" fill="${AV_ART[k][1]}"/>${AV_ART[k][2]}</svg>`;
+  const okPic = (p) => Number.isInteger(p) && p >= 0 && p < AV_COUNT;
+  const avatar = (name, seat, pic) => {
+    if (okPic(pic)) return `<i class="av pic" title="${esc(String(name || ''))}">${avSvg(pic)}</i>`;
     let h = 0; for (const c of String(name || '?')) h = (h * 31 + c.charCodeAt(0)) % 360;
     return `<i class="av" style="--h:${(h + seat * 47) % 360}">${esc((String(name || '?').trim()[0] || '?').toUpperCase())}</i>`;
   };
@@ -413,7 +432,7 @@
       el.dataset.seat = seat;
       const state = p.opened ? (p.opened === 'pairs' ? `${p.openValue} çift` : `açtı ${p.openValue}`) : 'açmadı';
       const pen = p.penalty && g.phase === 'playing' ? ` <span class="pen">+${p.penalty}</span>` : '';
-      el.innerHTML = `${avatar(s && s.name, seat)}<b>${esc(s ? s.name : '—')}${s && !s.connected ? ' ⚠' : ''}${mate ? '<em class="mate">Eş</em>' : ''}</b>
+      el.innerHTML = `${avatar(s && s.name, seat, s && s.pic)}<b>${esc(s ? s.name : '—')}${s && !s.connected ? ' ⚠' : ''}${mate ? '<em class="mate">Eş</em>' : ''}</b>
         <small class="st"><span>${state}</span><span class="pts">${snap.totals[seat]}p${pen}</span></small>
         <span class="minirack" aria-hidden="true"><i>ALAZ</i></span><span class="timer"><i></i></span>
         ${giftsHtml(seat)}${b && b.until > Date.now() ? `<span class="bubble${b.emoji ? ' emoji' : ''}">${esc(b.text)}</span>` : ''}`;
@@ -456,7 +475,7 @@
     $('#indicator').innerHTML = `${tileHtml(g.indicator)}<span>gösterge</span>`;
     const mySeat = snap.seats[g.me];
     $('#roundInfo').classList.toggle('turn', myTurn);
-    $('#roundInfo').innerHTML = `${avatar(mySeat && mySeat.name, g.me)}<b>${esc(mySeat ? mySeat.name : 'Sen')}</b>
+    $('#roundInfo').innerHTML = `${avatar(mySeat && mySeat.name, g.me, mySeat && mySeat.pic)}<b>${esc(mySeat ? mySeat.name : 'Sen')}</b>
       <small>${snap.totals[g.me]}p${me.penalty && g.phase === 'playing' ? ` <span style="color:#ff9d8a">+${me.penalty}</span>` : ''} · El ${snap.round}/${snap.options.rounds}${snap.code ? ` · #${snap.code}` : ''}</small>${giftsHtml(g.me)}`;
     const o = snap.options;
     $('#badges').innerHTML = [
@@ -978,6 +997,8 @@
   const myName = () => (prof ? prof.name : 'Oyuncu');
   const saveProfile = () => { if (prof) store.set('okey.profile', prof); renderMenu(); };
   const myLevel = () => P.levelInfo(prof.xp).level;
+  const myPic = () => (prof ? P.cleanPic(prof.pic) : -1);
+  const namePic = (n) => { let h = 3; for (const c of String(n)) h = (h * 37 + c.charCodeAt(0)) % 9973; return h % 12; };
   const homeMode = () => {
     const el = document.querySelector('input[name=homeMode]:checked');
     const v = !el || el.value === '1';
@@ -989,7 +1010,7 @@
   function renderMenu() {
     if (!prof) return;
     const li = P.levelInfo(prof.xp);
-    $('#meBtn').innerHTML = `${avatar(prof.name, 0)}<span class="who"><b>${esc(prof.name)}</b><span class="xpbar"><i style="width:${Math.round(li.pct * 100)}%"></i></span><small>${li.title} · ${li.into}/${li.need} XP</small></span><span class="lvbadge" aria-label="Seviye ${li.level}">${li.level}</span>`;
+    $('#meBtn').innerHTML = `${avatar(prof.name, 0, myPic())}<span class="who"><b>${esc(prof.name)}</b><span class="xpbar"><i style="width:${Math.round(li.pct * 100)}%"></i></span><small>${li.title} · ${li.into}/${li.need} XP</small></span><span class="lvbadge" aria-label="Seviye ${li.level}">${li.level}</span>`;
     $('#chipsNum').textContent = fmt(prof.chips);
     $('#dailyDot').hidden = !P.dailyStatus(prof, Date.now()).ready;
     $('#friendDot').hidden = !(reqs.length || Object.values(friendInfo).some((f) => f && f.room));
@@ -1277,14 +1298,14 @@
   async function joinCode(code) {
     code = String(code).replace(/\D/g, '');
     if (code.length !== 5) return toast('Masa kodu 5 haneli.');
-    const r = await post('api/join', { code, name: myName(), uid: prof && prof.uid, level: prof ? myLevel() : 1 });
+    const r = await post('api/join', { code, name: myName(), uid: prof && prof.uid, level: prof ? myLevel() : 1, pic: myPic() });
     if (r.error) return toast(r.error);
     connect(r.code, r.token);
   }
   $('#create').onclick = async () => {
     const sel = stakeSel();
     $('#create').disabled = true;
-    const r = await post('api/create', { name: myName(), uid: prof && prof.uid, level: prof ? myLevel() : 1, options: { yardimli: homeMode(), hazard: setupMode === 'hazard', stake: sel.amt, table: sel.t } });
+    const r = await post('api/create', { name: myName(), uid: prof && prof.uid, level: prof ? myLevel() : 1, pic: myPic(), options: { yardimli: homeMode(), hazard: setupMode === 'hazard', stake: sel.amt, table: sel.t } });
     $('#create').disabled = false;
     if (r.error) return toast(r.error);
     connect(r.code, r.token);
@@ -1314,13 +1335,27 @@
   function profileSheet() {
     const li = P.levelInfo(prof.xp), st = prof.stats;
     const rate = st.matches ? Math.round((st.wins / st.matches) * 100) : 0;
-    sheet(`<div class="pf-head">${avatar(prof.name, 0)}<div><b>${esc(prof.name)}</b><small>${li.title} · Seviye ${li.level}${prof.provider === 'google' ? ' · Google' : ' · Misafir'}</small></div></div>
+    sheet(`<div class="pf-head"><span id="pfAv">${avatar(prof.name, 0, myPic())}</span><div><b>${esc(prof.name)}</b><small>${li.title} · Seviye ${li.level}${prof.provider === 'google' ? ' · Google' : ' · Misafir'}</small></div></div>
       <div class="xpbar big"><i style="width:${Math.round(li.pct * 100)}%"></i></div><p class="note">${li.into}/${li.need} XP · sonraki seviyeye ${li.need - li.into} XP</p>
       <div class="stats"><div><b>${st.matches}</b><small>Maç</small></div><div><b>${st.wins}</b><small>Galibiyet</small></div><div><b>%${rate}</b><small>Başarı</small></div><div><b>${st.hands}</b><small>El</small></div><div><b>${st.cups || 0}</b><small>Kupa</small></div><div><b>${fmt(prof.week.pts)}</b><small>Hafta puanı</small></div></div>
+      <div class="avpick"><span class="avp-t">Profil resmi</span><div class="avp-grid" role="radiogroup" aria-label="Profil resmi">${picChoices()}</div></div>
       <label class="field"><span>Oyuncu adı</span><input id="pfName" maxlength="14" value="${esc(prof.name)}"></label>
       <p class="note">Arkadaş kodun: <b class="fc">${prof.fc}</b></p>`,
       [['Kapat', '', null], ['Kaydet', 'gold', () => { const n = P.cleanName($('#pfName').value); if (n) { prof.name = n; saveProfile(); toast('Adın güncellendi'); } }],
         ['Hesaptan çık', 'red', () => confirmSheet('Çıkış yapınca bu cihazdaki çiplerin, seviyen ve arkadaşların silinir. Emin misin?', 'Çık', logout)]]);
+    for (const b of document.querySelectorAll('.avp-grid [data-pic]')) b.onclick = () => {
+      prof.pic = P.cleanPic(Number(b.dataset.pic));
+      saveProfile();
+      for (const x of document.querySelectorAll('.avp-grid [data-pic]')) { const on = Number(x.dataset.pic) === prof.pic; x.classList.toggle('on', on); x.setAttribute('aria-checked', on); }
+      $('#pfAv').innerHTML = avatar(prof.name, 0, myPic());
+      presence();
+      toast('Profil resmin güncellendi');
+    };
+  }
+  function picChoices() {
+    const cur = myPic();
+    const one = (k, inner, label) => `<button type="button" class="avp${cur === k ? ' on' : ''}" data-pic="${k}" role="radio" aria-checked="${cur === k}" aria-label="${label}">${inner}</button>`;
+    return one(-1, avatar(prof.name, 0, -1), 'Baş harfim') + AV_ART.map((x, k) => one(k, avatar('', 0, k), x[0])).join('');
   }
   function logout() {
     store.del('okey.profile'); store.del('okey.local'); store.del('okey.session'); store.del('okey.rack'); store.del('okey.stake');
@@ -1364,12 +1399,12 @@
   function paintFriends() {
     const box = $('#friendList');
     if (!box) return;
-    const rq = reqs.map((f) => `<div class="fr req"><span class="avw">${avatar(f.name, 2)}</span><span class="fn"><b>${esc(f.name)}</b><small>${f.level ? 'Seviye ' + f.level + ' · ' : ''}arkadaşlık isteği</small></span><button type="button" class="btn small gold" data-act="acc" data-uid="${esc(f.uid)}">Kabul</button><button type="button" class="btn small" data-act="rej" data-uid="${esc(f.uid)}">Reddet</button></div>`).join('');
+    const rq = reqs.map((f) => `<div class="fr req"><span class="avw">${avatar(f.name, 2, f.pic)}</span><span class="fn"><b>${esc(f.name)}</b><small>${f.level ? 'Seviye ' + f.level + ' · ' : ''}arkadaşlık isteği</small></span><button type="button" class="btn small gold" data-act="acc" data-uid="${esc(f.uid)}">Kabul</button><button type="button" class="btn small" data-act="rej" data-uid="${esc(f.uid)}">Reddet</button></div>`).join('');
     if (!prof.friends.length && !reqs.length) { box.innerHTML = '<p class="note">Henüz arkadaşın yok. Kodunu paylaş ya da arkadaşının kodunu yaz.</p>'; return; }
     box.innerHTML = (reqs.length ? `<p class="note req-title">Gelen istekler (${reqs.length})</p>${rq}` : '') + prof.friends.map((f) => {
       const i = friendInfo[f.uid] || {};
       const st = i.room ? 'Masada, katılabilirsin' : i.on ? 'Çevrimiçi' : 'Çevrimdışı';
-      return `<div class="fr"><span class="avw">${avatar(i.name || f.name, 1)}<s class="${i.on ? 'on' : ''}"></s></span><span class="fn"><b>${esc(i.name || f.name)}</b><small>${i.level ? 'Seviye ' + i.level + ' · ' : ''}${st}</small></span>${i.room ? `<button type="button" class="btn small gold" data-act="join" data-code="${i.room}">Katıl</button>` : ''}<button type="button" class="x" data-act="rm" data-uid="${esc(f.uid)}" aria-label="Arkadaşı sil">✕</button></div>`;
+      return `<div class="fr"><span class="avw">${avatar(i.name || f.name, 1, i.pic !== undefined ? i.pic : f.pic)}<s class="${i.on ? 'on' : ''}"></s></span><span class="fn"><b>${esc(i.name || f.name)}</b><small>${i.level ? 'Seviye ' + i.level + ' · ' : ''}${st}</small></span>${i.room ? `<button type="button" class="btn small gold" data-act="join" data-code="${i.room}">Katıl</button>` : ''}<button type="button" class="x" data-act="rm" data-uid="${esc(f.uid)}" aria-label="Arkadaşı sil">✕</button></div>`;
     }).join('');
   }
   function friendsSheet() {
@@ -1405,7 +1440,7 @@
     e.preventDefault();
     const target = $('#fCode').value.trim();
     if (!target) return;
-    const r = await post('api/friend/add', { uid: prof.uid, name: prof.name, level: myLevel(), target });
+    const r = await post('api/friend/add', { uid: prof.uid, name: prof.name, level: myLevel(), pic: myPic(), target });
     if (r.error) return toast(r.error);
     if (r.friend) { toast(P.addFriend(prof, r.friend) ? `${r.friend.name} arkadaş eklendi` : 'Zaten arkadaşsınız'); saveProfile(); }
     else if (r.already) toast('Zaten arkadaşsınız');
@@ -1416,7 +1451,7 @@
   async function respondFriend(uid, ok) {
     const f = reqs.find((x) => x.uid === uid);
     if (!f) return;
-    const r = await post('api/friend/respond', { uid: prof.uid, name: prof.name, level: myLevel(), target: uid, accept: ok });
+    const r = await post('api/friend/respond', { uid: prof.uid, name: prof.name, level: myLevel(), pic: myPic(), target: uid, accept: ok });
     if (r && r.error) return toast(r.error);
     reqs = reqs.filter((x) => x.uid !== uid);
     reqsSeen = reqs.length;
@@ -1428,7 +1463,7 @@
   async function presence() {
     if (OFFLINE || !prof) return;
     P.weekRoll(prof, Date.now());
-    const r = await post('api/presence', { uid: prof.uid, name: prof.name, level: myLevel(), week: prof.week, code: conn && conn.online && snap && snap.code ? snap.code : '', friends: prof.friends.map((f) => f.uid) });
+    const r = await post('api/presence', { uid: prof.uid, name: prof.name, level: myLevel(), pic: myPic(), week: prof.week, code: conn && conn.online && snap && snap.code ? snap.code : '', friends: prof.friends.map((f) => f.uid) });
     if (!r || r.error) return;
     if (r.rank) {
       if (prof.weekRank && r.rank < prof.weekRank) banner(`Sıralamada yükseldin: ${r.rank}. sıra`, 'up');
@@ -1511,7 +1546,7 @@
       : friend ? '<button type="button" class="btn" disabled>✓ Arkadaşın</button>'
       : s.fc ? `<button type="button" class="btn gold" data-act="pfriend" data-fc="${esc(s.fc)}">＋ Arkadaş ekle</button>`
       : '<button type="button" class="btn" disabled>Arkadaş kodu yok</button>';
-    sheet(`<div class="pcard">${avatar(s.name, seat)}<div class="pc-info"><b>${esc(s.name)}</b>${tag}
+    sheet(`<div class="pcard">${avatar(s.name, seat, s.pic)}<div class="pc-info"><b>${esc(s.name)}</b>${tag}
         <span class="pc-lv"><i>Seviye</i>${lv}</span>
         <small>${snap.totals[seat]} puan bu maçta${s.fc && !s.bot ? ` · kod ${esc(s.fc)}` : ''}</small></div></div>
       <div class="pc-acts">${add}<button type="button" class="btn" data-act="pgifts" data-seat="${seat}">🎁 Hediye gönder</button></div>`,
@@ -1519,7 +1554,7 @@
   }
   async function addFriendCode(fc) {
     if (OFFLINE) return toast('Arkadaş eklemek için online sürümde oyna.');
-    const r = await post('api/friend/add', { uid: prof.uid, name: prof.name, level: myLevel(), target: fc });
+    const r = await post('api/friend/add', { uid: prof.uid, name: prof.name, level: myLevel(), pic: myPic(), target: fc });
     if (!r || r.error) return toast((r && r.error) || 'Şu an eklenemedi, biraz sonra dene.');
     closeSheet();
     if (r.friend) { toast(P.addFriend(prof, r.friend) ? `${r.friend.name} arkadaş eklendi` : 'Zaten arkadaşsınız'); saveProfile(); }
@@ -1830,7 +1865,7 @@
     const t = prof.tourney;
     if (t) {
       const def = P.tourneyDef(t.id);
-      const opp = P.tourneyOpponents(t).map((n, i) => `<span class="opp">${avatar(n, i + 1)}<b>${esc(n)}</b></span>`).join('');
+      const opp = P.tourneyOpponents(t).map((n, i) => `<span class="opp">${avatar(n, i + 1, namePic(n))}<b>${esc(n)}</b></span>`).join('');
       const prizes = [1, 2, 3, 4].map((k) => `<span><small>${k}.</small><b>${fmt(P.tourneyPrize(def, k))}</b></span>`).join('');
       sheet(`<div class="th"><span class="ticon">${def.icon}</span><div><h2>${def.name}</h2><p class="note">${P.T_STAGES[t.stage]} · masandaki en az puanlı 2 oyuncu üst tura çıkar</p></div></div>
         ${tourneyLadder(t.stage)}
@@ -1897,7 +1932,7 @@
     }
     const champion = res.finished && res.stage === 2 && res.place === 1;
     const title = champion ? 'ŞAMPİYON!' : res.advanced ? `${res.next}'e yükseldin!` : res.stage === 2 ? `Finalde ${res.place}. oldun` : `${res.stageName}de elendin`;
-    const rows = res.ranking.map((x, i) => `<div class="trow${x.me ? ' me' : ''}${res.stage < 2 && i < 2 ? ' up' : ''}" style="--i:${i}"><span class="pl">${i + 1}</span>${avatar(x.name, i)}<b>${esc(x.name)}</b><span class="pt">${x.total}p</span>${res.stage < 2 && i < 2 ? '<em>Üst tur</em>' : ''}</div>`).join('');
+    const rows = res.ranking.map((x, i) => `<div class="trow${x.me ? ' me' : ''}${res.stage < 2 && i < 2 ? ' up' : ''}" style="--i:${i}"><span class="pl">${i + 1}</span>${avatar(x.name, i, x.me ? myPic() : namePic(x.name))}<b>${esc(x.name)}</b><span class="pt">${x.total}p</span>${res.stage < 2 && i < 2 ? '<em>Üst tur</em>' : ''}</div>`).join('');
     const prize = res.prize ? `<div class="tpz"><i class="coin" aria-hidden="true"></i><b id="tpzNum">0</b><small>çip ödül</small></div>` : '';
     const next = res.advanced ? res.stage + 1 : res.finished && res.stage === 2 && res.place === 1 ? 3 : res.stage;
     const buttons = res.advanced
@@ -1933,7 +1968,7 @@
     [['Kapat', 'gold', null]], 'ranksheet');
     let data = null;
     if (!OFFLINE) {
-      data = await post('api/leaderboard', { uid: prof.uid, name: prof.name, level: myLevel(), week: prof.week });
+      data = await post('api/leaderboard', { uid: prof.uid, name: prof.name, level: myLevel(), pic: myPic(), week: prof.week });
       if (data && data.error) data = null;
     }
     const body = $('#rkBody');
@@ -1945,9 +1980,9 @@
     if (data.rank) { prof.weekRank = data.rank; store.set('okey.profile', prof); renderMenu(); }
     const top = data.top || [];
     if (!top.length) { body.innerHTML = '<p class="note">Bu hafta henüz puan alan yok. Bir el oyna, listenin ilk adı sen ol!</p>'; return; }
-    const pod = [top[1], top[0], top[2]].map((x, k) => x ? `<div class="pod p${x.r}${x.me ? ' me' : ''}" style="--k:${k}">${x.r === 1 ? '<span class="crown" aria-hidden="true">👑</span>' : ''}${avatar(x.name, x.r)}<b>${esc(x.name)}</b><small>${fmt(x.pts)}</small><span class="col"><i>${x.r}</i></span></div>` : `<div class="pod empty p${[2, 1, 3][k]}" style="--k:${k}"><span class="av" aria-hidden="true">?</span><b>Boş</b><small>—</small><span class="col"><i>${[2, 1, 3][k]}</i></span></div>`).join('');
-    const rest = top.slice(3).map((x, i) => `<div class="rrow${x.me ? ' me' : ''}" style="--i:${i}"><span class="pl">${x.r}</span>${avatar(x.name, x.r)}<b>${esc(x.name)}</b><small>Sv ${x.level}</small><span class="pt">${fmt(x.pts)}</span></div>`).join('');
-    const mine = data.rank > 50 ? `<div class="rrow me pinned"><span class="pl">${data.rank}</span>${avatar(prof.name, 0)}<b>${esc(prof.name)}</b><small>Sv ${myLevel()}</small><span class="pt">${fmt(pts)}</span></div>` : '';
+    const pod = [top[1], top[0], top[2]].map((x, k) => x ? `<div class="pod p${x.r}${x.me ? ' me' : ''}" style="--k:${k}">${x.r === 1 ? '<span class="crown" aria-hidden="true">👑</span>' : ''}${avatar(x.name, x.r, x.me ? myPic() : x.pic)}<b>${esc(x.name)}</b><small>${fmt(x.pts)}</small><span class="col"><i>${x.r}</i></span></div>` : `<div class="pod empty p${[2, 1, 3][k]}" style="--k:${k}"><span class="av" aria-hidden="true">?</span><b>Boş</b><small>—</small><span class="col"><i>${[2, 1, 3][k]}</i></span></div>`).join('');
+    const rest = top.slice(3).map((x, i) => `<div class="rrow${x.me ? ' me' : ''}" style="--i:${i}"><span class="pl">${x.r}</span>${avatar(x.name, x.r, x.me ? myPic() : x.pic)}<b>${esc(x.name)}</b><small>Sv ${x.level}</small><span class="pt">${fmt(x.pts)}</span></div>`).join('');
+    const mine = data.rank > 50 ? `<div class="rrow me pinned"><span class="pl">${data.rank}</span>${avatar(prof.name, 0, myPic())}<b>${esc(prof.name)}</b><small>Sv ${myLevel()}</small><span class="pt">${fmt(pts)}</span></div>` : '';
     body.innerHTML = `<div class="rk-grid"><div class="podium">${pod}</div><div class="rk-side">${rest ? `<div class="rlist">${rest}</div>` : '<p class="note sm">İlk üçten sonrası henüz boş.</p>'}${mine}</div></div><p class="note sm">${data.total} oyuncu puan topladı${data.rank ? ` · sen ${data.rank}. sıradasın` : ''}.</p>`;
   }
   // Hafta değiştiyse geçen haftanın ödülünü göster

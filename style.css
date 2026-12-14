@@ -1297,3 +1297,17 @@ input[type=range] { width: 100%; accent-color: var(--gold); height: 26px; margin
 .tiny .mcard.on .art { --tw: 30px; top: 10px; }
 .pod.empty { opacity: .38; filter: grayscale(.6); }
 .pod.empty .av { display: grid; place-items: center; border-radius: 50%; background: rgba(255,255,255,.12); color: var(--muted); font-weight: 700; }
+
+/* ---- profil resimleri ---- */
+.av.pic { background: none; overflow: hidden; padding: 0; }
+.av.pic svg { width: 100%; height: 100%; display: block; }
+.avpick { margin: 10px 0 4px; }
+.avp-t { display: block; font-size: 12px; color: var(--muted); margin-bottom: 6px; }
+.avp-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(44px, 1fr)); gap: 8px; }
+.avp { appearance: none; border: 0; background: rgba(255,255,255,.06); border-radius: 50%; padding: 3px; cursor: pointer; display: grid; place-items: center;
+  aspect-ratio: 1; box-shadow: inset 0 0 0 2px transparent; transition: transform .15s, box-shadow .15s; }
+.avp .av { width: 38px; height: 38px; font-size: 17px; grid-column: auto; grid-row: auto; box-shadow: none; }
+.avp:hover { transform: scale(1.06); }
+.avp.on { box-shadow: inset 0 0 0 2px var(--gold), 0 0 12px rgba(240,193,76,.45); }
+.avp:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+#pfAv { display: contents; }

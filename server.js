@@ -90,7 +90,7 @@ function boardUpdate(u, week) {
   if (!pts) return;
   const old = board.get(u.uid);
   if (!old && board.size >= 50000) return;
-  board.set(u.uid, { uid: u.uid, name: u.name, level: u.level, pts, key, at: old && old.pts === pts ? old.at : Date.now() });
+  board.set(u.uid, { uid: u.uid, name: u.name, level: u.level, pic: u.pic, pts, key, at: old && old.pts === pts ? old.at : Date.now() });
 }
 function boardView(uid) {
   const key = Profile.weekKey(Date.now());
@@ -99,14 +99,14 @@ function boardView(uid) {
   const rank = list.findIndex((x) => x.uid === uid) + 1;
   return {
     key, left: Profile.weekLeft(Date.now()), total: list.length, rank,
-    top: list.slice(0, 50).map((x, i) => ({ r: i + 1, name: x.name, level: x.level, pts: x.pts, me: x.uid === uid })),
+    top: list.slice(0, 50).map((x, i) => ({ r: i + 1, name: x.name, level: x.level, pic: x.pic === undefined ? -1 : x.pic, pts: x.pts, me: x.uid === uid })),
   };
 }
 
 // Masada görünen seviye ve arkadaş kodu (kod, oyuncunun kimliğinden sunucuda türetilir)
 function seatInfo(b) {
   const uid = String(b.uid || '');
-  return { level: Number(b.level) || 1, fc: /^[A-Za-z0-9_-]{6,40}$/.test(uid) ? Profile.friendCode(uid) : '' };
+  return { level: Number(b.level) || 1, pic: Profile.cleanPic(b.pic), fc: /^[A-Za-z0-9_-]{6,40}$/.test(uid) ? Profile.friendCode(uid) : '' };
 }
 function touchUser(b) {
   const uid = String(b.uid || '');
@@ -120,6 +120,7 @@ function touchUser(b) {
   }
   u.name = Profile.cleanName(b.name) || 'Oyuncu';
   u.level = Math.min(99, Math.max(1, Number(b.level) | 0 || 1));
+  u.pic = Profile.cleanPic(b.pic);
   u.seen = Date.now();
   return u;
 }
@@ -202,7 +203,7 @@ async function handle(req, res) {
         const f = users.get(fid);
         if (!f || !f.friends.has(u.uid)) continue; // karşılıklı arkadaşlık gerekir
         const room = f.code && rooms.get(f.code);
-        out[fid] = { on: Date.now() - f.seen < 45000, name: f.name, level: f.level, room: room && room.humans().length < 4 ? f.code : '' };
+        out[fid] = { on: Date.now() - f.seen < 45000, name: f.name, level: f.level, pic: f.pic === undefined ? -1 : f.pic, room: room && room.humans().length < 4 ? f.code : '' };
       }
       const got = accepted.get(u.uid) || [];
       accepted.delete(u.uid);
@@ -230,14 +231,14 @@ async function handle(req, res) {
         requests.set(me.uid, mine);
         me.friends.add(target.uid); target.friends.add(me.uid);
         const got = accepted.get(target.uid) || [];
-        got.push({ uid: me.uid, name: me.name, fc: me.fc, level: me.level });
+        got.push({ uid: me.uid, name: me.name, fc: me.fc, level: me.level, pic: me.pic });
         accepted.set(target.uid, got.slice(-30));
-        return json(res, 200, { ok: true, friend: { uid: target.uid, name: target.name, fc: target.fc, level: target.level } });
+        return json(res, 200, { ok: true, friend: { uid: target.uid, name: target.name, fc: target.fc, level: target.level, pic: target.pic === undefined ? -1 : target.pic } });
       }
       const list = requests.get(target.uid) || [];
       if (!list.some((x) => x.uid === me.uid)) {
         if (list.length >= 30) return json(res, 429, { error: 'Bu oyuncunun istek kutusu dolu.' });
-        list.push({ uid: me.uid, name: me.name, fc: me.fc, level: me.level });
+        list.push({ uid: me.uid, name: me.name, fc: me.fc, level: me.level, pic: me.pic });
         requests.set(target.uid, list);
       }
       return json(res, 200, { ok: true, pending: true, name: target.name });
@@ -255,7 +256,7 @@ async function handle(req, res) {
         me.friends.add(req.uid);
         if (other) other.friends.add(me.uid);
         const got = accepted.get(req.uid) || [];
-        got.push({ uid: me.uid, name: me.name, fc: me.fc, level: me.level });
+        got.push({ uid: me.uid, name: me.name, fc: me.fc, level: me.level, pic: me.pic });
         accepted.set(req.uid, got.slice(-30));
       }
       return json(res, 200, { ok: true });

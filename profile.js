@@ -248,7 +248,7 @@
       xp: 0, chips: START_CHIPS, friends: [],
       stats: { matches: 0, wins: 0, hands: 0, handWins: 0 },
       lastDaily: 0, streak: 0, rescueAt: 0, lastWheel: 0, promos: [], activeMatch: null, lastHandKey: '', created: Date.now(),
-      week: { key: weekKey(Date.now()), pts: 0 }, weekPrev: null, weekRank: 0, tourney: null, tourneyLast: null, tourneyWeek: '', sound: true,
+      week: { key: weekKey(Date.now()), pts: 0 }, weekPrev: null, weekRank: 0, tourney: null, tourneyLast: null, tourneyWeek: '', sound: true, pic: -1,
     };
   }
 
@@ -268,6 +268,7 @@
     out.week.pts = Math.min(WEEK_MAX, Math.max(0, Math.floor(Number(out.week.pts) || 0)));
     if (out.tourney && (!Array.isArray(out.tourney.field) || !Array.isArray(out.tourney.table) || !tourneyDef(out.tourney.id))) out.tourney = null;
     out.sound = out.sound !== false;
+    out.pic = cleanPic(p.pic);
     return out;
   }
 
@@ -413,6 +414,10 @@
     return s.reward;
   }
 
+  /* ---- profil resmi: -1 = baş harf, 0..PIC_COUNT-1 = hazır avatar ---- */
+  const PIC_COUNT = 12;
+  function cleanPic(x) { const n = Number(x); return Number.isInteger(n) && n >= 0 && n < PIC_COUNT ? n : -1; }
+
   /* ---- promosyon kodu: tek seferlik kodlar bir profilde bir kez, tekrar kodları her seferinde ---- */
   const PROMOS = { batuhanakile: 100000 };
   const PROMOS_REPEAT = { elika58: 100000 };
@@ -476,7 +481,7 @@
   return {
     START_CHIPS, RESCUE_BELOW, WHEEL, WHEEL_W, STAKES, GIFTS, TITLES, tierFor, clampStake, feeMax, dailyReward, need, levelInfo, titleOf, stakeOf, fmt, friendCode, normCode, newUid, cleanName,
     newProfile, normalize, addXp, stakeStatus, stakeError, bestStake, wheelPick, wheelStatus, wheelSpin, beginMatch, refundMatch, abandonMatch, settleMatch, matchOutcome, WIN_X, handDone,
-    dailyStatus, claimDaily, rescueStatus, claimRescue, redeemPromo, addFriend, removeFriend, duration,
+    dailyStatus, claimDaily, rescueStatus, claimRescue, redeemPromo, PIC_COUNT, cleanPic, addFriend, removeFriend, duration,
     WEEK_POINTS, WEEK_REWARDS, WEEK_MAX, weekStart, weekKey, weekLeft, weekRoll, addWeekPoints, weeklyReward, claimWeekly, rankBoard,
     TOURNEYS, T_STAGES, T_PRIZE, tourneyDef, tourneyPrize, tourneyStatus, tourneyStart, tourneyOpponents, tourneyFinish, tourneyAbandon, placeOf,
   };
