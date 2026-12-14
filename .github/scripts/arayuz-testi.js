@@ -108,6 +108,10 @@ const GAME = ['header .hbtns', '#ticker', '#pTop', '#roundInfo', '#pLeft', '#pRi
     // sıra bana gelene kadar bekle (yerden çekme anı)
     for (let i = 0; i < 30; i++) { if (await ev(page, () => document.querySelector('#deck').classList.contains('hot'))) break; await sleep(300); }
     await shot('09-oyun-ortasi');
+    // geri topla düğmesi sığıyor mu: bir an görünür yap
+    await ev(page, () => { const b = document.querySelector('#undoBtn'); if (b) { b.hidden = false; b.dataset.peek = '1'; } });
+    await shot('09b-geri-topla');
+    await ev(page, () => { const b = document.querySelector('#undoBtn'); if (b && b.dataset.peek) { b.hidden = true; delete b.dataset.peek; } });
     rep.oyunOrtasi = await overlaps(page, GAME);
     rep.melds = await ev(page, () => document.querySelectorAll('#melds .meld').length);
     rep.vars = await ev(page, () => { const s = getComputedStyle(document.documentElement); return ['--W', '--H', '--Z', '--tw', '--tw0'].map((k) => k + '=' + s.getPropertyValue(k)).join(' '); });

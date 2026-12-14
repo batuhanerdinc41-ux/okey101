@@ -1867,3 +1867,11 @@ body.playing.rot #stage { transform-origin: 0 0; transform: translateX(var(--Hp,
 .compact #setup .col.side { gap: 6px; }
 .compact #setup .fine { font-size: 11px; }
 .compact #setup #offlineNote { font-size: 12px; line-height: 1.3; }
+
+/* v34: profil resmi küçülmesin, bölge adlarında boşluk, Geri topla düğmesi sığsın */
+#sheet .pf-head .av { width: 56px; height: 56px; font-size: 26px; }
+.tiny #sheet .pf-head .av { width: 44px; height: 44px; font-size: 20px; }
+#sheet .fr .av { width: 34px; height: 34px; font-size: 16px; }
+.zone > small { letter-spacing: .03em; word-spacing: .3em; }
+#stage #game .tools .btn { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#stage #game #undoBtn { letter-spacing: 0; font-size: .88em; background: linear-gradient(180deg, #3d6fb3, #2a4f86); border-color: rgba(140,190,255,.45); color: #fff; }
