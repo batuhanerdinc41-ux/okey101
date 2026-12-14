@@ -874,7 +874,8 @@ body.rot #stage { --sat: env(safe-area-inset-right, 0px); --sar: env(safe-area-i
 .tiny .fcode-box { padding: 6px 10px; gap: 3px; } .tiny .fcode { font-size: 24px; }
 .tiny .day { padding: 4px 0; }
 
-html, body { background: #0a1528; }
+html { background: #0b1d17; }
+body { background-color: #0b1d17; }
 .tiny #login .logoimg { height: min(calc(var(--H, 320px) - 70px), 150px); }
 #login .panel { width: min(330px, 46vw); }
 

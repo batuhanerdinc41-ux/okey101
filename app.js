@@ -129,11 +129,7 @@
     const typing = /^(INPUT|SELECT|TEXTAREA)$/.test((document.activeElement || {}).tagName || '');
     let w = Math.max(window.innerWidth, de.clientWidth, v ? v.width : 0);
     let h = Math.max(window.innerHeight, de.clientHeight, v && !typing ? v.height : 0);
-    const standalone = window.navigator.standalone || (window.matchMedia && matchMedia('(display-mode: standalone)').matches);
-    if (standalone && !typing) {
-      const sw = Math.min(screen.width, screen.height), sh = Math.max(screen.width, screen.height);
-      if (w <= sw + 1 && h < sh && h > sh - 120) h = sh;
-    }
+    // Not: iOS ana ekran uygulamasında çizilebilir alan innerHeight kadardır; fazlasına sahne uzatılırsa içerik kesilir.
     return [Math.round(w), Math.round(h)];
   }
 
