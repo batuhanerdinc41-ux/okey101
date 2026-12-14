@@ -27,6 +27,11 @@
   };
   const $ = (s) => document.querySelector(s);
   const OFFLINE = !!window.OFFLINE_ONLY || location.protocol === 'file:';
+  // Android uygulaması (Capacitor): sayfa telefondan açılır, sunucu yayındaki adrestir
+  const NATIVE = !!(window.Capacitor && typeof window.Capacitor.isNativePlatform === 'function' && window.Capacitor.isNativePlatform());
+  const SERVER = String(window.OKEY_SERVER || (NATIVE ? 'https://okey101-tuqa.onrender.com/' : '')).replace(/\/*$/, '/');
+  const API = SERVER.length > 1 ? SERVER : '';
+  const SITE = API || location.origin + location.pathname.replace(/[^/]*$/, '');
   const COLS = 16, SLOTS = 32;
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => '&#' + c.charCodeAt(0) + ';');
   const store = {
@@ -66,7 +71,7 @@
     let es = null, closed = false;
     const open = () => {
       if (es) es.close();
-      es = new EventSource(`events?code=${code}&token=${token}`);
+      es = new EventSource(`${API}events?code=${code}&token=${token}`);
       es.onmessage = (m) => update(JSON.parse(m.data));
       es.addEventListener('gone', roomGone);
       es.onerror = () => { if (!closed) toast('Bağlantı koptu, yeniden bağlanılıyor…'); };
@@ -78,7 +83,7 @@
       online: true,
       async send(cmd, data) {
         try {
-          const r = await fetch('api/cmd', { method: 'POST', body: JSON.stringify({ code, token, cmd, ...data }) });
+          const r = await fetch(API + 'api/cmd', { method: 'POST', body: JSON.stringify({ code, token, cmd, ...data }) });
           const j = await r.json();
           if (j.gone) roomGone();
           return j;
@@ -134,7 +139,7 @@
 
   async function post(url, body) {
     try {
-      const r = await fetch(url, { method: 'POST', body: JSON.stringify(body) });
+      const r = await fetch(/^https?:/.test(url) ? url : API + url, { method: 'POST', body: JSON.stringify(body) });
       return await r.json();
     } catch { return { error: 'Sunucuya ulaşılamadı. Biraz sonra tekrar dene.', retry: true }; }
   }
@@ -1102,7 +1107,7 @@
   };
   $('#lobbyLeave').onclick = leave;
   $('#share').onclick = async () => {
-    const url = `${location.origin}${location.pathname}?oda=${snap.code}`;
+    const url = `${SITE}?oda=${snap.code}`;
     try {
       if (navigator.share) return await navigator.share({ title: '101 Okey', text: `101 Okey masama gel! Kod: ${snap.code}`, url });
       await navigator.clipboard.writeText(url);
@@ -1267,10 +1272,10 @@
   /* giriş */
   let googleOn = false, googleLoading = false;
   async function initGoogle() {
-    if (OFFLINE || googleOn || googleLoading) return;
+    if (OFFLINE || NATIVE || googleOn || googleLoading) return;   // uygulamada Google girişi için ayrıca yerel eklenti gerekir
     googleLoading = true;
     let cfg;
-    try { cfg = await (await fetch('api/config')).json(); } catch { googleLoading = false; return; }
+    try { cfg = await (await fetch(API + 'api/config')).json(); } catch { googleLoading = false; return; }
     if (!cfg || !cfg.google) { googleLoading = false; return; }
     const s = document.createElement('script');
     s.src = 'https://accounts.google.com/gsi/client';
@@ -1322,7 +1327,7 @@
     syncNow().then(presence);
     if (invite) openSetup();
   }
-  $('#googleBtn').onclick = () => toast(OFFLINE ? 'Google girişi online sürümde açılır. Misafir olarak girebilirsin.' : 'Google girişi bu sunucuda henüz açık değil. Şimdilik misafir olarak gir.');
+  $('#googleBtn').onclick = () => toast(NATIVE ? 'Google ile giriş uygulamada yakında açılacak. Şimdilik misafir olarak gir.' : OFFLINE ? 'Google girişi online sürümde açılır. Misafir olarak girebilirsin.' : 'Google girişi bu sunucuda henüz açık değil. Şimdilik misafir olarak gir.');
   $('#guestBtn').onclick = () => startProfile({ name: P.cleanName($('#guestName').value) || 'Oyuncu' + (100 + Math.floor(Math.random() * 900)), provider: 'guest' });
   $('#guestName').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('#guestBtn').click(); });
 
@@ -1639,7 +1644,7 @@
     else if (a === 'copy-fc') copyText(prof.fc, 'Kod kopyalandı');
     else if (a === 'share-fc') {
       const t = `101 Okey'de arkadaşım ol! Kodum: ${prof.fc}`;
-      if (navigator.share) navigator.share({ title: '101 Okey', text: t, url: location.origin + location.pathname }).catch(() => {});
+      if (navigator.share) navigator.share({ title: '101 Okey', text: t, url: SITE }).catch(() => {});
       else copyText(t, 'Davet metni kopyalandı');
     } else if (a === 'rm') { P.removeFriend(prof, b.dataset.uid); saveProfile(); paintFriends(); }
     else if (a === 'join') { closeSheet(); joinCode(b.dataset.code); }
@@ -2273,6 +2278,19 @@
       if (!prof) return;
       confirmSheet(prof.provider === 'google' ? 'Çıkış yapınca bu cihazdan çıkarsın. Hesabın sunucuda durur, Google ile tekrar girebilirsin.'
         : 'Misafir hesaptan çıkınca bu hesaba bir daha giremezsin; çiplerin ve seviyen kaybolur. Önce profilinden Google\'a bağlaman önerilir. Emin misin?', 'Çık', logout);
+    };
+    $('#privacyLink').href = SITE + 'gizlilik';
+    $('#privacyLink').onclick = (e) => { open(false); if (NATIVE) { e.preventDefault(); window.open(SITE + 'gizlilik', '_system'); } };
+    $('#deleteBtn').onclick = (e) => {
+      e.stopPropagation(); open(false);
+      if (!prof) return;
+      if (OFFLINE) return confirmSheet('Bu cihazdaki oyun verilerin silinecek. Emin misin?', 'Sil', logout);
+      confirmSheet('Hesabın, çiplerin, Elmasın, satın aldıkların ve seviyen sunucudan kalıcı olarak silinir. Bu işlem geri alınamaz. Emin misin?', 'Kalıcı olarak sil', async () => {
+        const r = await post('api/account/delete', { uid: prof.uid, key: acctKey() });
+        if (r && r.deleted) { logout(); toast('Hesabın silindi'); return; }
+        if (r && (r.missing || r.badKey)) { logout(); toast('Bu cihazdaki hesap verileri silindi'); return; }
+        toast((r && r.error) || 'Hesap şu an silinemedi. Biraz sonra tekrar dene.');
+      });
     };
     document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !pop.hidden) open(false); });
   })();

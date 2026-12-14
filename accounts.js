@@ -26,7 +26,7 @@ const TRACK_EVENTS = new Set(['hand', 'handWin', 'match', 'matchWin', 'open', 'p
 
 function memoryStore() {
   const m = new Map();
-  return { kind: 'memory', async get(k) { return m.has(k) ? JSON.parse(m.get(k)) : null; }, async set(k, v) { m.set(k, JSON.stringify(v)); } };
+  return { kind: 'memory', async get(k) { return m.has(k) ? JSON.parse(m.get(k)) : null; }, async set(k, v) { m.set(k, JSON.stringify(v)); }, async del(k) { m.delete(k); } };
 }
 function makeStore(env) {
   const url = String(env.UPSTASH_REDIS_REST_URL || '').trim().replace(/\/+$/, ''), token = String(env.UPSTASH_REDIS_REST_TOKEN || '').trim();
@@ -37,7 +37,7 @@ function makeStore(env) {
       if (!r.ok || j.error) throw new Error('Upstash: ' + (j.error || r.status));
       return j.result;
     };
-    return { kind: 'upstash', async get(k) { const v = await cmd(['GET', k]); return v ? JSON.parse(v) : null; }, async set(k, v) { await cmd(['SET', k, JSON.stringify(v)]); } };
+    return { kind: 'upstash', async get(k) { const v = await cmd(['GET', k]); return v ? JSON.parse(v) : null; }, async set(k, v) { await cmd(['SET', k, JSON.stringify(v)]); }, async del(k) { await cmd(['DEL', k]); } };
   }
   const dir = env.DATA_DIR || path.join(__dirname, 'data');
   try { fs.mkdirSync(dir, { recursive: true }); } catch { return memoryStore(); }
@@ -46,6 +46,7 @@ function makeStore(env) {
     kind: 'file',
     async get(k) { try { return JSON.parse(await fs.promises.readFile(file(k), 'utf8')); } catch { return null; } },
     async set(k, v) { const f = file(k); await fs.promises.writeFile(f + '.tmp', JSON.stringify(v)); await fs.promises.rename(f + '.tmp', f); },
+    async del(k) { await fs.promises.unlink(file(k)).catch(() => {}); },
   };
 }
 
@@ -334,9 +335,25 @@ function create(opts = {}) {
       const prof = base ? migrate(base, gid, { provider: 'google', email: String(g.email || '').slice(0, 120) })
         : P.newProfile({ name, provider: 'google', uid: gid, email: String(g.email || '').slice(0, 120) });
       prof.fc = P.friendCode(gid);
-      rec = { uid: gid, keys: [sha(k)], prof, meta: { created: now(), matchAt: now() - 3600000 } };
+      rec = { uid: gid, keys: [sha(k)], prof, meta: { created: now(), matchAt: now() - 3600000, from: moved ? guestUid : '' } };
       save(rec);
       return ok({ uid: gid, key: k, profile: view(rec), moved });
+    });
+  }
+
+  // Hesabı silme (oyunda Ayarlar > Hesabımı sil): kayıt ve Google'a taşınmadan önceki misafir kaydı silinir
+  function remove(b) {
+    const uid = String(b.uid || '');
+    return locked(uid, async () => {
+      const a = await authed(b);
+      if (a.err) return a.err;
+      const from = a.rec.meta && a.rec.meta.from;
+      for (const id of [uid, from]) {
+        if (!id || !UID_RE.test(id)) continue;
+        cache.delete(id); dirty.delete(id); ads.delete(id); promoTries.delete(id);
+        await store.del(key(id));
+      }
+      return ok({ deleted: true });
     });
   }
 
@@ -350,7 +367,7 @@ function create(opts = {}) {
   }
 
   return {
-    open, act, wheel, promo, adStart, adClaim, linkGoogle, peek, flush,
+    open, act, wheel, promo, adStart, adClaim, linkGoogle, remove, peek, flush,
     info: () => ({ storage: store.kind, cached: cache.size, pending: dirty.size, error: lastError }),
   };
 }

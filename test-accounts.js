@@ -178,5 +178,15 @@ const test = async (name, fn) => { await fn(); passed++; };
     const r2 = await X.open({ uid: uid2, local: P.newProfile({ uid: uid2 }) });
     assert.strictEqual(r2.status, 403);
   });
+  await test('hesabımı sil: yanlış anahtarla silinmez, doğru anahtarla silinir', async () => {
+    const local = P.newProfile({ name: 'Sil', uid: 'uSILSILSIL01' });
+    const r = await A.open({ uid: local.uid, local });
+    const bad = await A.remove({ uid: local.uid, key: 'yanlis' });
+    assert.notStrictEqual(bad.status, 200);
+    const ok = await A.remove({ uid: local.uid, key: r.body.key });
+    assert.strictEqual(ok.status, 200); assert.ok(ok.body.deleted);
+    const again = await A.open({ uid: local.uid, key: r.body.key });
+    assert.ok(again.status !== 200 || again.body.created, 'silinen hesap geri gelmemeli');
+  });
   console.log(`${passed} hesap testi geçti.`);
 })().catch((e) => { console.error(e); process.exit(1); });

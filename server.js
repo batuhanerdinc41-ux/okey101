@@ -129,6 +129,19 @@ function touchUser(b) {
   return u;
 }
 
+function forgetUser(uid) {
+  const u = users.get(uid);
+  if (u && fcIndex.get(u.fc) === uid) fcIndex.delete(u.fc);
+  users.delete(uid); requests.delete(uid); accepted.delete(uid); board.delete(uid);
+}
+
+// Gizlilik sayfası: iletişim e-postası Render'daki CONTACT_EMAIL ayarından gelir
+const CONTACT = /^[^\s@<>"']{1,64}@[^\s@<>"']{1,190}$/.test(String(process.env.CONTACT_EMAIL || '').trim()) ? String(process.env.CONTACT_EMAIL).trim() : '';
+function privacyPage(html) {
+  if (CONTACT) return html.split('{{EPOSTA}}').join(CONTACT);
+  return html.replace(/<p data-contact>[\s\S]*?<\/p>\n?/g, '').replace('<h2>İletişim</h2>\n', '').replace('<h2>Contact</h2>\n', '');
+}
+
 function verifyGoogle(credential) {
   return new Promise((resolve) => {
     const req = https.get('https://oauth2.googleapis.com/tokeninfo?id_token=' + encodeURIComponent(credential), { timeout: 6000 }, (r) => {
@@ -279,11 +292,12 @@ async function handle(req, res) {
       return json(res, r.status, r.body);
     }
     // Hesap: aç / işlemleri uygula / çark / kod / reklam
-    const ACCOUNT_API = { '/api/account': 'open', '/api/act': 'act', '/api/wheel': 'wheel', '/api/promo': 'promo', '/api/ad/start': 'adStart', '/api/ad/claim': 'adClaim' };
+    const ACCOUNT_API = { '/api/account': 'open', '/api/act': 'act', '/api/wheel': 'wheel', '/api/promo': 'promo', '/api/ad/start': 'adStart', '/api/ad/claim': 'adClaim', '/api/account/delete': 'remove' };
     if (ACCOUNT_API[url.pathname]) {
       try {
         const ip = String(req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0].trim();
         const r = await accounts[ACCOUNT_API[url.pathname]](body, ip);
+        if (url.pathname === '/api/account/delete' && r.status === 200) forgetUser(String(body.uid || ''));
         return json(res, r.status, r.body);
       } catch (e) {
         console.error('hesap', e);
@@ -313,6 +327,13 @@ async function handle(req, res) {
   if (req.method === 'GET' && url.pathname === '/api/config') return json(res, 200, { google: GOOGLE_ID });
   if (url.pathname === '/healthz') return json(res, 200, { ok: true, rooms: rooms.size, accounts: accounts.info() });
 
+  if (req.method === 'GET' && (url.pathname === '/gizlilik' || url.pathname === '/privacy' || url.pathname === '/gizlilik.html')) {
+    return fs.readFile(path.join(__dirname, 'gizlilik.html'), 'utf8', (err, data) => {
+      if (err) { res.writeHead(404); return res.end(); }
+      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache' });
+      res.end(privacyPage(data));
+    });
+  }
   const file = FILES[url.pathname];
   if (req.method === 'GET' && file) {
     return fs.readFile(path.join(__dirname, file[0]), (err, data) => {
