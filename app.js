@@ -208,7 +208,10 @@
       actQ = actQ.slice(batch.length);
       store.set('okey.q', actQ);
       if (actQ.length) scheduleSync(50); else adopt(r.profile);
-    } finally { acct.busy = false; }
+    } finally {
+      acct.busy = false;
+      if (acct.ready && !acct.recovered && NATIVE) { acct.recovered = true; setTimeout(recoverPurchases, 2500); }
+    }
   }
   // Sunucuda yapılması gereken işlemden (çark, kod, reklam) önce bekleyen işlemler gönderilir
   async function flushQueue() {
@@ -1669,12 +1672,13 @@
     else if (d.ready) buttons.push(['Günlük bonus', 'gold', dailySheet]);
     if (r.ready) buttons.push([`Acil çip +${r.reward}`, 'gold', () => { const n = P.claimRescue(prof, Date.now()); saveProfile(); toast(`+${n} çip`); }]);
     if (!OFFLINE && adLeft()) buttons.push([`Reklam izle · +${fmt(P.AD_REWARD)}`, 'gold', watchAd]);
+    if (iap() && !OFFLINE) buttons.push(['Çip satın al', 'gold', () => marketSheet('chips')]);
     sheet(`<h2>${fmt(prof.chips)} çip</h2>
       <form class="promo" id="promoForm" autocomplete="off"><label for="promoIn">Promosyon kodu</label>
         <div class="promo-row"><input id="promoIn" type="text" maxlength="32" placeholder="Kodu yaz" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="done"><button class="btn gold" id="promoGo" type="submit">Kullan</button></div>
         <p class="promo-msg" id="promoMsg" role="status" aria-live="polite"></p></form>
       <table><tr><th>Masa</th><th>Giriş</th><th>Çip aralığı</th><th>Seviye</th></tr>${rows}</table>
-      <p class="note">${r.low && !r.ready ? `Çipin bitti. Acil çip ${P.duration(r.wait)} sonra. ` : ''}Çipler oyun içi puandır, gerçek paraya çevrilmez.${OFFLINE ? ' Hesabın bu cihazda saklanır.' : ' Hesabın sunucuda saklanır.'}</p>`, buttons);
+      <p class="note">${r.low && !r.ready ? `Çipin bitti. Acil çip ${P.duration(r.wait)} sonra. ` : ''}Çipler oyun içi puandır, gerçek paraya çevrilmez ve geri alınamaz.${OFFLINE ? ' Hesabın bu cihazda saklanır.' : ' Hesabın sunucuda saklanır.'}</p>`, buttons);
     const form = $('#promoForm');
     if (form) form.onsubmit = async (e) => {
       e.preventDefault();
@@ -1980,6 +1984,67 @@
       <p class="note">${!OFFLINE && adLeft() ? `Kısa bir reklam izleyerek ${fmt(P.AD_REWARD)} çip kazanabilirsin. Bugün ${adLeft()} hakkın var.` : 'Acil çip hakkın hazır.'}</p>`, buttons, 'adsheet');
   }
 
+  /* Gerçek parayla çip: yalnızca Android uygulamasında, Google Play ile. Çipi sunucu Google'a sorup verir. */
+  const iap = () => (NATIVE && window.Capacitor && window.Capacitor.registerPlugin ? window.Capacitor.registerPlugin('NativePurchases') : null);
+  let chipPrices = null, buyBusy = '';
+  async function loadChipPrices() {
+    const p = iap();
+    if (!p || chipPrices) return;
+    chipPrices = {};
+    try {
+      const r = await p.getProducts({ productIdentifiers: P.CHIP_PACKS.map((x) => x.id), productType: 'inapp' });
+      for (const x of (r && r.products) || []) chipPrices[x.identifier] = x.priceString;
+    } catch (e) { chipPrices = null; }
+    paintMarket();
+  }
+  async function sendPurchase(id, token, quiet) {
+    const r = await serverCall('api/buy', { productId: id, token });
+    if (r.granted) { fanfare(); banner(`+${fmt(r.granted)} çip yüklendi`, 'up'); }
+    else if (r.pending && !quiet) toast(r.error);
+    else if (r.error && !quiet && !r.done) toast(r.error);
+    return r;
+  }
+  async function buyChips(id) {
+    const p = iap();
+    if (!p || buyBusy || OFFLINE || !prof) return;
+    buyBusy = id; paintMarket();
+    try {
+      const tx = await p.purchaseProduct({ productIdentifier: id, productType: 'inapp', appAccountToken: 'u-' + prof.uid, isConsumable: false, autoAcknowledgePurchases: false });
+      const token = tx && (tx.purchaseToken || tx.transactionId);
+      if (token) await sendPurchase(id, token);
+    } catch (e) {
+      const m = String((e && (e.code || e.message)) || '');
+      if (!/cancel/i.test(m)) toast('Satın alma tamamlanamadı. Ücret alındıysa çipin otomatik yüklenecek.');
+    } finally { buyBusy = ''; paintMarket(); }
+  }
+  // Uygulama açılınca yarım kalan satın almalar (çip yüklenmeden kapanan uygulama, onay bekleyen ödeme) tamamlanır
+  async function recoverPurchases() {
+    const p = iap();
+    if (!p || OFFLINE || !prof) return;
+    try {
+      const r = await p.getPurchases({ productType: 'inapp' });
+      for (const t of (r && r.purchases) || []) {
+        const token = t.purchaseToken || t.transactionId;
+        if (token && P.CHIP_PACKS.some((x) => x.id === t.productIdentifier)) await sendPurchase(t.productIdentifier, token, true);
+      }
+    } catch (e) { /* sonra yeniden denenir */ }
+  }
+  function chipsBody() {
+    const can = !!iap() && !OFFLINE;
+    const packs = P.CHIP_PACKS.map((c) => {
+      const price = can && chipPrices && chipPrices[c.id];
+      const btn = !can ? '<button type="button" class="btn small" disabled>Uygulamada</button>'
+        : buyBusy === c.id ? '<button type="button" class="btn small" disabled>Bekleniyor…</button>'
+        : price ? `<button type="button" class="btn small gold" data-act="mk-chips" data-id="${c.id}">${esc(price)}</button>`
+        : `<button type="button" class="btn small" disabled>${chipPrices ? 'Yakında' : 'Yükleniyor…'}</button>`;
+      return `<div class="pack chippack${c.tag ? ' hot' : ''}">${c.tag ? `<em class="ptag">${c.tag}</em>` : ''}
+        <span class="pchip"><i></i><i></i><i></i></span><b>${fmt(c.chips)}</b><small>${c.name} · çip</small>${btn}</div>`;
+    }).join('');
+    return `<div class="packs">${packs}</div>
+      <p class="note mk-note">${can ? 'Ödeme Google Play ile yapılır. Çip yalnızca oyunda kullanılır, gerçek paraya çevrilemez ve geri alınamaz.'
+        : 'Çip satın alma Android uygulamasında açılacak. Çip yalnızca oyunda kullanılır, gerçek paraya çevrilemez.'}</p>`;
+  }
+
   /* Market */
   let mkTab = 'rack', mkArm = '';
   const itemList = (kind) => (kind === 'rack' ? P.RACKS : P.FRAMES);
@@ -1989,6 +2054,7 @@
   const framePreview = (id) => `<span class="frprev"><span class="msg fr-${id}"><small>${esc(prof.name)}</small>Kolay gelsin!</span></span>`;
   function marketBody() {
     const lv = myLevel();
+    if (mkTab === 'chips') { loadChipPrices(); return chipsBody(); }
     if (mkTab === 'gems') {
       const packs = P.GEM_PACKS.map((g) => `<div class="pack${g.tag ? ' hot' : ''}">${g.tag ? `<em class="ptag">${g.tag}</em>` : ''}
           <span class="pgems">${gemIco('lg')}</span><b>${fmt(g.gems)}</b><small>${g.name}${g.bonus ? ` · %${g.bonus} bonus` : ''}</small>
@@ -2020,13 +2086,15 @@
     mkTab = tab || mkTab; mkArm = '';
     sheet(`<button type="button" class="x wclose" data-act="close" aria-label="Kapat">✕</button>
       <div class="mk-head"><h2>Market</h2><span class="mk-bal">${gemIco()}<b id="mkGems">${fmt(prof.gems)}</b><small>Elmas</small></span></div>
-      <div class="mk-tabs" role="tablist"><button type="button" data-tab="rack" role="tab">Istaka</button><button type="button" data-tab="frame" role="tab">Sohbet çerçevesi</button><button type="button" data-tab="gems" role="tab">${gemIco('xs')}Elmas al</button></div>
+      <div class="mk-tabs" role="tablist"><button type="button" data-tab="rack" role="tab">Istaka</button><button type="button" data-tab="frame" role="tab">Sohbet çerçevesi</button><button type="button" data-tab="gems" role="tab">${gemIco('xs')}Elmas al</button><button type="button" data-tab="chips" role="tab">Çip al</button></div>
       <div id="mkBody" class="mk-body"></div>`, [], 'mksheet');
     paintMarket();
   }
   $('#sheet').addEventListener('click', (e) => {
     const t = e.target.closest('.mk-tabs [data-tab]');
     if (t) { mkTab = t.dataset.tab; mkArm = ''; return paintMarket(); }
+    const cb = e.target.closest('[data-act="mk-chips"]');
+    if (cb) return buyChips(cb.dataset.id);
     const b = e.target.closest('[data-act="mk-buy"],[data-act="mk-eq"]');
     if (!b || !prof) return;
     const id = b.dataset.id;

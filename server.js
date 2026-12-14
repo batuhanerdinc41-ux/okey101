@@ -321,7 +321,7 @@ async function handle(req, res) {
       return json(res, r.status, r.body);
     }
     // Hesap: aç / işlemleri uygula / çark / kod / reklam
-    const ACCOUNT_API = { '/api/account': 'open', '/api/act': 'act', '/api/wheel': 'wheel', '/api/promo': 'promo', '/api/ad/start': 'adStart', '/api/ad/claim': 'adClaim', '/api/account/delete': 'remove' };
+    const ACCOUNT_API = { '/api/account': 'open', '/api/act': 'act', '/api/wheel': 'wheel', '/api/promo': 'promo', '/api/ad/start': 'adStart', '/api/ad/claim': 'adClaim', '/api/account/delete': 'remove', '/api/buy': 'buy' };
     if (ACCOUNT_API[url.pathname]) {
       try {
         const ip = String(req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0].trim();
@@ -377,7 +377,7 @@ async function handle(req, res) {
     return json(res, 404, { error: 'Yok.' });
   }
 
-  if (req.method === 'GET' && url.pathname === '/api/config') return json(res, 200, { google: GOOGLE_ID });
+  if (req.method === 'GET' && url.pathname === '/api/config') return json(res, 200, { google: GOOGLE_ID, buy: accounts.buyReady() });
   if (url.pathname === '/healthz') return json(res, 200, { ok: true, rooms: rooms.size, accounts: accounts.info() });
 
   if (req.method === 'GET' && (url.pathname === '/gizlilik' || url.pathname === '/privacy' || url.pathname === '/gizlilik.html')) {

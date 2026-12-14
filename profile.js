@@ -561,6 +561,14 @@
     { id: 'altin', name: 'Altın', price: 2400, lv: 1, tier: 3, desc: 'Çift altın çerçeve' },
     { id: 'elmas', name: 'Elmas', price: 5000, lv: 1, tier: 4, desc: 'Işık kıran kristal' },
   ];
+  // Çip paketleri: gerçek parayla, yalnızca Android uygulamasında (Google Play). Kimlikler Play Console'daki ürün kimlikleriyle aynı olmalı.
+  // Fiyatı Play Console belirler; oyun fiyatı Google'dan okur. Çip paraya çevrilemez.
+  const CHIP_PACKS = [
+    { id: 'cip_100k', name: 'Cep', chips: 100000 },
+    { id: 'cip_350k', name: 'Masa', chips: 350000 },
+    { id: 'cip_1m', name: 'Salon', chips: 1000000, tag: 'En çok tercih' },
+    { id: 'cip_5m', name: 'Kasa', chips: 5000000, tag: 'En iyi değer' },
+  ];
   // Elmas paketleri (gerçek ödeme henüz yok; Market'te "yakında" görünür)
   const GEM_PACKS = [
     { id: 'avuc', name: 'Bir avuç', gems: 120, price: '29,99 ₺' },
@@ -720,7 +728,7 @@
     START_CHIPS, RESCUE_BELOW, WHEEL, WHEEL_W, STAKES, GIFTS, TITLES, tierFor, clampStake, feeMax, dailyReward, need, levelInfo, titleOf, stakeOf, fmt, friendCode, normCode, newUid, cleanName,
     newProfile, normalize, addXp, stakeStatus, stakeError, bestStake, wheelPick, wheelStatus, wheelSpin, beginMatch, refundMatch, abandonMatch, settleMatch, matchOutcome, WIN_X, handDone,
     dailyStatus, claimDaily, rescueStatus, claimRescue, redeemPromo, promoKey, AD_REWARD, AD_DAILY, AD_WATCH, adStatus, claimAd, seeded, PIC_COUNT, cleanPic, addFriend, removeFriend, duration,
-    WHEEL_GEM, WHEEL_CHIPS, dayNo, dayLeft, loginGems, loginCheck, RACKS, FRAMES, GEM_PACKS, shopItem, owns, buyItem, equip, ownedCount,
+    WHEEL_GEM, WHEEL_CHIPS, dayNo, dayLeft, loginGems, loginCheck, RACKS, FRAMES, GEM_PACKS, CHIP_PACKS, shopItem, owns, buyItem, equip, ownedCount,
     MISSIONS, MISSION_BONUS_GEMS, missionsFor, missionRoll, missionView, claimMission, track, BADGES, BADGE_IDS, badgeDef, checkBadges, showBadges, cleanBadges, cleanFrame,
     WEEK_POINTS, WEEK_REWARDS, WEEK_MAX, weekStart, weekKey, weekLeft, weekRoll, addWeekPoints, weeklyReward, claimWeekly, rankBoard,
     TOURNEYS, T_STAGES, T_PRIZE, tourneyDef, tourneyPrize, tourneyStatus, tourneyStart, tourneyOpponents, tourneyFinish, tourneyAbandon, placeOf,

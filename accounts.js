@@ -126,6 +126,7 @@ function create(opts = {}) {
   const locks = new Map();
   const ads = new Map();     // uid -> { nonce, at }
   const promoTries = new Map();
+  const play = opts.play !== undefined ? opts.play : require('./play.js').create(env);   // Google Play doğrulaması (ayarlı değilse null)
   let timer = null, lastError = '';
 
   const key = (uid) => 'acct:' + uid;
@@ -425,6 +426,48 @@ function create(opts = {}) {
     });
   }
 
+  /* Gerçek parayla çip (Google Play). Telefon satın alma jetonunu gönderir; sunucu Google'a sorar,
+     ödendiyse çipi bir kez verir ve jetonu tüketir (aynı paket yeniden alınabilsin). Çip paraya çevrilemez. */
+  const acctTag = (uid) => 'u-' + uid;
+  function buy(b) {
+    const uid = String(b.uid || '');
+    return locked(uid, async () => {
+      const a = await authed(b);
+      if (a.err) return a.err;
+      const pack = P.CHIP_PACKS.find((x) => x.id === String(b.productId || ''));
+      const token = typeof b.token === 'string' && b.token.length > 10 && b.token.length < 4000 ? b.token : '';
+      if (!pack || !token) return fail(400, 'Geçersiz satın alma.');
+      if (!play) return fail(503, 'Satın alma şu an açık değil. Biraz sonra tekrar dene.', { profile: view(a.rec) });
+      const tk = 'buy:' + sha(token);
+      const seen = await store.get(tk);
+      if (seen && seen.uid !== uid) return fail(409, 'Bu satın alma başka bir hesapta kullanılmış.', { profile: view(a.rec) });
+      let v;
+      try { v = await play.get(pack.id, token); }
+      catch (e) { return fail(503, 'Google Play şu an yanıt vermiyor. Çipin kaybolmaz, birazdan otomatik yüklenecek.', { retry: true, profile: view(a.rec) }); }
+      if (!v) return fail(404, 'Satın alma bulunamadı.', { profile: view(a.rec) });
+      if (v.purchaseState === 2) return fail(202, 'Ödeme onay bekliyor. Onaylanınca çipin otomatik yüklenecek.', { pending: true, profile: view(a.rec) });
+      if (v.purchaseState !== 0) return fail(402, 'Ödeme tamamlanmadı.', { done: true, profile: view(a.rec) });
+      if (v.obfuscatedExternalAccountId && v.obfuscatedExternalAccountId !== acctTag(uid)) return fail(403, 'Bu satın alma başka bir hesaba ait.', { done: true, profile: view(a.rec) });
+      let granted = 0;
+      if (!seen) {
+        if (v.consumptionState === 1) return fail(409, 'Bu satın alma daha önce kullanılmış.', { done: true, profile: view(a.rec) });
+        await store.set(tk, { uid, productId: pack.id, orderId: String(v.orderId || ''), at: now() });
+        const p = a.rec.prof;
+        p.chips += pack.chips;
+        if (p.stats) p.stats.maxChips = Math.max(p.stats.maxChips || 0, p.chips);
+        const m = a.rec.meta;
+        m.buys = (m.buys || []).concat({ id: pack.id, order: String(v.orderId || ''), at: now(), test: v.purchaseType === 0 }).slice(-50);
+        granted = pack.chips;
+        save(a.rec);
+        await flush();
+      }
+      // jetonu tüket: aynı paket yeniden alınabilsin (başarısız olursa telefon sonra yeniden dener, çip ikinci kez verilmez)
+      let consumed = v.consumptionState === 1;
+      if (!consumed) { try { consumed = await play.consume(pack.id, token); } catch (e) { consumed = false; } }
+      return ok({ profile: view(a.rec), granted, consumed, done: consumed });
+    });
+  }
+
   // Hesabı silme (oyunda Ayarlar > Hesabımı sil): kayıt ve Google'a taşınmadan önceki misafir kaydı silinir
   function remove(b) {
     const uid = String(b.uid || '');
@@ -451,7 +494,7 @@ function create(opts = {}) {
   }
 
   return {
-    open, act, wheel, promo, adStart, adClaim, linkGoogle, remove, peek, flush, soloStart, soloHand, soloEnd,
+    open, act, wheel, promo, adStart, adClaim, linkGoogle, remove, peek, flush, soloStart, soloHand, soloEnd, buy, acctTag, buyReady: () => !!play,
     info: () => ({ storage: store.kind, cached: cache.size, pending: dirty.size, error: lastError }),
   };
 }

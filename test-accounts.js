@@ -225,5 +225,69 @@ const test = async (name, fn) => { await fn(); passed++; };
     const bad = await A.soloStart({ uid: local.uid, key: 'yanlis', options: { stake: 1000, table: 0 } }, 'S4');
     assert.strictEqual(bad.status, 403);
   });
+  await test('gerçek parayla çip: Google onaylarsa bir kez verilir, başka hesap ve bekleyen ödeme çip almaz', async () => {
+    const google = new Map(), consumed = [];
+    const play = {
+      async get(id, tok) { const g = google.get(tok); return g && g.id === id ? Object.assign({}, g.v) : null; },
+      async consume(id, tok) { consumed.push(tok); google.get(tok).v.consumptionState = 1; return true; },
+    };
+    const B = Accounts.create({ store: Accounts.memoryStore(), now: clock, env: {}, play });
+    const a = await B.open({ uid: 'uBUYBUYBUY01', local: P.newProfile({ uid: 'uBUYBUYBUY01' }) });
+    const b = await B.open({ uid: 'uBUYBUYBUY02', local: P.newProfile({ uid: 'uBUYBUYBUY02' }) });
+    const c0 = a.body.profile.chips;
+    google.set('jeton-odendi-0001', { id: 'cip_1m', v: { purchaseState: 0, consumptionState: 0, orderId: 'GPA.1', obfuscatedExternalAccountId: 'u-uBUYBUYBUY01' } });
+    let r = await B.buy({ uid: 'uBUYBUYBUY01', key: a.body.key, productId: 'cip_1m', token: 'jeton-odendi-0001' });
+    assert.strictEqual(r.status, 200); assert.strictEqual(r.body.granted, 1000000); assert.strictEqual(r.body.profile.chips, c0 + 1000000);
+    assert.deepStrictEqual(consumed, ['jeton-odendi-0001']);
+    // aynı jeton ikinci kez çip vermez
+    r = await B.buy({ uid: 'uBUYBUYBUY01', key: a.body.key, productId: 'cip_1m', token: 'jeton-odendi-0001' });
+    assert.strictEqual(r.body.granted, 0); assert.strictEqual(r.body.profile.chips, c0 + 1000000);
+    // başka hesap aynı jetonu kullanamaz
+    r = await B.buy({ uid: 'uBUYBUYBUY02', key: b.body.key, productId: 'cip_1m', token: 'jeton-odendi-0001' });
+    assert.strictEqual(r.status, 409); assert.strictEqual(r.body.profile.chips, b.body.profile.chips);
+    // başka hesaba ait satın alma
+    google.set('jeton-baskasi-001', { id: 'cip_100k', v: { purchaseState: 0, consumptionState: 0, obfuscatedExternalAccountId: 'u-uBUYBUYBUY01' } });
+    r = await B.buy({ uid: 'uBUYBUYBUY02', key: b.body.key, productId: 'cip_100k', token: 'jeton-baskasi-001' });
+    assert.strictEqual(r.status, 403);
+    // bekleyen ve iptal ödeme, yanlış ürün, uydurma jeton
+    google.set('jeton-bekliyor-01', { id: 'cip_100k', v: { purchaseState: 2, consumptionState: 0 } });
+    r = await B.buy({ uid: 'uBUYBUYBUY02', key: b.body.key, productId: 'cip_100k', token: 'jeton-bekliyor-01' });
+    assert.ok(r.body.pending); assert.strictEqual(r.body.profile.chips, b.body.profile.chips);
+    r = await B.buy({ uid: 'uBUYBUYBUY01', key: a.body.key, productId: 'cip_5m', token: 'jeton-odendi-0001' });
+    assert.strictEqual(r.status, 404); assert.strictEqual(r.body.profile.chips, c0 + 1000000);
+    r = await B.buy({ uid: 'uBUYBUYBUY02', key: b.body.key, productId: 'cip_5m', token: 'uydurma-jeton-123' });
+    assert.strictEqual(r.status, 404);
+    r = await B.buy({ uid: 'uBUYBUYBUY02', key: 'yanlis', productId: 'cip_100k', token: 'jeton-bekliyor-01' });
+    assert.strictEqual(r.status, 403);
+    // doğrulama ayarlı değilse satış kapalı
+    const N = Accounts.create({ store: Accounts.memoryStore(), now: clock, env: {}, play: null });
+    const n = await N.open({ uid: 'uBUYBUYBUY03', local: P.newProfile({ uid: 'uBUYBUYBUY03' }) });
+    r = await N.buy({ uid: 'uBUYBUYBUY03', key: n.body.key, productId: 'cip_100k', token: 'jeton-odendi-0001' });
+    assert.strictEqual(r.status, 503);
+  });
+  await test('Google Play hizmet hesabı: JWT imzalanır, erişim anahtarıyla satın alma sorulur', async () => {
+    const { privateKey, publicKey } = require('crypto').generateKeyPairSync('rsa', { modulusLength: 2048 });
+    const sa = { client_email: 'okey@proje.iam.gserviceaccount.com', private_key: privateKey.export({ type: 'pkcs8', format: 'pem' }), token_uri: 'https://oauth2.googleapis.com/token' };
+    const calls = [];
+    const http = async (method, url, body, headers) => {
+      calls.push({ method, url, headers });
+      if (url === sa.token_uri) {
+        const jwt = new URLSearchParams(body).get('assertion').split('.');
+        const okSig = require('crypto').verify('RSA-SHA256', Buffer.from(jwt[0] + '.' + jwt[1]), publicKey, Buffer.from(jwt[2], 'base64url'));
+        const claim = JSON.parse(Buffer.from(jwt[1], 'base64url'));
+        assert.ok(okSig); assert.strictEqual(claim.scope, 'https://www.googleapis.com/auth/androidpublisher');
+        return { status: 200, json: { access_token: 'erisim', expires_in: 3600 } };
+      }
+      assert.strictEqual(headers.Authorization, 'Bearer erisim');
+      return { status: 200, json: { purchaseState: 0, consumptionState: 0 } };
+    };
+    const play = require('./play.js').create({ GOOGLE_PLAY_SERVICE_ACCOUNT: Buffer.from(JSON.stringify(sa)).toString('base64') }, http);
+    const v = await play.get('cip_100k', 'tok');
+    assert.strictEqual(v.purchaseState, 0);
+    assert.ok(calls[1].url.includes('/applications/com.alaz.okey101/purchases/products/cip_100k/tokens/tok'));
+    await play.consume('cip_100k', 'tok');
+    assert.ok(calls.pop().url.endsWith(':consume'));
+    assert.strictEqual(calls.filter((c) => c.url === sa.token_uri).length, 1, 'erişim anahtarı önbellekte tutulmalı');
+  });
   console.log(`${passed} hesap testi geçti.`);
 })().catch((e) => { console.error(e); process.exit(1); });
