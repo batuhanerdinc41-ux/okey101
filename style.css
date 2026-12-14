@@ -1800,3 +1800,6 @@ body.playing.rot #stage { transform-origin: 0 0; transform: translateX(var(--Hp,
 .lite #rack[data-th]::before { display: none; }
 .lite #overlay { background: rgba(3, 9, 7, .88); }
 .lite .player { background: rgba(10, 30, 22, .94); }
+
+/* v32: Açılış ekranı logonun lacivert zeminiyle aynı (telefonda sistem açılışından kesintisiz geçiş) */
+#splash { background: radial-gradient(70% 90% at 50% 42%, #173061 0%, #0b1d3a 58%, #07122a 100%); }

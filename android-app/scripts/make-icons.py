@@ -35,24 +35,18 @@ def legacy(size, round_=False):
     im.paste(base, (0, 0), mask)
     return im
 
-def foreground(size):  # uyarlanabilir simge: 108 birimin ortadaki ~66 birimi güvenli alan
+def foreground(size):  # uyarlanabilir simge: 108 birimin ortadaki 72 birimlik daire her telefonda görünür;
+    # yuvarlak köşeli logo bu dairenin içine tam sığsın (köşeleri kesilmesin)
     im = Image.new('RGBA', (size, size), (0, 0, 0, 0))
-    inner = fit(logo, int(size * 0.64))
+    inner = fit(logo, int(size * 0.52))
     o = (size - inner.size[0]) // 2
     im.alpha_composite(inner, (o, o))
     return im
 
-def splash(w, h):
-    im = Image.new('RGBA', (w, h), BG)
-    glow = Image.new('RGBA', (w, h), (0, 0, 0, 0))
-    s = int(min(w, h) * 0.62)
-    gd = ImageDraw.Draw(glow)
-    cx, cy = w // 2, h // 2
-    gd.ellipse([cx - s * 0.75, cy - s * 0.75, cx + s * 0.75, cy + s * 0.75], fill=(255, 120, 30, 70))
-    im.alpha_composite(glow.filter(ImageFilter.GaussianBlur(s * 0.18)))
-    inner = fit(logo, s)
-    im.alpha_composite(inner, (cx - s // 2, cy - s // 2))
-    return im.convert('RGB')
+def splash_icon():  # Android açılış logosu: 288 birimlik alanın ortadaki 192 birimlik dairesine sığar
+    im = Image.new('RGBA', (800, 800), (0, 0, 0, 0))
+    im.alpha_composite(fit(logo, 400), (200, 200))
+    return im
 
 dens = {'mdpi': 1, 'hdpi': 1.5, 'xhdpi': 2, 'xxhdpi': 3, 'xxxhdpi': 4}
 for d, k in dens.items():
@@ -62,11 +56,8 @@ for d, k in dens.items():
     legacy(int(48 * k), True).save(os.path.join(folder, 'ic_launcher_round.png'))
     foreground(int(108 * k)).save(os.path.join(folder, 'ic_launcher_foreground.png'))
 
-for name in os.listdir(RES):
-    p = os.path.join(RES, name, 'splash.png')
-    if os.path.exists(p):
-        w, h = Image.open(p).size
-        splash(w, h).save(p)
+os.makedirs(os.path.join(RES, 'drawable-nodpi'), exist_ok=True)
+splash_icon().save(os.path.join(RES, 'drawable-nodpi', 'splash_icon.png'), optimize=True)
 
 os.makedirs(STORE, exist_ok=True)
 legacy(512).save(os.path.join(STORE, 'play-ikon-512.png'))

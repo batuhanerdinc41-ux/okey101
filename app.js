@@ -2876,7 +2876,8 @@
       setTimeout(() => s.remove(), 700);
     };
     s.addEventListener('click', done);
-    setTimeout(done, calm ? 900 : 3300);
+    // telefonda sistem açılış logosundan sonra geldiği için daha kısa
+    setTimeout(done, calm ? 900 : NATIVE ? 2200 : 3300);
   })();
   $('#oStake').innerHTML = '<option value="0">Serbest (çipsiz)</option>' + P.STAKES.map((s, i) => `<option value="${i + 1}">${s.name} · ${fmt(s.entry)}${s.max === null ? '+' : ' – ' + fmt(s.max)} çip</option>`).join('');
   (function touchIcon() {
