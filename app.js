@@ -1135,7 +1135,7 @@
   $('#share').onclick = async () => {
     const url = `${SITE}?oda=${snap.code}`;
     try {
-      if (navigator.share) return await navigator.share({ title: '101 Okey', text: `101 Okey masama gel! Kod: ${snap.code}`, url });
+      if (navigator.share) return await navigator.share({ title: 'ALAZ 101 Okey', text: `ALAZ 101 Okey masama gel! Kod: ${snap.code}`, url });
       await navigator.clipboard.writeText(url);
       toast('Bağlantı kopyalandı');
     } catch (e) {
@@ -1731,8 +1731,8 @@
     if (a === 'close') closeSheet();
     else if (a === 'copy-fc') copyText(prof.fc, 'Kod kopyalandı');
     else if (a === 'share-fc') {
-      const t = `101 Okey'de arkadaşım ol! Kodum: ${prof.fc}`;
-      if (navigator.share) navigator.share({ title: '101 Okey', text: t, url: SITE }).catch(() => {});
+      const t = `ALAZ 101 Okey'de arkadaşım ol! Kodum: ${prof.fc}`;
+      if (navigator.share) navigator.share({ title: 'ALAZ 101 Okey', text: t, url: SITE }).catch(() => {});
       else copyText(t, 'Davet metni kopyalandı');
     } else if (a === 'rm') { P.removeFriend(prof, b.dataset.uid); saveProfile(); paintFriends(); }
     else if (a === 'join') { closeSheet(); joinCode(b.dataset.code); }
