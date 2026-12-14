@@ -1,8 +1,8 @@
 // Emülatörde uygulamayı açar, misafir girişinden masaya kadar gerçek dokunuşlarla ilerler.
-const { execSync } = require('child_process');
+const { execSync, spawn } = require('child_process');
 const fs = require('fs');
 const PKG = 'com.alaz.okey101';
-const sh = (c) => { try { return execSync(c, { encoding: 'utf8', maxBuffer: 5e7 }).trim(); } catch (e) { return ''; } };
+const sh = (c) => { try { return execSync(c, { encoding: 'utf8', maxBuffer: 5e7, timeout: 60000 }).trim(); } catch (e) { return ''; } };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const pid = () => sh(`adb shell pidof ${PKG}`);
 let ws, seq = 0; const waiting = new Map();
@@ -36,6 +36,8 @@ async function tap(sel, name) {
 (async () => {
   fs.mkdirSync('shots', { recursive: true });
   sh('adb logcat -c');
+  const lc = spawn('adb', ['logcat', '-v', 'brief']);
+  lc.stdout.on('data', (d) => { for (const l of String(d).split('\n')) if (/FATAL|AndroidRuntime.*(Exception|Caused|Process)|Fatal signal|DEBUG +\(.*(pid:|Cause|signal)|com\.alaz\.okey101.*(died|crash|ANR)|Process com\.alaz|has died|WIN DEATH|lowmemorykiller|renderer.*(crash|gone|killed)|ANR in/i.test(l)) console.log('KAYIT', l.slice(0, 300)); });
   console.log(sh(`adb shell am start -W -n ${PKG}/.MainActivity`));
   await sleep(20000);
   console.log('SURUM', sh('adb shell getprop ro.build.version.sdk'), sh('adb shell dumpsys webviewupdate | grep -i "current webview"'));
