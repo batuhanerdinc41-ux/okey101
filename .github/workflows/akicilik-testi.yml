@@ -1,0 +1,32 @@
+name: Akıcılık testi
+on:
+  workflow_dispatch:
+    inputs:
+      eski:
+        description: Karşılaştırılacak eski sürüm (commit)
+        default: af2e4ce
+permissions:
+  contents: write
+jobs:
+  olc:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: python3 build.py && cp okey101-deneme.html yeni.html
+      - run: git worktree add ../eski ${{ inputs.eski }} && (cd ../eski && python3 build.py) && cp ../eski/okey101-deneme.html eski.html
+      - run: npm install --no-save playwright@1.49.1 && npx playwright install --with-deps chromium
+      - run: node .github/scripts/akicilik-testi.js eski eski.html auto
+      - run: node .github/scripts/akicilik-testi.js yeni-dusuk yeni.html auto
+      - run: node .github/scripts/akicilik-testi.js yeni-tam yeni.html 0
+      - name: Sonuçları akicilik-testi dalına koy
+        run: |
+          mkdir sonuc && mv akicilik-*.json akicilik-*.png sonuc/
+          cd sonuc
+          git init -q && git checkout -q -b akicilik-testi
+          git add . && git -c user.name="ci" -c user.email="ci@local" commit -q -m "akıcılık testi ${GITHUB_SHA::7}"
+          git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" akicilik-testi

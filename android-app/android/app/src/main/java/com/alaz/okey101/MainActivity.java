@@ -13,6 +13,8 @@ public class MainActivity extends BridgeActivity {
         // Telefonun "yazı boyutu / ekran boyutu" ayarı oyun ölçülerini bozmasın
         android.webkit.WebView wv = getBridge().getWebView();
         wv.getSettings().setTextZoom(100);
-        wv.setLayerType(android.view.View.LAYER_TYPE_HARDWARE, null);
+        // Donanım hızlandırma pencere düzeyinde açık (manifest). WebView'i ayrıca bir donanım katmanına
+        // çizdirmek her karede fazladan kopya demek; zayıf telefonlarda kasmaya yol açıyordu.
+        wv.setLayerType(android.view.View.LAYER_TYPE_NONE, null);
     }
 }

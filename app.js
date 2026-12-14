@@ -29,7 +29,14 @@
   const OFFLINE = !!window.OFFLINE_ONLY || location.protocol === 'file:';
   // Android uygulaması (Capacitor): sayfa telefondan açılır, sunucu yayındaki adrestir
   // Hafif mod: Android ve zayıf cihazlarda bulanıklık ve sürekli parıltı animasyonları kapanır
-  if (/Android/i.test(navigator.userAgent) || (navigator.hardwareConcurrency || 8) <= 4 || (navigator.deviceMemory || 8) <= 4) document.documentElement.classList.add('lite');
+  const AUTO_LOW = /Android/i.test(navigator.userAgent) || (navigator.hardwareConcurrency || 8) <= 4 || (navigator.deviceMemory || 8) <= 4;
+  let lowGfx = (() => { try { const v = localStorage.getItem('okey.lowfx'); return v === '1' ? true : v === '0' ? false : AUTO_LOW; } catch { return AUTO_LOW; } })();
+  document.documentElement.classList.toggle('lite', lowGfx);
+  // Aynı içerik tekrar yazılmaz: rakip hamlesinde ıstaka ve perler yeniden çizilmez
+  const setHtml = (el, s) => { if (el && el._h !== s) { el._h = s; el.innerHTML = s; } };
+  const setText = (el, s) => { if (el && el.textContent !== s) el.textContent = s; };
+  const VARS = {};
+  const setVar = (n, v) => { if (VARS[n] === v) return; VARS[n] = v; document.documentElement.style.setProperty(n, v); };
   const NATIVE = !!(window.Capacitor && typeof window.Capacitor.isNativePlatform === 'function' && window.Capacitor.isNativePlatform());
   const SERVER = String(window.OKEY_SERVER || (NATIVE ? 'https://okey101-tuqa.onrender.com/' : '')).replace(/\/*$/, '/');
   const API = SERVER.length > 1 ? SERVER : '';
@@ -292,15 +299,19 @@
         + (parseFloat(rcs.columnGap) || 0) * (COLS - 1);
       tw = Math.min(tw, Math.max(16, Math.floor((avail - extra - 2) / COLS)));
     }
-    root.setProperty('--tw', tw + 'px');
-    root.setProperty('--rt', tw + 'px');
+    setVar('--tw', tw + 'px');
+    setVar('--rt', tw + 'px');
     // Oyun ekranı hâlâ taşıyorsa taşları küçült (kaydırma gerekmesin)
     for (let i = 0; i < 20 && tw > 18 && (g.scrollHeight > g.clientHeight + 1 || g.scrollWidth > g.clientWidth + 1); i++) {
       tw = Math.max(18, tw - 2);
-      root.setProperty('--tw', tw + 'px');
-      root.setProperty('--rt', tw + 'px');
+      setVar('--tw', tw + 'px');
+      setVar('--rt', tw + 'px');
     }
     // Masaya açılan perlerin hepsi görünsün: bir bölüm taşarsa per taşlarını ölçekle küçült
+    // Perler ve ekran ölçüsü değişmediyse bu ölçüm tekrarlanmaz (zayıf telefonda her hamlede ağır ölçüm yapılmasın)
+    const mkKey = ($('#melds')._h || '') + '|' + VARS['--tw'] + '|' + VARS['--W'] + '|' + VARS['--H'];
+    if (mkKey === fit.mkKey) return;
+    fit.mkKey = mkKey;
     let mk = 1;
     root.setProperty('--mk', mk);
     const lists = [...document.querySelectorAll('.zlist')];
@@ -343,19 +354,19 @@
     const W = Math.round(PW / Z), H = Math.round(PH / Z);
     document.body.classList.toggle('rot', rot);
     const root = document.documentElement.style;
-    root.setProperty('--W', W + 'px');
-    root.setProperty('--H', H + 'px');
-    root.setProperty('--Hp', PH + 'px');
-    root.setProperty('--Z', Z);
+    setVar('--W', W + 'px');
+    setVar('--H', H + 'px');
+    setVar('--Hp', PH + 'px');
+    setVar('--Z', Z);
     // Çentik payları için kenarlardan yer bırak
     const notch = rot ? (vh > 700 ? 80 : 0) : (vw > 700 && vh < 500 ? 90 : 0);
     document.body.classList.toggle('compact', H < 430);
     document.body.classList.toggle('tiny', H < 340);
     // Yüksekliğe göre üst sınır: ıstaka ekranın yaklaşık %36'sını kaplar. Genişlik fit() içinde ölçülür.
     const tw0 = Math.floor(Math.max(18, Math.min((H * 0.36 - 30) / 2.72, 46)));
-    root.setProperty('--tw0', tw0 + 'px');
-    root.setProperty('--tw', tw0 + 'px');
-    root.setProperty('--rt', tw0 + 'px');
+    setVar('--tw0', tw0 + 'px');
+    setVar('--tw', tw0 + 'px');
+    setVar('--rt', tw0 + 'px');
     window.scrollTo(0, 0);
     fit();
   }
@@ -580,10 +591,10 @@
       el.dataset.seat = seat;
       const state = p.opened ? (p.opened === 'pairs' ? `${p.openValue} çift` : `açtı ${p.openValue}`) : 'açmadı';
       const pen = p.penalty && g.phase === 'playing' ? ` <span class="pen">+${p.penalty}</span>` : '';
-      el.innerHTML = `${avatar(s && s.name, seat, s && s.pic)}<b>${esc(s ? s.name : '—')}${s && !s.connected ? ' ⚠' : ''}${mate ? '<em class="mate">Eş</em>' : ''}</b>
+      setHtml(el, `${avatar(s && s.name, seat, s && s.pic)}<b>${esc(s ? s.name : '—')}${s && !s.connected ? ' ⚠' : ''}${mate ? '<em class="mate">Eş</em>' : ''}</b>
         <small class="st"><span>${state}</span><span class="pts">${snap.totals[seat]}p${pen}</span></small>
         <span class="minirack" aria-hidden="true"><i>ALAZ</i></span><span class="timer"><i></i></span>
-        ${giftsHtml(seat)}${b && b.until > Date.now() ? `<span class="bubble${b.emoji ? ' emoji' : ` fr-${esc(b.fr || 'sade')}`}">${esc(b.text)}</span>` : ''}`;
+        ${giftsHtml(seat)}${b && b.until > Date.now() ? `<span class="bubble${b.emoji ? ' emoji' : ` fr-${esc(b.fr || 'sade')}`}">${esc(b.text)}</span>` : ''}`);
     }
   }
   function giftsHtml(seat) {
@@ -598,7 +609,7 @@
   function renderPile(sel, seat, hot, attrs = '') {
     const d = snap.game.discards[seat], el = $(sel);
     el.classList.toggle('hot', hot);
-    el.innerHTML = d.top === null ? '' : tileHtml(d.top, '', attrs);
+    setHtml(el, d.top === null ? '' : tileHtml(d.top, '', attrs));
     el.classList.toggle('vacant', d.top === null);
   }
 
@@ -615,26 +626,26 @@
     renderPile('#dTop', relSeat(2), false);
     renderPile('#dRight', relSeat(1), false);
     const mine = g.discards[g.me];
-    $('#dMe').innerHTML = mine.top === null ? 'Buraya at' : tileHtml(mine.top);
+    setHtml($('#dMe'), mine.top === null ? 'Buraya at' : tileHtml(mine.top));
     $('#dMe').classList.toggle('hot', canPlay && selected !== null);
 
     $('#deck').classList.toggle('hot', canDraw);
     $('#deck').dataset.n = g.deckCount;
-    $('#deck').innerHTML = `<span class="tile back" ${canDraw ? 'data-drag="deck"' : ''}></span><span class="tag">${g.deckCount}</span>`;
-    $('#indicator').innerHTML = `${tileHtml(g.indicator)}<span>gösterge</span>`;
+    setHtml($('#deck'), `<span class="tile back" ${canDraw ? 'data-drag="deck"' : ''}></span><span class="tag">${g.deckCount}</span>`);
+    setHtml($('#indicator'), `${tileHtml(g.indicator)}<span>gösterge</span>`);
     const mySeat = snap.seats[g.me];
     $('#roundInfo').classList.toggle('turn', myTurn);
-    $('#roundInfo').innerHTML = `${avatar(mySeat && mySeat.name, g.me, myPic())}<b>${esc(mySeat ? mySeat.name : 'Sen')}</b>
-      <small>${snap.totals[g.me]}p${me.penalty && g.phase === 'playing' ? ` <span style="color:#ff9d8a">+${me.penalty}</span>` : ''} · El ${snap.round}/${snap.options.rounds}${snap.code ? ` · #${snap.code}` : ''}</small>${giftsHtml(g.me)}`;
+    setHtml($('#roundInfo'), `${avatar(mySeat && mySeat.name, g.me, myPic())}<b>${esc(mySeat ? mySeat.name : 'Sen')}</b>
+      <small>${snap.totals[g.me]}p${me.penalty && g.phase === 'playing' ? ` <span style="color:#ff9d8a">+${me.penalty}</span>` : ''} · El ${snap.round}/${snap.options.rounds}${snap.code ? ` · #${snap.code}` : ''}</small>${giftsHtml(g.me)}`);
     const o = snap.options;
-    $('#badges').innerHTML = [
+    setHtml($('#badges'), [
       [o.esli ? 'Eşli' : 'Tekli', ''],
       [o.yardimli ? 'Yardımlı' : 'Yardımsız', o.yardimli ? 'on' : ''],
       [o.katlamali ? 'Katlamalı' : 'Katlamasız', ''],
       [`${snap.round}/${o.rounds} el`, ''],
       ...(o.stake ? [[`${P.fmt(o.stake)} çip`, 'gold']] : []),
       ...(o.tourney ? [['Turnuva', 'tr']] : []),
-    ].map(([t, c]) => `<span class="${c}">${t}</span>`).join('');
+    ].map(([t, c]) => `<span class="${c}">${t}</span>`).join(''));
     renderHazard(g);
 
     const last = [...snap.events].reverse().find((e) => e.kind !== 'react');
@@ -662,11 +673,11 @@
     };
     // Seri açanın işlediği çiftler, çift açan oyuncunun bölümünde gösterilir
     const zoneOf = zoneOfSeat;
-    $('#melds').innerHTML = [['zL', 3], ['zM', 0], ['zT', 2], ['zR', 1]].map(([cls, k]) => {
+    setHtml($('#melds'), [['zL', 3], ['zM', 0], ['zT', 2], ['zR', 1]].map(([cls, k]) => {
       const seat = relSeat(k), list = g.melds.filter((m) => zoneOf(m) === seat);
       const name = k === 0 ? 'Senin perlerin' : esc(snap.seats[seat] ? snap.seats[seat].name : '');
       return `<div class="zone ${cls}${list.length ? '' : ' empty'}"><small>${name}</small><div class="zlist">${list.map(meldHtml).join('')}</div></div>`;
-    }).join('');
+    }).join(''));
 
     renderRack();
 
@@ -695,7 +706,7 @@
       const used = hz.hits.filter((h) => { const x = E.TILES[h.id]; return x.c === t.c && x.n === t.n; }).length;
       return `<span class="hzk hz-${t.kind}${used ? ' hit' : ''}" title="${t.name}: ortalık +${t.add}">${face(t.n, t.c, `hz hz-${t.kind}`)}<em>+${t.add}</em></span>`;
     }).join('');
-    hb.innerHTML = `<div class="hzm"><small>ORTALIK</small><b>×${hz.mult}</b></div><div class="hzt">${tiles}</div>`;
+    setHtml(hb, `<div class="hzm"><small>ORTALIK</small><b>×${hz.mult}</b></div><div class="hzt">${tiles}</div>`);
   }
 
   function renderRack() {
@@ -704,26 +715,29 @@
     const marked = new Set([...sets, ...pairs].flat());
     const help = !!snap.options.yardimli;
     $('#rack').dataset.th = prof ? prof.rack : 'ceviz';
-    $('#rack').innerHTML = rack.map((id, i) => {
+    setHtml($('#rack'), rack.map((id, i) => {
       if (id === null) return `<div class="slot" data-drop="slot" data-slot="${i}"></div>`;
       const cls = (id === selected ? 'sel ' : '') + (id === fresh || id === g.taken ? 'new ' : '') + (marked.has(id) ? 'inset' : '');
       const islek = help && !E.isWild(id, g.okey) && g.melds.some((m) => E.tryAdd(m, id, g.okey));
       return `<div class="slot" data-drop="slot" data-slot="${i}">${tileHtml(id, cls, `data-drag="rack" data-id="${id}" data-slot="${i}"${islek ? ' data-islek="1"' : ''}`, islek ? '<u class="islek"></u>' : '')}</div>`;
-    }).join('');
+    }).join(''));
     const me = g.players[g.me];
-    $('#counts').innerHTML = me.opened
+    setHtml($('#counts'), me.opened
       ? `Elin açık<br>${me.opened === 'pairs' ? 'çift' : 'seri'}`
-      : `<span class="${sum >= g.minSeries ? 'ok' : ''}">Per ${sum}/${g.minSeries}</span><br><span class="${pairs.length >= g.minPairs ? 'ok' : ''}">Çift ${pairs.length}/${g.minPairs}</span>`;
+      : `<span class="${sum >= g.minSeries ? 'ok' : ''}">Per ${sum}/${g.minSeries}</span><br><span class="${pairs.length >= g.minPairs ? 'ok' : ''}">Çift ${pairs.length}/${g.minPairs}</span>`);
   }
 
   function tickTimer() {
     const on = snap && snap.game && turnEnds && snap.game.phase === 'playing';
     const frac = on ? Math.max(0, Math.min(1, (turnEnds - Date.now()) / (snap.options.turnTime * 1000))) : 0;
+    if (!on && tickTimer.off) return;
+    tickTimer.off = !on;
     const paint = (el, show) => {
-      if (!el) return;
+      if (!el || !el.firstElementChild) return;
       el.classList.toggle('on', !!show);
       el.classList.toggle('low', frac < 0.25);
-      el.firstElementChild.style.width = (show ? frac * 100 : 0) + '%';
+      const v = `scaleX(${show ? frac.toFixed(3) : 0})`;
+      if (el.firstElementChild.style.transform !== v) el.firstElementChild.style.transform = v;
     };
     document.querySelectorAll('.player').forEach((p) => paint(p.querySelector('.timer'), on && Number(p.dataset.seat) === snap.game.turn));
     paint($('#myTimer'), on && snap.game.turn === snap.game.me);
@@ -1004,6 +1018,7 @@
     const tour = snap.options.tourney && prof && prof.tourney && snap.status !== 'matchEnd' ? ' Turnuvadan çekilmiş sayılırsın, giriş ücreti iade edilmez.' : '';
     buttons.splice(1, 0, [soundOn ? 'Sesi kapat' : 'Sesi aç', '', toggleSound]);
     buttons.splice(2, 0, [musicOn ? 'Müziği kapat' : 'Müziği aç', '', toggleMusic]);
+    buttons.splice(3, 0, [lowGfx ? 'Düşük grafiği kapat' : 'Düşük grafik', '', toggleGfx]);
     buttons.push(['Masadan kalk', 'red', () => confirmSheet((conn && conn.online ? 'Masadan kalkarsan yerine bot oynar.' : 'Bu oyun silinecek.') + fee + tour, 'Kalk', leave)]);
     const mode = [snap.options.hazard ? 'Hazard 101' : 'Klasik 101', snap.options.tourney ? 'Turnuva' : ''].filter(Boolean).join(' · ');
     sheet(`<h2>${mode}</h2>${snap.code ? `<p class="note">Masa kodu: <b>${snap.code}</b></p>` : ''}`, buttons);
@@ -1268,10 +1283,11 @@
     if (!prof) return;
     const st = P.wheelStatus(prof, Date.now());
     const b = $('#wheelBtn');
+    if (document.hidden) return;
     b.classList.toggle('ready', st.ready);
-    $('#wheelState').textContent = st.ready ? 'Hazır!' : hms(st.wait);
+    setText($('#wheelState'), st.ready ? 'Hazır!' : hms(st.wait));
     const cd = $('#wheelCd'), sb = $('#spinBtn');
-    if (cd) cd.textContent = st.ready || spinning ? '' : `Sonraki çark ${hms(st.wait)} sonra`;
+    setText(cd, st.ready || spinning ? '' : `Sonraki çark ${hms(st.wait)} sonra`);
     if (sb && !spinning && !wheelDone) { sb.disabled = !st.ready; sb.textContent = st.ready ? 'ÇEVİR' : 'Bekle'; }
   }
   function wheelSheet() {
@@ -2199,7 +2215,7 @@
     for (const lv of r.levelUps) progQueue.push({ t: 'b', text: `Seviye atladın: ${lv}. seviye` });
     setTimeout(flushProgress, 3400);
   });
-  setInterval(() => { const el = $('#msLeft'); if (el && prof) el.textContent = hms(P.dayLeft(Date.now())); }, 1000);
+  setInterval(() => { const el = $('#msLeft'); if (el && prof && !document.hidden) setText(el, hms(P.dayLeft(Date.now()))); }, 1000);
 
   /* ---------- ses ve titreşim ---------- */
   function unlockAudio() {
@@ -2433,6 +2449,21 @@
   }
 
   /* ---------- ses aç / kapa ---------- */
+  /* düşük grafik: efektler, gölgeler ve sürekli animasyonlar kapanır */
+  function paintGfx() {
+    const b = $('#gfxBtn'); if (!b) return;
+    b.textContent = lowGfx ? 'Açık' : 'Kapalı';
+    b.setAttribute('aria-pressed', String(lowGfx));
+    b.classList.toggle('off', !lowGfx);
+  }
+  function toggleGfx() {
+    lowGfx = !lowGfx;
+    store.set('okey.lowfx', lowGfx ? 1 : 0);
+    document.documentElement.classList.toggle('lite', lowGfx);
+    paintGfx();
+    toast(lowGfx ? 'Düşük grafik açık: oyun daha akıcı' : 'Düşük grafik kapalı: tüm efektler açık');
+  }
+  if ($('#gfxBtn')) { $('#gfxBtn').onclick = (e) => { e.stopPropagation(); toggleGfx(); }; paintGfx(); }
   function paintSound() {
     for (const b of document.querySelectorAll('.sndbtn')) {
       b.innerHTML = soundOn
@@ -2805,8 +2836,8 @@
   setInterval(() => {
     if (!prof) return;
     const left = dhm(P.weekLeft(Date.now()));
-    const rt = $('#rankTimer'); if (rt) rt.textContent = left;
-    const rl = $('#rkLeft'); if (rl) rl.textContent = left;
+    setText($('#rankTimer'), left);
+    setText($('#rkLeft'), left);
   }, 1000);
   $('#sheet').addEventListener('click', (e) => {
     const b = e.target.closest('[data-act="tpick"]');
@@ -2866,9 +2897,10 @@
   window.addEventListener('orientationchange', () => { setTimeout(scheduleLayout, 200); setTimeout(scheduleLayout, 700); });
   // Android'de durum çubuğu/tam ekran değişince resize olayı gelmeyebilir: ölçü değiştiyse yeniden ölç
   setInterval(() => {
+    if (document.hidden) return;
     const [vw, vh] = viewport();
     if (vw !== layout.vw || vh !== lastVh) scheduleLayout();
-  }, 700);
+  }, 1500);
   // Yazı tipi yüklenince ya da oyun alanı boyutu değişince ıstaka ve perleri yeniden sığdır
   if (window.ResizeObserver) { const ro = new ResizeObserver(() => scheduleFit()); ro.observe(document.querySelector('#game')); }
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(scheduleFit);
