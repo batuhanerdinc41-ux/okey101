@@ -148,5 +148,35 @@ const test = async (name, fn) => { await fn(); passed++; };
   await test('Upstash ayarı varsa Upstash deposu seçilir', async () => {
     assert.strictEqual(Accounts.makeStore({ UPSTASH_REDIS_REST_URL: 'https://x.upstash.io', UPSTASH_REDIS_REST_TOKEN: 't' }).kind, 'upstash');
   });
+  await test('veritabanı değişince eski anahtarla gelen telefona boş hesap açılmaz, ilerlemesiyle yeniden açılır', async () => {
+    const X = Accounts.create({ store: Accounts.memoryStore(), now: clock, env: {} });
+    const local = P.newProfile({ name: 'Eski', uid: 'uEEEEEEEEEE1' });
+    local.chips = 333000; local.gems = 900;
+    const r1 = await X.open({ uid: local.uid, key: 'eski-anahtar' });
+    assert.strictEqual(r1.status, 404); assert.ok(r1.body.missing);
+    assert.strictEqual(await X.peek(local.uid, 'eski-anahtar'), null);
+    const r2 = await X.open({ uid: local.uid, local });
+    assert.ok(r2.body.key); assert.strictEqual(r2.body.profile.chips, 333000); assert.strictEqual(r2.body.profile.name, 'Eski');
+    const r3 = await X.open({ uid: 'uEEEEEEEEEE2' });
+    assert.strictEqual(r3.status, 400);
+  });
+  await test('hatalı sürümde anahtarsız açılan boş kayıt telefondan geri alınabilir', async () => {
+    const st = Accounts.memoryStore();
+    const bugT = Date.UTC(2026, 11, 14, 11, 40);
+    const X = Accounts.create({ store: st, now: () => bugT, env: {} });
+    const uid = 'uFFFFFFFFFF1';
+    await st.set('acct:' + uid, { uid, keys: ['kayip'], prof: P.newProfile({ uid }), meta: { created: bugT } });
+    const local = P.newProfile({ uid }); local.chips = 5000;
+    const r = await X.open({ uid, local });
+    assert.ok(r.body.key, 'yeni anahtar verilmeli');
+    await X.flush();
+    const old = await st.get('acct:' + uid);
+    assert.ok(old.keys.length === 1 && old.keys[0] !== 'kayip');
+    // oynanmış kayıt geri alınamaz
+    const uid2 = 'uFFFFFFFFFF2', pr = P.newProfile({ uid: uid2 }); pr.chips = 12000;
+    await st.set('acct:' + uid2, { uid: uid2, keys: ['x'], prof: pr, meta: { created: bugT } });
+    const r2 = await X.open({ uid: uid2, local: P.newProfile({ uid: uid2 }) });
+    assert.strictEqual(r2.status, 403);
+  });
   console.log(`${passed} hesap testi geçti.`);
 })().catch((e) => { console.error(e); process.exit(1); });

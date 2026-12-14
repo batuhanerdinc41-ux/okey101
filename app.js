@@ -153,9 +153,12 @@
   }
   function scheduleSync(ms) { clearTimeout(acct.timer); acct.timer = setTimeout(syncNow, ms); }
   // Sunucudaki profili al; yalnızca telefona ait birkaç alan korunur
+  let backedUp = false;
   function adopt(sp) {
     const np = P0.normalize(sp);
     if (!np || !prof || np.uid !== prof.uid) return;
+    // oturumda sunucudan ilk kez gelen hâlden önce telefondaki son hâlin yedeği
+    if (!backedUp) { backedUp = true; try { store.set('okey.profile.bak', Object.assign({ bakAt: Date.now() }, prof)); } catch {} }
     np.lastHandKey = prof.lastHandKey; np.weekRank = prof.weekRank; np.sound = prof.sound;
     prof = np;
     store.set('okey.profile', prof);
@@ -195,6 +198,7 @@
       const r = await post(batch.length ? 'api/act' : 'api/account', { uid, key, acts: batch });
       if (!prof || prof.uid !== uid) return;
       if (!r.profile) { acctFail(r); return; }
+      if (r.key) store.set('okey.key', { uid, key: r.key });
       acct.ready = true; acct.fails = 0;
       actQ = actQ.slice(batch.length);
       store.set('okey.q', actQ);

@@ -190,6 +190,15 @@ function create(opts = {}) {
     return p;
   }
 
+  // 14 Aralık 11:30-14:00 (UTC) arasında anahtarsız açılmış, hiç oynanmamış boş kayıt
+  const BUG_FROM = Date.UTC(2026, 11, 14, 11, 0), BUG_TO = Date.UTC(2026, 11, 14, 14, 0);
+  function orphan(rec) {
+    const c = (rec.meta && rec.meta.created) || 0, p = rec.prof || {};
+    if (rec.movedTo || c < BUG_FROM || c > BUG_TO) return false;
+    return p.chips === P.START_CHIPS && !p.gems && !p.xp && !(p.stats && p.stats.hands) && p.name === 'Oyuncu'
+      && !(p.owned && (p.owned.rack || []).length) && !(p.promos || []).length;
+  }
+
   // Hesabı aç: yoksa telefondaki profilden oluştur ve gizli anahtarı ver
   const created = new Map();   // ip -> yeni hesap zamanları
   function open(b, ip) {
@@ -198,10 +207,22 @@ function create(opts = {}) {
     return locked(uid, async () => {
       const rec = await load(uid);
       if (rec) {
+        if (!b.key && b.local && typeof b.local === 'object' && orphan(rec)) {
+          // 14 Aralık'taki hatada telefonun anahtarı olmadan boş açılan hesap: telefondaki hâliyle yeniden aç
+          const k = crypto.randomBytes(24).toString('base64url');
+          rec.keys = [sha(k)];
+          rec.prof = migrate(b.local, uid, { provider: 'guest' });
+          save(rec);
+          return ok({ key: k, profile: view(rec), created: true });
+        }
         const a = await authed(b);
         if (a.err) return a.err;
         return ok({ profile: view(a.rec) });
       }
+      // Telefon eski anahtarla geldi ama kayıt yok (sunucu kaydı silinmiş ya da veritabanı değişmiş):
+      // boş hesap açma, telefon anahtarı silip ilerlemesiyle yeniden açsın
+      if (b.key) return fail(404, 'Hesap bulunamadı.', { missing: true });
+      if (!b.local || typeof b.local !== 'object') return fail(400, 'Hesap bilgisi eksik.');
       if (uid[0] === 'g') return fail(403, 'Google hesabı için Google ile giriş yap.', { badKey: true });
       const t = now(), list = (created.get(ip || '') || []).filter((x) => t - x < 3600000);
       if (list.length >= NEW_PER_IP_HOUR) return fail(429, 'Çok fazla yeni hesap açıldı. Biraz sonra tekrar dene.');
