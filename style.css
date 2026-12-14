@@ -1803,3 +1803,67 @@ body.playing.rot #stage { transform-origin: 0 0; transform: translateX(var(--Hp,
 
 /* v32: Açılış ekranı logonun lacivert zeminiyle aynı (telefonda sistem açılışından kesintisiz geçiş) */
 #splash { background: radial-gradient(70% 90% at 50% 42%, #173061 0%, #0b1d3a 58%, #07122a 100%); }
+
+/* v33: masa düzeni — dört köşede eşit taş kuyuları (sol üst: karşıdaki, sol alt: soldaki, sağ üst: sağdaki, sağ alt: senin),
+   iki yandaki rakip ortada ve aynı hizada, üst şerit tek sıra, bildirim şeridi ıstakanın hemen üstünde */
+#stage #game { gap: 5px; grid-template-rows: auto minmax(0, 1fr) auto; }
+#stage #game > header { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 8px; min-height: 0; }
+#stage #game .hl { flex-direction: row; align-items: center; gap: 0; }
+#stage #game .hbtns { gap: 5px; }
+#stage #game .hbtns .chip { width: 34px; height: 32px; border-radius: 10px; }
+#stage #game .hr { display: flex; justify-content: flex-end; align-items: center; }
+#stage #game #roundInfo { max-width: 170px; min-width: 0; padding: 4px 12px 4px 6px; }
+#stage #game #pTop.player { width: 228px; padding: 4px 10px 4px 8px; }
+#stage #game #middle { grid-template-columns: 108px minmax(0, 1fr) 108px; gap: 6px; }
+#stage #game aside { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; grid-template-columns: minmax(0, 1fr); align-items: center; justify-items: center; gap: 5px; min-height: 0; }
+#stage #game aside .player { width: 100%; align-self: center; }
+/* yan rakipler: avatar solda, isim ve durum sağda; ıstaka ince şerit */
+#stage #game aside .player { grid-template-columns: auto minmax(0, 1fr); column-gap: 7px; row-gap: 0; padding: 6px 8px 5px; }
+#stage #game aside .player .av { grid-column: 1; grid-row: 1 / span 2; width: 28px; height: 28px; font-size: 13px; align-self: center; }
+#stage #game aside .player > b { grid-column: 2; grid-row: 1; align-self: end; font-size: 13px; }
+#stage #game aside .player > small.st { grid-column: 2; grid-row: 2; margin-top: 0; align-self: start; font-size: 11px; flex-wrap: nowrap; justify-content: space-between; }
+#stage #game aside .player .minirack { grid-column: 1 / -1; grid-row: 3; height: 12px; margin-top: 9px; }
+#stage #game aside .player .minirack::before { top: -6px; height: 7px; }
+#stage #game aside .player .minirack i { font-size: 6.5px; letter-spacing: .4em; }
+#stage #game aside .player .timer { grid-column: 1 / -1; grid-row: 4; margin-top: 4px; }
+/* dört kuyu aynı boyda; senin kuyun geniş ve belirgin bir bırakma alanı */
+#stage #game aside .pile { --tw: min(32px, calc(var(--rt, 36px) * .86)); width: calc(var(--tw) + 30px); min-width: 0; height: calc(var(--tw) * 1.36 + 12px); border-radius: 12px; }
+#stage #game aside #dMe { width: 100%; height: calc(var(--tw) * 1.36 + 14px); border: 1.5px dashed rgba(60,196,137,.55); background: rgba(60,196,137,.07); color: rgba(220,245,232,.75); font-size: 11.5px; font-weight: 700; letter-spacing: .02em; }
+#stage #game aside #dMe.hot { border-style: solid; border-color: var(--green); background: rgba(60,196,137,.16); }
+#stage #game aside .pile.vacant::after { content: ''; width: calc(var(--tw) * .72); height: calc(var(--tw) * 1.0); border-radius: 5px; border: 1px dashed rgba(255,255,255,.12); }
+#stage #game aside #dMe.vacant::after { display: none; }
+/* orta sütun: mod rozetleri küçük, el sayısı üstte zaten yazıyor */
+#stage #game #badges { gap: 3px 3px; padding: 0 3px; }
+#stage #game #badges span { font-size: 8.5px; padding: 1px 5px; }
+#stage #game #badges span:nth-child(4) { display: none; }
+#stage #game #side { gap: 6px; padding-bottom: 14px; }
+#stage #game .zlist { padding-bottom: 18px; }
+/* bildirim şeridi: ıstakanın üstünde ortada; masadaki perleri kapatmaz */
+#stage #game #rackWrap { position: relative; }
+#stage #game #rackWrap > #ticker { position: absolute; left: 50%; top: 0; transform: translate(-50%, calc(-100% - 2px)); z-index: 6; margin: 0;
+  max-width: min(64%, 420px); width: max-content; display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none;
+  padding: 2px 12px !important; font-size: 11.5px !important; line-height: 15px !important; border-radius: 999px; text-align: center;
+  color: var(--muted); background: rgba(6,20,15,.92); border: 1px solid rgba(227,178,90,.32); box-shadow: 0 4px 10px rgba(0,0,0,.35); -webkit-line-clamp: unset; max-height: none; }
+#stage #game #rackWrap > #ticker:empty { display: none; }
+#stage #game #rackWrap > #ticker.mine { color: var(--gold-hi); font-weight: 700; border-color: rgba(227,178,90,.6); }
+#stage #game #rackWrap > #ticker.flash { color: #1c1307; font-weight: 800; background: linear-gradient(#f3cf7c, #d9a64a); border-color: #ffe7a8; }
+/* alt araçlar ıstaka ile aynı yükseklikte ortalı */
+#stage #game footer { align-items: center; gap: 6px; }
+#stage #game .tools { width: 64px; gap: 4px; }
+
+/* v33: Ayarlar penceresi ekrana sığar; uzunsa yalnızca pencere kayar, arkadaki ekran kaymaz */
+#setPop { max-height: calc(var(--H, 100vh) - 74px); overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; -webkit-overflow-scrolling: touch;
+  gap: 5px; padding: 9px 10px 10px; min-width: 232px; }
+#setPop .sp-title { padding: 2px 4px 2px; }
+#setPop .setrow { padding: 4px 5px 4px 10px; min-height: 40px; }
+#setPop .setrow .chip { height: 30px; }
+#setPop .setline { margin-top: 2px; padding: 7px 10px; }
+#setPop .setout { margin-top: 2px; padding: 8px 10px; }
+#setPop .setlinks { margin-top: 2px; }
+/* Masa seçimi: sayfa kaymaz, sağ sütun sığmazsa yalnızca o kayar */
+#setup.page { overflow: hidden; }
+#setup .col { min-height: 0; max-height: 100%; }
+#setup .col.side { overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; justify-content: safe center; padding-bottom: 2px; }
+.compact #setup .col.side { gap: 6px; }
+.compact #setup .fine { font-size: 11px; }
+.compact #setup #offlineNote { font-size: 12px; line-height: 1.3; }

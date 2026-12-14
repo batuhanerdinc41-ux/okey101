@@ -53,6 +53,7 @@
   let prof = null, reward = null, friendInfo = {}, friendsOpen = false, reqs = [], reqsSeen = 0;
   let rack = Array(SLOTS).fill(null), rackKey = '', selected = null, fresh = null, wantSlot = null;
   let lastEvent = 0, lastTurn = '', turnEnds = 0, shownResult = '', drag = null, toastTimer = null, audio = null;
+  const flash = { text: '', until: 0, timer: 0 }; // oyunda bildirim şeridi
   const bubbles = {};
   let setupMode = 'classic';
   let soundOn = store.get('okey.sound') !== 0;
@@ -657,6 +658,8 @@
       else if (g.taken !== null) hint = me.opened ? 'Yandan aldığın taşı kullan ya da geri bırak' : 'Bu taşla açmalısın, yoksa geri bırak';
       else hint = 'Sıra sende: aç, işle ya da taş at';
     }
+    if (flash.until > Date.now()) hint = flash.text;
+    ticker.classList.toggle('flash', flash.until > Date.now());
     ticker.textContent = hint;
 
     const zoneOfSeat = (m) => {
@@ -936,7 +939,19 @@
   addEventListener('message', (e) => { if (e.data === 'okey:closePrivacy') hidePrivacy(); });
   addEventListener('keydown', (e) => { if (e.key === 'Escape') hidePrivacy(); });
 
+  // Oyun sırasında bildirimler masanın ortasını kapatmaz: ıstakanın üstündeki şeritte kısa süre görünür
   function toast(text) {
+    if (!$('#game').hidden && $('#overlay').hidden) {
+      const tk = $('#ticker');
+      flash.text = text; flash.until = Date.now() + 3200;
+      tk.textContent = text; tk.classList.add('flash');
+      clearTimeout(flash.timer);
+      flash.timer = setTimeout(() => {
+        flash.until = 0; tk.classList.remove('flash');
+        if (snap && snap.game && !drag && !$('#game').hidden) renderGame();
+      }, 3200);
+      return;
+    }
     const t = $('#toast');
     t.textContent = text;
     t.hidden = false;
