@@ -748,7 +748,7 @@
     cv.width = W; cv.height = H; cv.hidden = false;
     const ctx = cv.getContext('2d'), cols = ['#ffd36b', '#ff6b5b', '#4fd1a1', '#6fb7ff', '#ff9bd5', '#ffffff'];
     const parts = Array.from({ length: lowGfx ? 50 : 120 }, () => ({
-      x: Math.random() * W, y: -20 - Math.random() * H * 0.6, vx: -1 + Math.random() * 2, vy: 1.5 + Math.random() * 2.5,
+      x: Math.random() * W, y: -10 - Math.random() * H * 0.35, vx: -1 + Math.random() * 2, vy: 2.6 + Math.random() * 3,
       r: Math.random() * 6.28, vr: -0.2 + Math.random() * 0.4, w: 5 + Math.random() * 5, h: 3 + Math.random() * 4, col: cols[(Math.random() * cols.length) | 0],
     }));
     const t0 = performance.now();

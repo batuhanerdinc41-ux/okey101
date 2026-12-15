@@ -173,7 +173,7 @@ const GAME = ['header .hbtns', '#ticker', '#pTop', '#roundInfo', '#pLeft', '#pRi
     await shot('09b-geri-topla');
     await ev(page, () => { const b = document.querySelector('#undoBtn'); if (b && b.dataset.peek) { b.hidden = true; delete b.dataset.peek; } });
     // süre azalınca ıstaka kırmızı yanar
-    for (let i = 0; i < 90; i++) { if (await ev(page, () => document.querySelector('#rack').classList.contains('hurry') || !document.querySelector('#deck').classList.contains('hot'))) break; await sleep(400); }
+    for (let i = 0; i < 120; i++) { if (await ev(page, () => document.querySelector('#rack').classList.contains('hurry'))) break; await sleep(400); }
     rep.hurry = await ev(page, () => document.querySelector('#rack').classList.contains('hurry'));
     await page.screenshot({ path: `${OUT}/${name}-09d-sure-azaldi.png` });
     await ev(page, () => { const w = document.querySelector('#rack .tile.wild') || document.querySelector('#rack .tile'); if (window.__fx && w) window.__fx.sparkle(w); });

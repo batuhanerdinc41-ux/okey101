@@ -1982,9 +1982,15 @@ html.iosgap body.rot #stage { --sab: env(safe-area-inset-left, 0px); --sar: max(
 }
 
 /* ---------- masa rengi ---------- */
-html[data-felt="lacivert"] { --felt: #0f2a4a; --felt-hi: #1b4677; --felt-edge: #081629; }
-html[data-felt="bordo"] { --felt: #4a1220; --felt-hi: #73203a; --felt-edge: #260810; }
-html[data-felt="gece"] { --felt: #1a1d24; --felt-hi: #2c3240; --felt-edge: #0b0d11; }
+html[data-felt="lacivert"] { --felt: #0f2a4a; --felt-hi: #1b4677; --felt-edge: #050e1c; --felt-glow: rgba(70,130,210,.32); }
+html[data-felt="bordo"] { --felt: #4a1220; --felt-hi: #7a2340; --felt-edge: #1c060c; --felt-glow: rgba(200,70,100,.3); }
+html[data-felt="gece"] { --felt: #1a1d24; --felt-hi: #303747; --felt-edge: #07080b; --felt-glow: rgba(140,160,200,.22); }
+html[data-felt] #game { background:
+    linear-gradient(135deg, rgba(255,255,255,.025) 25%, transparent 25% 50%, rgba(255,255,255,.025) 50% 75%, transparent 75%) 0 0 / 18px 18px,
+    radial-gradient(90% 85% at 50% 40%, var(--felt-hi), var(--felt) 60%, var(--felt-edge) 100%); }
+html[data-felt] #table { background:
+    radial-gradient(60% 90% at 50% 45%, var(--felt-glow), transparent 72%),
+    linear-gradient(180deg, rgba(0,0,0,.42), rgba(0,0,0,.3)); }
 .feltpick { display: flex; gap: 6px; }
 .feltsw { width: 24px; height: 24px; border-radius: 50%; border: 2px solid rgba(255,255,255,.25); padding: 0; cursor: pointer; }
 .feltsw[aria-pressed="true"] { border-color: var(--gold, #f0c14c); box-shadow: 0 0 0 2px rgba(240,193,76,.35); }
