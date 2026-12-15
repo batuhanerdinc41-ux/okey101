@@ -2146,3 +2146,5 @@ html[data-felt] #table { background:
 #opts .check input:checked::before { transform: translateX(9px); }
 #lobby .lb-right > * { flex: none; }
 #lobby.page { padding-top: max(6px, var(--sat)); padding-bottom: max(6px, var(--sab)); }
+#lobby .lb-right { gap: 6px; }
+#lobby .lrow .btn { padding: 7px 10px; }

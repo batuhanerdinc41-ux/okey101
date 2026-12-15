@@ -111,6 +111,8 @@ const GAME = ['header .hbtns', '#ticker', '#pTop', '#roundInfo', '#pLeft', '#pRi
     await lob(false);
     await shot('07c-lobi-misafir');
     await ev(page, () => { if (window.__fx && window.__fx.lobbyOff) window.__fx.lobbyOff(); });
+    rep.muzik = await ev(page, async () => { const sl = (ms) => new Promise((r) => setTimeout(r, ms)), b = document.querySelector('.musbtn'), m = window.__fx && window.__fx.music; if (!b || !m) return 'yok';
+      const out = [m()]; b.click(); await sl(400); out.push(m()); b.click(); await sl(400); out.push(m()); return out; });
     // oyuna gir: klasik, ilk uygun masa
     await ev(page, async () => {
       const q = (s) => document.querySelector(s), sl = (ms) => new Promise((r) => setTimeout(r, ms));

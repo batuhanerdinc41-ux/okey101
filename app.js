@@ -3076,6 +3076,7 @@
       b.classList.toggle('off', !musicOn);
     }
   }
+  if (window.__fx) window.__fx.music = () => ({ on: musicOn, playing: music.playing, ctx: !!audio, state: audio ? audio.state : '' });
   function toggleMusic() {
     musicOn = !musicOn;
     store.set('okey.music', musicOn ? 1 : 0);
