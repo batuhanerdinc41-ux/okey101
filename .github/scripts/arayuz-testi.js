@@ -178,9 +178,23 @@ const GAME = ['header .hbtns', '#ticker', '#pTop', '#roundInfo', '#pLeft', '#pRi
     await page.screenshot({ path: `${OUT}/${name}-09d-sure-azaldi.png` });
     await ev(page, () => { const w = document.querySelector('#rack .tile.wild') || document.querySelector('#rack .tile'); if (window.__fx && w) window.__fx.sparkle(w); });
     await sleep(380); await page.screenshot({ path: `${OUT}/${name}-09e-okey-parilti.png` });
-    await ev(page, () => { document.documentElement.dataset.felt = 'lacivert'; });
-    await sleep(200); await page.screenshot({ path: `${OUT}/${name}-09f-masa-lacivert.png` });
-    await ev(page, () => { delete document.documentElement.dataset.felt; if (window.__fx) window.__fx.levelFx(7); });
+    // oyun içi menü: butonun altında açılır, masa rengi oradan seçilir
+    await ev(page, () => document.querySelector('#menuBtn').click());
+    await sleep(300); await page.screenshot({ path: `${OUT}/${name}-09i-oyun-menu.png` });
+    rep.gamePop = await ev(page, () => {
+      const p = document.querySelector('#gamePop'), b = document.querySelector('#menuBtn');
+      if (!p || p.hidden) return 'kapalı';
+      const r = p.getBoundingClientRect(), vw = innerWidth, vh = innerHeight;
+      const hits = [...p.querySelectorAll('.setrow, .setline:not([hidden]), .setout')].filter((el) => { const q = el.getBoundingClientRect(); const x = q.left + q.width / 2, y = q.top + q.height / 2; const t = document.elementFromPoint(x, y); return !(t && p.contains(t)); }).map((el) => el.textContent.trim().slice(0, 14));
+      return { inView: r.left >= -1 && r.top >= -1 && r.right <= vw + 1 && r.bottom <= vh + 1, rect: [r.left, r.top, r.right, r.bottom].map(Math.round), vw, vh, covered: hits, sheet: !document.querySelector('#overlay').hidden, expanded: b.getAttribute('aria-expanded') };
+    });
+    await ev(page, () => { const s = document.querySelector('#gamePop .feltsw[data-felt="lacivert"]'); if (s) s.click(); });
+    await sleep(250); await page.screenshot({ path: `${OUT}/${name}-09f-masa-lacivert.png` });
+    rep.feltFromMenu = await ev(page, () => [document.documentElement.dataset.felt || 'yesil', document.querySelector('#gamePop').hidden ? 'kapandı' : 'açık']);
+    await ev(page, () => document.querySelector('#middle').click());
+    rep.gamePopClosed = await ev(page, () => document.querySelector('#gamePop').hidden);
+    await ev(page, () => { const s = document.querySelector('#gamePop .feltsw[data-felt="yesil"]'); if (s) s.click(); });
+    await ev(page, () => { if (window.__fx) window.__fx.levelFx(7); });
     await sleep(800); await page.screenshot({ path: `${OUT}/${name}-09g-seviye.png` });
     await ev(page, () => { if (window.__fx) window.__fx.confetti(1500); });
     await sleep(600); await page.screenshot({ path: `${OUT}/${name}-09h-konfeti.png` });

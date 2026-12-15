@@ -260,6 +260,7 @@
 
   /* ---------- ekranlar ---------- */
   function show(id) {
+    if (typeof gameMenu === 'function' && $('#gamePop') && !$('#gamePop').hidden) gameMenu(false);
     for (const s of ['login', 'menu', 'setup', 'lobby', 'game']) $('#' + s).hidden = s !== id;
     if (id === 'menu') { renderMenu(); setTimeout(() => { const got = loginStreak(); setTimeout(weeklyCheck, got ? 4200 : 0); }, 900); }
     if (id === 'setup') renderSetup();
@@ -795,13 +796,12 @@
   function paintFelt() {
     const cur = store.get('okey.felt') || 'yesil';
     if (cur === 'yesil') delete document.documentElement.dataset.felt; else document.documentElement.dataset.felt = cur;
-    document.querySelectorAll('#feltPick button').forEach((b) => {
+    document.querySelectorAll('.feltpick button').forEach((b) => {
       b.setAttribute('aria-pressed', String(b.dataset.felt === cur));
     });
   }
   (() => {
-    const box = $('#feltPick');
-    if (box) {
+    for (const box of document.querySelectorAll('#feltPick, #gamePop .feltpick')) {
       box.innerHTML = FELTS.map(([id, name]) => `<button type="button" class="feltsw fs-${id}" data-felt="${id}" aria-label="${name}" title="${name}"></button>`).join('');
       box.addEventListener('click', (e) => {
         const b = e.target.closest('[data-felt]');
@@ -1458,23 +1458,45 @@
     goHome();
   }
 
-  $('#menuBtn').onclick = () => {
-    const buttons = [['Kapat', 'gold', null], ['Kurallar', '', () => sheet(RULES, [['Kapat', 'gold', null]])]];
-    if (snap.status !== 'playing') buttons.push(['Sonuçlar', '', showResult]);
-    if (conn && (!conn.online || snap.solo) && snap.status !== 'matchEnd') buttons.push(['Ara ver', '', () => {
+  // Oyun içi menü: butonun hemen altında açılan, alt alta sıralı küçük liste (oyunun üstüne pencere açmaz)
+  function gameMenu(on) {
+    const pop = $('#gamePop'), btn = $('#menuBtn');
+    if (!pop || !btn) return;
+    if (on && snap) {
+      const mode = [snap.options.hazard ? 'Hazard 101' : 'Klasik 101', snap.options.tourney ? 'Turnuva' : ''].filter(Boolean).join(' · ');
+      pop.querySelector('.gp-title').innerHTML = esc(mode) + (snap.code ? ` <small>Masa ${esc(snap.code)}</small>` : '');
+      pop.querySelector('[data-gp="results"]').hidden = snap.status === 'playing';
+      pop.querySelector('[data-gp="pause"]').hidden = !(conn && (!conn.online || snap.solo) && snap.status !== 'matchEnd');
+      paintSound(); paintGfx(); paintFelt();
+    }
+    pop.hidden = !on;
+    btn.setAttribute('aria-expanded', String(!!on));
+    btn.classList.toggle('on', !!on);
+    const hd = pop.closest('header'); if (hd) hd.classList.toggle('gpopen', !!on);
+  }
+  $('#menuBtn').onclick = (e) => { e.stopPropagation(); if (!snap) return; gameMenu($('#gamePop').hidden); };
+  $('#gamePop').addEventListener('click', (e) => {
+    e.stopPropagation();
+    const row = e.target.closest('.setrow');
+    if (row && !e.target.closest('button')) { const b = row.querySelector('button:not(.feltsw)'); if (b) b.click(); return; }
+    const it = e.target.closest('[data-gp]');
+    if (!it || !snap) return;
+    gameMenu(false);
+    const what = it.dataset.gp;
+    if (what === 'rules') sheet(RULES, [['Kapat', 'gold', null]]);
+    else if (what === 'results') showResult();
+    else if (what === 'pause') {
       // sunucudaki botlu masa da beklemeye alınır: telefon ayrılınca botlar durur
       if (snap.solo) { const ss = store.get('okey.session'); if (ss) store.set('okey.solo', { code: ss.code, token: ss.token, options: snap.options }); store.del('okey.session'); }
       conn.close(); conn = null; snap = null; rackKey = ''; lastEvent = 0; shownResult = ''; show('menu');
-    }]);
-    const fee = prof && prof.activeMatch && snap.status !== 'matchEnd' ? ` ${P.fmt(prof.activeMatch.paid)} çip giriş ücretin yanar.` : '';
-    const tour = snap.options.tourney && prof && prof.tourney && snap.status !== 'matchEnd' ? ' Turnuvadan çekilmiş sayılırsın, giriş ücreti iade edilmez.' : '';
-    buttons.splice(1, 0, [soundOn ? 'Sesi kapat' : 'Sesi aç', '', toggleSound]);
-    buttons.splice(2, 0, [musicOn ? 'Müziği kapat' : 'Müziği aç', '', toggleMusic]);
-    buttons.splice(3, 0, [lowGfx ? 'Düşük grafiği kapat' : 'Düşük grafik', '', toggleGfx]);
-    buttons.push(['Masadan kalk', 'red', () => confirmSheet((conn && conn.online ? 'Masadan kalkarsan yerine bot oynar.' : 'Bu oyun silinecek.') + fee + tour, 'Kalk', leave)]);
-    const mode = [snap.options.hazard ? 'Hazard 101' : 'Klasik 101', snap.options.tourney ? 'Turnuva' : ''].filter(Boolean).join(' · ');
-    sheet(`<h2>${mode}</h2>${snap.code ? `<p class="note">Masa kodu: <b>${snap.code}</b></p>` : ''}`, buttons);
-  };
+    } else if (what === 'leave') {
+      const fee = prof && prof.activeMatch && snap.status !== 'matchEnd' ? ` ${P.fmt(prof.activeMatch.paid)} çip giriş ücretin yanar.` : '';
+      const tour = snap.options.tourney && prof && prof.tourney && snap.status !== 'matchEnd' ? ' Turnuvadan çekilmiş sayılırsın, giriş ücreti iade edilmez.' : '';
+      confirmSheet((conn && conn.online ? 'Masadan kalkarsan yerine bot oynar.' : 'Bu oyun silinecek.') + fee + tour, 'Kalk', leave);
+    }
+  });
+  document.addEventListener('click', () => { if (!$('#gamePop').hidden) gameMenu(false); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('#gamePop').hidden) gameMenu(false); });
   function showScores() {
     const n = (i) => esc(snap.seats[i] ? snap.seats[i].name : '—');
     const me = snap.game ? snap.game.me : snap.me;
@@ -2903,10 +2925,11 @@
   /* ---------- ses aç / kapa ---------- */
   /* düşük grafik: efektler, gölgeler ve sürekli animasyonlar kapanır */
   function paintGfx() {
-    const b = $('#gfxBtn'); if (!b) return;
-    b.textContent = lowGfx ? 'Açık' : 'Kapalı';
-    b.setAttribute('aria-pressed', String(lowGfx));
-    b.classList.toggle('off', !lowGfx);
+    for (const b of document.querySelectorAll('.gfxbtn')) {
+      b.textContent = lowGfx ? 'Açık' : 'Kapalı';
+      b.setAttribute('aria-pressed', String(lowGfx));
+      b.classList.toggle('off', !lowGfx);
+    }
   }
   function toggleGfx() {
     lowGfx = !lowGfx;
@@ -2915,7 +2938,8 @@
     paintGfx();
     toast(lowGfx ? 'Düşük grafik açık: oyun daha akıcı' : 'Düşük grafik kapalı: tüm efektler açık');
   }
-  if ($('#gfxBtn')) { $('#gfxBtn').onclick = (e) => { e.stopPropagation(); toggleGfx(); }; paintGfx(); }
+  for (const b of document.querySelectorAll('.gfxbtn')) b.onclick = (e) => { e.stopPropagation(); toggleGfx(); };
+  paintGfx();
   function paintSound() {
     for (const b of document.querySelectorAll('.sndbtn')) {
       b.innerHTML = soundOn
