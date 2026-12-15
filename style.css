@@ -1900,3 +1900,4 @@ body.playing.rot #stage { transform-origin: 0 0; transform: translateX(var(--Hp,
 #a2hsTip[hidden] { display: none; }
 #a2hsTip b { color: var(--gold); }
 #a2hsTip button { width: 26px; height: 26px; border-radius: 8px; border: 0; background: rgba(255,255,255,.08); color: inherit; font-size: 13px; padding: 0; }
+#a2hsTip { bottom: calc(max(8px, var(--sab, 0px)) + 60px); }
