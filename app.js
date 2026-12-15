@@ -2708,6 +2708,7 @@
   }
 
   // Taş atma sesi: kısa tok bir "tak"
+  // Taş atma sesi: kısık, yumuşak bir tık (önceki hâlinin yaklaşık üçte biri)
   function clack() {
     if (!audio || !soundOn) return;
     try {
@@ -2715,11 +2716,11 @@
       const buf = audio.createBuffer(1, len, audio.sampleRate), d = buf.getChannelData(0);
       for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3);
       const src = audio.createBufferSource(), f = audio.createBiquadFilter(), gn = audio.createGain();
-      src.buffer = buf; f.type = 'bandpass'; f.frequency.value = 1700; f.Q.value = 0.9; gn.gain.value = 0.8;
+      src.buffer = buf; f.type = 'bandpass'; f.frequency.value = 1400; f.Q.value = 0.9; gn.gain.value = 0.26;
       src.connect(f).connect(gn).connect(audio.destination); src.start(t);
       const o = audio.createOscillator(), og = audio.createGain();
       o.type = 'triangle'; o.frequency.setValueAtTime(230, t); o.frequency.exponentialRampToValueAtTime(90, t + 0.09);
-      og.gain.setValueAtTime(0.22, t); og.gain.exponentialRampToValueAtTime(0.001, t + 0.11);
+      og.gain.setValueAtTime(0.08, t); og.gain.exponentialRampToValueAtTime(0.001, t + 0.11);
       o.connect(og).connect(audio.destination); o.start(t); o.stop(t + 0.12);
     } catch {}
   }
