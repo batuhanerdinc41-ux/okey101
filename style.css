@@ -1998,3 +1998,5 @@ html[data-felt] #table { background:
 .fs-lacivert { background: radial-gradient(circle at 35% 35%, #1b4677, #0f2a4a); }
 .fs-bordo { background: radial-gradient(circle at 35% 35%, #73203a, #4a1220); }
 .fs-gece { background: radial-gradient(circle at 35% 35%, #2c3240, #1a1d24); }
+.cfetti { position: absolute; left: 0; top: 0; z-index: 32; pointer-events: none; border-radius: 1px; opacity: 0; will-change: transform; }
+.spark, .goldbit { opacity: 0; }

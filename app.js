@@ -631,7 +631,7 @@
           { transform: `translate(${c[0]}px,${c[1]}px) translate(-50%,-50%) scale(.2)`, opacity: 0 },
           { transform: `translate(${c[0] + Math.cos(an) * r * 0.6}px,${c[1] + Math.sin(an) * r * 0.6}px) translate(-50%,-50%) scale(1.1)`, opacity: 1, offset: 0.35 },
           { transform: `translate(${c[0] + Math.cos(an) * r}px,${c[1] + Math.sin(an) * r}px) translate(-50%,-50%) scale(.3) rotate(90deg)`, opacity: 0 },
-        ], { duration: 800 + Math.random() * 300, easing: 'ease-out' });
+        ], { duration: 800 + Math.random() * 300, easing: 'ease-out', fill: 'both' });
         a.onfinish = () => s.remove();
       }
     }, delay);
@@ -679,7 +679,7 @@
       const a = s.animate([
         { transform: `translate(${c[0]}px,${c[1]}px) scale(1)`, opacity: 1 },
         { transform: `translate(${c[0] + Math.cos(an) * r}px,${c[1] + Math.sin(an) * r + 30}px) scale(.4) rotate(${(Math.random() * 360) | 0}deg)`, opacity: 0 },
-      ], { duration: 700 + Math.random() * 500, easing: 'cubic-bezier(.15,.7,.4,1)' });
+      ], { duration: 700 + Math.random() * 500, easing: 'cubic-bezier(.15,.7,.4,1)', fill: 'both' });
       a.onfinish = () => s.remove();
     }
   }
@@ -740,33 +740,30 @@
     }
   }
 
-  // El sonu: düşen konfeti
+  // El sonu: düşen konfeti (kısa ömürlü parçalar, ekran kartı kullanır)
   function confetti(ms = 2600) {
-    const cv = $('#fx');
-    if (!cv || calmFx()) return;
-    const W = Math.max(200, $('#stage').clientWidth), H = Math.max(120, $('#stage').clientHeight);
-    cv.width = W; cv.height = H; cv.hidden = false;
-    const ctx = cv.getContext('2d'), cols = ['#ffd36b', '#ff6b5b', '#4fd1a1', '#6fb7ff', '#ff9bd5', '#ffffff'];
-    const parts = Array.from({ length: lowGfx ? 50 : 120 }, () => ({
-      x: Math.random() * W, y: -10 - Math.random() * H * 0.35, vx: -1 + Math.random() * 2, vy: 2.6 + Math.random() * 3,
-      r: Math.random() * 6.28, vr: -0.2 + Math.random() * 0.4, w: 5 + Math.random() * 5, h: 3 + Math.random() * 4, col: cols[(Math.random() * cols.length) | 0],
-    }));
-    const t0 = performance.now();
-    cancelAnimationFrame(fxRaf);
-    const frame = (now) => {
-      const el = now - t0;
-      ctx.clearRect(0, 0, W, H);
-      for (const p of parts) {
-        p.x += p.vx + Math.sin((el + p.r * 300) / 300) * 0.6; p.y += p.vy; p.r += p.vr;
-        ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.r); ctx.fillStyle = p.col;
-        ctx.globalAlpha = el > ms ? Math.max(0, 1 - (el - ms) / 600) : 1;
-        ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h * Math.abs(Math.cos(p.r)));
-        ctx.restore();
-      }
-      if (el < ms + 600) fxRaf = requestAnimationFrame(frame);
-      else { cv.hidden = true; ctx.clearRect(0, 0, W, H); }
-    };
-    fxRaf = requestAnimationFrame(frame);
+    const stage = $('#stage');
+    if (!stage || calmFx()) return;
+    document.querySelectorAll('.cfetti').forEach((x) => x.remove());
+    const W = Math.max(200, stage.clientWidth), H = Math.max(120, stage.clientHeight);
+    const cols = ['#ffd36b', '#ff6b5b', '#4fd1a1', '#6fb7ff', '#ff9bd5', '#ffffff'];
+    const n = lowGfx ? 36 : 80;
+    for (let i = 0; i < n; i++) {
+      const el = document.createElement('i');
+      el.className = 'cfetti';
+      el.style.background = cols[i % cols.length];
+      el.style.width = (5 + Math.random() * 5).toFixed(1) + 'px';
+      el.style.height = (3 + Math.random() * 4).toFixed(1) + 'px';
+      stage.appendChild(el);
+      const x = Math.random() * W, sway = -40 + Math.random() * 80, rot = (Math.random() * 720 - 360) | 0;
+      const d = ms * (0.65 + Math.random() * 0.45), delay = Math.random() * ms * 0.35;
+      const a = el.animate([
+        { transform: `translate(${x}px,-14px) rotate(0deg)`, opacity: 1 },
+        { transform: `translate(${x + sway}px,${H * 0.55}px) rotate(${rot / 2}deg) rotateX(180deg)`, opacity: 1, offset: 0.55 },
+        { transform: `translate(${x - sway / 2}px,${H + 14}px) rotate(${rot}deg) rotateX(360deg)`, opacity: 0.2 },
+      ], { duration: d, delay, easing: 'linear', fill: 'both' });
+      a.onfinish = () => el.remove();
+    }
   }
   function roundEndFx(s) {
     const r = s.game && s.game.result;
