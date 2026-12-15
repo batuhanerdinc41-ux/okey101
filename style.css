@@ -2152,3 +2152,32 @@ html[data-felt] #table { background:
 /* v37: arkadaş silme onayı */
 .fr.ask { background: rgba(217,83,74,.1); box-shadow: inset 0 0 0 1px rgba(217,83,74,.35); }
 .fr.ask .fn small { color: #f1b3b3; }
+
+/* v38: giriş ekranı — cam kart, küçük logolu ince düğmeler */
+#login .panel { background: linear-gradient(180deg, rgba(22,44,84,.62), rgba(7,16,34,.74)); border: 1px solid rgba(255,255,255,.09); border-radius: 20px; padding: 18px 20px 14px; gap: 9px; box-shadow: 0 26px 50px -22px rgba(0,0,0,.8), inset 0 1px 0 rgba(255,255,255,.07); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
+#login .panel h2 { font-size: 22px; letter-spacing: -.02em; margin: 0; }
+#login .panel > .note:not(.gift) { margin: -5px 0 3px; font-size: 12.5px; line-height: 1.35; }
+#googleWrap { min-height: 32px; align-items: stretch; color-scheme: light; }
+#googleWrap > div, #googleWrap iframe { color-scheme: light; background: transparent !important; }
+#login .sso { height: 32px; min-height: 0; padding: 0 14px !important; gap: 9px; border-radius: 999px; font: 600 14px/1 var(--body); letter-spacing: .01em; white-space: nowrap; box-shadow: none; }
+#login .sso svg { width: 16px; height: 16px; flex: none; }
+#login .sso.google { background: #131314; color: #e3e3e3; border: 1px solid #8e918f; }
+#login .sso.google:hover { background: #1c1c1e; }
+#login .sso.apple { background: #000; color: #fff; border: 1px solid rgba(255,255,255,.28); }
+#login .sso.apple svg { width: 13px; height: 15px; margin-top: -2px; }
+#login .sso.apple:disabled { opacity: .55; }
+#login .sso.apple em { position: static; margin-left: 2px; font-size: 9px; padding: 2px 6px; letter-spacing: .06em; }
+#login .or { margin: 3px 0 1px; font-size: 12px; color: var(--muted); }
+#login .field input { height: 42px; border-radius: 12px; font-size: 15px; background: rgba(0,0,0,.25); border-color: rgba(255,255,255,.12); }
+#login .field input:focus { border-color: var(--gold); background: rgba(0,0,0,.32); }
+#guestBtn { height: 44px; min-height: 0; padding: 0 16px; border-radius: 12px; font-size: 16px; font-weight: 800; letter-spacing: .01em; }
+#login .gift { display: flex; align-items: center; justify-content: center; gap: 6px; font-size: 13px; margin: 1px 0 0; }
+#login .gift .coin { width: 15px; height: 15px; box-shadow: inset 0 0 0 2px rgba(150,100,20,.55); }
+#login .credit { font-size: 11px; margin: 0; opacity: .85; }
+.compact #login .panel { padding: 14px 18px 11px; gap: 7px; }
+.compact #login .field input { height: 38px; }
+.compact #guestBtn { height: 40px; }
+.tiny #login .panel { padding: 11px 14px 9px; gap: 6px; }
+.tiny #login .sso { height: 30px; font-size: 13px; }
+.tiny #login .field input { height: 34px; }
+.tiny #guestBtn { height: 36px; font-size: 15px; }

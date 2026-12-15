@@ -1909,7 +1909,8 @@
       try {
         window.google.accounts.id.initialize({ client_id: cfg.google, callback: onGoogle });
         $('#googleBtn').hidden = true;
-        window.google.accounts.id.renderButton($('#googleWrap'), { theme: 'filled_black', size: 'large', shape: 'pill', text: 'continue_with', locale: 'tr', width: 280 });
+        const gw = $('#googleWrap'), w = Math.round(Math.min(400, Math.max(200, (gw && gw.clientWidth) || 280)));
+        window.google.accounts.id.renderButton(gw, { theme: 'filled_black', size: 'medium', shape: 'pill', text: 'continue_with', locale: 'tr', width: w, logo_alignment: 'left' });
         googleOn = true;
       } catch {}
     };

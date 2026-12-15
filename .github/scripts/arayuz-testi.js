@@ -60,6 +60,10 @@ const GAME = ['header .hbtns', '#ticker', '#pTop', '#roundInfo', '#pLeft', '#pRi
     const shot = async (tag) => { await sleep(450); await page.screenshot({ path: `${OUT}/${name}-${tag}.png` }); };
     await page.goto(FILE + '?fxtest');
     await sleep(3200);
+    await shot('00-giris');
+    rep.giris = await ev(page, () => { const L = document.querySelector('#login'); if (!L || L.hidden) return 'giriş görünmüyor'; const out = [], b = (e) => e.getBoundingClientRect();
+      for (const s of ['#login .panel', '#googleBtn', '#appleBtn', '#guestName', '#guestBtn', '#login .gift', '#logoImg']) { const e = document.querySelector(s); if (!e || e.offsetParent === null) { out.push(s + ' yok'); continue; } const r = b(e); out.push(s + ' ' + [r.left, r.top, r.right, r.bottom].map(Math.round).join(',')); }
+      return { W: innerWidth, H: innerHeight, kutular: out, kaydir: [L.scrollHeight, L.clientHeight] }; });
     await ev(page, async () => {
       const q = (s) => document.querySelector(s), sl = (ms) => new Promise((r) => setTimeout(r, ms));
       if (!q('#login').hidden) { q('#guestName').value = 'Batu'; q('#guestBtn').click(); await sl(500); }
