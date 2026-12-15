@@ -53,7 +53,7 @@ const GAME = ['header .hbtns', '#ticker', '#pTop', '#roundInfo', '#pLeft', '#pRi
       document.addEventListener('DOMContentLoaded', () => {
         const st = document.createElement('style');
         st.textContent = `#stage{--sat:${T}px;--sar:0px;--sab:${B}px;--sal:0px} body.rot #stage{--sat:0px;--sar:${B}px;--sab:0px;--sal:${T}px}`
-          + ' html.iosgap #stage{--sab:0px} html.iosgap body.rot #stage{--sab:0px;--sar:0px}';
+          + ` html.iosgap #stage{--sab:${Math.max(B, 20)}px} html.iosgap body.rot #stage{--sab:0px;--sar:${Math.max(B, 24)}px}`;
         document.head.appendChild(st);
       });
     }, [+ins[1], +ins[2]]);
@@ -70,14 +70,15 @@ const GAME = ['header .hbtns', '#ticker', '#pTop', '#roundInfo', '#pLeft', '#pRi
     if (ios) {
       rep.ilkKare = await ev(page, () => ({ ios: document.documentElement.classList.contains('ios'), rot: document.body.classList.contains('rot') }));
       rep.kaplama = await ev(page, () => {
-        const r = document.querySelector('#stage').getBoundingClientRect(), W = innerWidth, H = innerHeight, disari = [];
+        const r = document.querySelector('#stage').getBoundingClientRect(), W = innerWidth, gp = document.documentElement.classList.contains('iosgap'), H = gp ? parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--scrH')) : innerHeight, disari = [];
         for (const s of ['#setBtn', '#meBtn', '#gemsBtn', '#modeClassic', '#modeTourney', '#modeRank', '#dockMe', '#dockRules']) {
           const e = document.querySelector(s); if (!e || e.offsetParent === null) continue;
           const b = e.getBoundingClientRect(); if (b.left < -1 || b.top < -1 || b.right > W + 1 || b.bottom > H + 1) disari.push(s + ' ' + [b.left, b.top, b.right, b.bottom].map(Math.round));
         }
         return { stage: [Math.round(r.left), Math.round(r.top), Math.round(r.right), Math.round(r.bottom)], ekran: [screen.width, screen.height], ic: [W, H],
-          iosgap: document.documentElement.classList.contains('iosgap'), disari };
+          iosgap: gp, belge: document.documentElement.scrollHeight, kaydi: scrollY, disari };
       });
+      if (/gap/.test(name)) await page.screenshot({ path: `${OUT}/${name}-01c-tamsayfa.png`, fullPage: true });
       await ev(page, () => { document.querySelector('#a2hsTip').hidden = false; });
       await shot('01b-ipucu');
       await ev(page, () => { document.querySelector('#a2hsTip').hidden = true; });

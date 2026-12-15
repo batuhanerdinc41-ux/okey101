@@ -1902,8 +1902,12 @@ body.playing.rot #stage { transform-origin: 0 0; transform: translateX(var(--Hp,
 #a2hsTip button { width: 26px; height: 26px; border-radius: 8px; border: 0; background: rgba(255,255,255,.08); color: inherit; font-size: 13px; padding: 0; }
 #a2hsTip { bottom: calc(max(8px, var(--sab, 0px)) + 60px); }
 
-/* v37 iPhone (web): ana ekran uygulamasında iOS sayfayı ekranın altından kısa çizebiliyor; o şerit sayfanın dışında,
-   rengi sayfanın zemin renginden gelir. Zeminle aynı renkte olsun, alt çizgi sayfanın dışında kaldığı için içeride ayrıca pay bırakılmasın. */
+/* v37 iPhone (web): ana ekran uygulamasında iOS sayfanın ölçüsünü ekranın altından kısa veriyor (altta boş şerit).
+   iosgap: belge ekran boyuna uzatılır, sahne belgenin içinde konumlanır ve şeride kadar çizilir. Kaydırma kapalı. */
 html.ios, html.ios body { background-color: var(--bg); }
-html.iosgap #stage { --sab: 0px; }
-html.iosgap body.rot #stage { --sab: env(safe-area-inset-left, 0px); --sar: 0px; }
+html.iosgap, html.iosgap body { height: var(--scrH) !important; min-height: var(--scrH); overflow: hidden; overscroll-behavior: none; }
+html.iosgap body.playing { position: relative; inset: auto; top: 0; left: 0; width: 100%; height: var(--scrH); }
+html.iosgap #stage { position: absolute; top: 0; left: 0; }
+/* alt çizgi (home indicator) artık sahnenin içinde: o kenarda en az bu kadar pay */
+html.iosgap #stage { --sab: max(env(safe-area-inset-bottom, 0px), 20px); }
+html.iosgap body.rot #stage { --sab: env(safe-area-inset-left, 0px); --sar: max(env(safe-area-inset-bottom, 0px), 24px); }

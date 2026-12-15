@@ -281,23 +281,33 @@
 
   function viewport() {
     // iOS'ta visualViewport bazen alt çubuk payını eksik veriyor; en büyük ölçüyü al (sahne tüm ekranı kaplasın)
-    // Not: iOS ana ekran uygulamasında çizilebilir alan innerHeight kadardır; fazlasına sahne uzatılırsa içerik kesilir.
     const v = window.visualViewport, de = document.documentElement;
     const typing = /^(INPUT|SELECT|TEXTAREA)$/.test((document.activeElement || {}).tagName || '');
-    const w = Math.max(window.innerWidth, de.clientWidth, v ? v.width : 0);
-    const h = Math.max(window.innerHeight, de.clientHeight, v && !typing ? v.height : 0);
-    iosGap(w, h);
+    let w = Math.max(window.innerWidth, de.clientWidth, v ? v.width : 0);
+    let h = Math.max(window.innerHeight, de.clientHeight, v && !typing ? v.height : 0);
+    const full = iosGap(w, h);
+    if (full) h = full;
     return [Math.round(w), Math.round(h)];
   }
 
-  // iPhone ana ekran uygulaması: iOS bazen sayfayı ekranın altından kısa çiziyor (alttaki şerit sayfanın dışında kalıyor).
-  // O durumda alt çizgi (home indicator) zaten sayfanın dışındadır; sayfanın içinde ayrıca güvenli alan payı bırakılmaz.
+  // iPhone ana ekran uygulaması: iOS sayfanın ölçüsünü ekranın altından kısa veriyor, altta boş şerit kalıyordu.
+  // Sayfa (belge) ekran boyuna uzatılır ve sahne belgenin içinde (sabit değil) durur; böylece şeride de çizilir.
+  // Dönen değer: ekranın tam yüksekliği (şerit varsa), yoksa 0.
   function iosGap(w, h) {
     const d = document.documentElement;
-    if (!d.classList.contains('ios') || !navigator.standalone || !screen.width || !screen.height) return;
+    if (!d.classList.contains('ios') || !navigator.standalone || !screen.width || !screen.height) return 0;
     const L = Math.max(screen.width, screen.height), S = Math.min(screen.width, screen.height);
-    d.classList.toggle('iosgap', (h >= w ? L : S) - h >= 20);
+    const o = h >= w ? 'p' : 'l', full = o === 'p' ? L : S;
+    // bir kez şerit görüldüyse aynı yönde kalır (belge uzayınca iOS ölçüyü değiştirirse gidip gelmesin)
+    const gap = full - h <= 140 && (full - h >= 20 || (d.classList.contains('iosgap') && d.dataset.gapO === o && full - h >= 0));
+    if (gap) d.dataset.gapO = o;
+    d.classList.toggle('iosgap', gap);
+    if (!gap) { d.style.removeProperty('--scrH'); return 0; }
+    d.style.setProperty('--scrH', full + 'px');
+    if (window.scrollY || window.scrollX) window.scrollTo(0, 0);
+    return full;
   }
+  window.addEventListener('scroll', () => { if (document.documentElement.classList.contains('iosgap') && (window.scrollY || window.scrollX)) window.scrollTo(0, 0); }, { passive: true });
 
   // Istaka boyutu: yükseklik sınırı (--tw0) ile footer'ın gerçek boş genişliğinden hesaplanır.
   // Genişlik, ıstakanın kendi boyuna bağlı değil: "Seri diz" gibi yeniden çizimlerde küçülmez.

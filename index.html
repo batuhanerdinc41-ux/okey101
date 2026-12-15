@@ -23,7 +23,7 @@
   if (window.Capacitor || !(/iPhone|iPad|iPod/.test(u) || (/Macintosh/.test(u) && navigator.maxTouchPoints > 1))) return;
   d.classList.add('ios');
   var w = window.innerWidth, h = window.innerHeight;
-  if (navigator.standalone && screen.width && screen.height && (h >= w ? Math.max(screen.width, screen.height) : Math.min(screen.width, screen.height)) - h >= 20) d.classList.add('iosgap');
+  if (navigator.standalone && screen.width && screen.height) { var F = h >= w ? Math.max(screen.width, screen.height) : Math.min(screen.width, screen.height); if (F - h >= 20 && F - h <= 140) { d.classList.add('iosgap'); d.dataset.gapO = h >= w ? 'p' : 'l'; d.style.setProperty('--scrH', F + 'px'); h = F; } }
   var PW = Math.max(w, h), PH = Math.min(w, h);
   if (h > w && document.body) document.body.classList.add('rot');
   var Z = PH < 360 ? PH / 360 : PH > 440 ? PH / 440 : 1;
