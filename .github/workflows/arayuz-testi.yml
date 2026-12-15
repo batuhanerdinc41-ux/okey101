@@ -6,6 +6,10 @@ on:
         description: Boyutlar (ad-GxY, virgülle)
         required: false
         default: ''
+      engine:
+        description: Tarayıcı (chromium ya da webkit)
+        required: false
+        default: chromium
 permissions:
   contents: write
 jobs:
@@ -17,10 +21,11 @@ jobs:
         with:
           node-version: 22
       - run: python3 build.py
-      - run: npm install --no-save playwright@1.49.1 && npx playwright install --with-deps chromium
+      - run: npm install --no-save playwright@1.49.1 && npx playwright install --with-deps ${{ inputs.engine || 'chromium' }}
       - run: SIZES="${{ inputs.sizes }}" node .github/scripts/arayuz-testi.js arayuz
         env:
           SIZES: ${{ inputs.sizes }}
+          ENGINE: ${{ inputs.engine }}
       - name: Görüntüleri arayuz-testi dalına koy
         run: |
           cd arayuz

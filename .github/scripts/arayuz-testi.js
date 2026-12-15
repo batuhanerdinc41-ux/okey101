@@ -1,12 +1,14 @@
 // Arayüz testi: menü, ayarlar, pencereler ve oyun masası telefon boyutlarında (yalnızca test için).
 // Kullanım: node arayuz-testi.js <klasör>
-const { chromium } = require('playwright');
+const PW = require('playwright');
+const ENGINE = process.env.ENGINE === 'webkit' ? 'webkit' : 'chromium';
 const path = require('path');
 const fs = require('fs');
 const OUT = process.argv[2] || 'arayuz';
 const SRC = fs.readFileSync('okey101-deneme.html', 'utf8');
 fs.writeFileSync('arayuz-test.html', '<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">' + SRC);
 const FILE = 'file://' + path.resolve('arayuz-test.html');
+const UA_IOS = 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Mobile/15E148 Safari/604.1';
 const UA = 'Mozilla/5.0 (Linux; Android 11; CPH2195) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36';
 const SIZES = (process.env.SIZES || 'a54-800x360,a54nav-752x360,genis-915x412,tablet-1280x800').split(',').map((s) => {
   const [name, wh] = [s, s.split('-').pop()]; const [w, h] = wh.split('x').map(Number); return [name, w, h];
@@ -33,11 +35,12 @@ const overlaps = (page, sels) => ev(page, (sels) => {
 const GAME = ['header .hbtns', '#ticker', '#pTop', '#roundInfo', '#pLeft', '#pRight', '#dTop', '#dLeft', '#dRight', '#dMe', '#table', '#rackWrap', 'footer .tools:first-child', 'footer .tools:last-child', '#indicator', '#deck'];
 (async () => {
   fs.mkdirSync(OUT, { recursive: true });
-  const browser = await chromium.launch();
+  const browser = await PW[ENGINE].launch();
   const report = [];
   for (const [name, w, h] of SIZES) {
-    const mobile = w < 1000;
-    const ctx = await browser.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: 2, isMobile: mobile, hasTouch: mobile, userAgent: mobile ? UA : undefined });
+    const mobile = w < 1000 || /^iphone/.test(name);
+    const ios = /^iphone/.test(name);
+    const ctx = await browser.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: ios ? 3 : 2, isMobile: mobile, hasTouch: mobile, userAgent: ios ? UA_IOS : mobile ? UA : undefined });
     const page = await ctx.newPage();
     const errs = [], rep = { name };
     page.on('pageerror', (e) => errs.push(String(e).slice(0, 200)));
@@ -84,6 +87,25 @@ const GAME = ['header .hbtns', '#ticker', '#pTop', '#roundInfo', '#pLeft', '#pRi
     await ev(page, () => { const q = (s) => document.querySelector(s); if (!q('#overlay').hidden) { const b = q('#sheet .buttons button'); b && b.click(); } });
     await shot('08-oyun-basi');
     rep.oyunBasi = await overlaps(page, GAME);
+    rep.rot = await ev(page, () => document.body.classList.contains('rot'));
+    // dokunma: ıstakadaki bir taşın ekrandaki ortasına dokun, seçilmeli; sonra boş bir yuvaya sürükle, yer değiştirmeli
+    {
+      const r = await ev(page, () => { const t = document.querySelector('#rack .tile[data-id]'); if (!t) return null; const b = t.getBoundingClientRect(); return { id: t.dataset.id, x: b.left + b.width / 2, y: b.top + b.height / 2 }; });
+      if (r && typeof r === 'object') {
+        await page.touchscreen.tap(r.x, r.y); await sleep(250);
+        const sel = await ev(page, (id) => !!document.querySelector(`#rack .tile.sel[data-id="${id}"]`), r.id);
+        await page.touchscreen.tap(r.x, r.y); await sleep(250);
+        const tgt = await ev(page, () => { const s = [...document.querySelectorAll('#rack .slot')].filter((x) => !x.children.length).pop(); if (!s) return null; const b = s.getBoundingClientRect(); return { slot: s.dataset.slot, x: b.left + b.width / 2, y: b.top + b.height / 2 }; });
+        let moved = null;
+        if (tgt && typeof tgt === 'object') {
+          await page.mouse.move(r.x, r.y); await page.mouse.down();
+          for (let i = 1; i <= 8; i++) { await page.mouse.move(r.x + (tgt.x - r.x) * i / 8, r.y + (tgt.y - r.y) * i / 8); await sleep(30); }
+          await page.mouse.up(); await sleep(300);
+          moved = await ev(page, (a) => !!document.querySelector(`#rack .slot[data-slot="${a.slot}"] .tile[data-id="${a.id}"]`), { slot: tgt.slot, id: r.id });
+        }
+        rep.dokunma = { secildi: sel, suruklendi: moved };
+      } else rep.dokunma = r;
+    }
     // otomatik oyna: yerden çek, son taşı at; botlar per açsın
     const t0 = Date.now();
     let moves = 0;
