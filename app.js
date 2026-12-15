@@ -1881,12 +1881,13 @@
   $('#wheelBtn').onclick = wheelSheet;
   if (window.__fx) window.__fx.wheel = async () => {   // test: çarkı ödülsüz döndürüp tık sayısını ölç
     wheelSheet(); const el = $('#wheelSvg'); spinning = true; wheelTickN = 0;
+    el.getBoundingClientRect(); await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
     el.style.transition = 'transform 5.2s cubic-bezier(.13,.62,.12,1)'; el.style.transform = 'rotate(2200deg)';
     wheelTicks(el, 360 / P.WHEEL.length);
     const at = []; for (let i = 0; i < 11; i++) { await new Promise((r) => setTimeout(r, 500)); at.push(wheelTickN); }
     spinning = false; closeSheet(); return at;
   };
-  if (window.__fx) window.__fx.friends = () => { if (!prof) return 'profil yok'; prof.friends = [{ uid: 'tst1', name: 'Ayşe', pic: 2 }, { uid: 'tst2', name: 'Mert', pic: 5 }]; friendsSheet(); return prof.friends.length; };
+  if (window.__fx) window.__fx.friends = () => { if (!prof) return 'profil yok'; prof.friends = [{ uid: 'tst1', name: 'Ayşe', pic: 2 }, { uid: 'tst2', name: 'Mert', pic: 5 }]; friendsSheet(true); return prof.friends.length; };
   if (window.__fx) window.__fx.friendN = () => prof ? prof.friends.length : -1;
   $('#miniWheel').innerHTML = wheelSlices(46, false);
   setInterval(tickWheel, 1000);
@@ -2303,8 +2304,8 @@
       return `<div class="fr"><span class="avw">${avatar(i.name || f.name, 1, i.pic !== undefined ? i.pic : f.pic)}<s class="${i.on ? 'on' : ''}"></s></span><span class="fn"><b>${esc(i.name || f.name)}</b><small>${i.level ? 'Seviye ' + i.level + ' · ' : ''}${st}</small></span>${i.room ? `<button type="button" class="btn small gold" data-act="join" data-code="${i.room}">Katıl</button>` : ''}<button type="button" class="x" data-act="rm" data-uid="${esc(f.uid)}" aria-label="Arkadaşı sil">✕</button></div>`;
     }).join('');
   }
-  function friendsSheet() {
-    if (OFFLINE) return sheet('<h2>Arkadaşlar</h2><p class="note">Arkadaş ekleme ve online masalar yayındaki sürümde çalışır.</p>', [['Kapat', 'gold', null]]);
+  function friendsSheet(force) {
+    if (OFFLINE && force !== true) return sheet('<h2>Arkadaşlar</h2><p class="note">Arkadaş ekleme ve online masalar yayındaki sürümde çalışır.</p>', [['Kapat', 'gold', null]]);
     sheet(`<h2>Arkadaşlar</h2>
       <div class="fcode-box"><small>Arkadaş kodun</small><b class="fcode">${prof.fc}</b>
         <div class="row"><button type="button" class="btn small" data-act="copy-fc">Kopyala</button><button type="button" class="btn small" data-act="share-fc">Paylaş</button></div></div>
