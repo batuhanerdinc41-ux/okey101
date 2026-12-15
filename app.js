@@ -1818,13 +1818,15 @@
   let wheelTickN = 0;
   function wheelTicks(el, step) {
     const ang = () => { const m = getComputedStyle(el).transform; if (!m || m === 'none') return 0; const v = m.slice(m.indexOf('(') + 1, -1).split(',').map(Number); return (Math.atan2(v[1], v[0]) * 180 / Math.PI + 360) % 360; };
-    let prev = ang(), total = 0, count = 0;
-    const t0 = performance.now();
+    let prev = ang(), total = 0, count = 0, last = performance.now();
+    const t0 = last;
     (function frame() {
-      if (!spinning || performance.now() - t0 > 5600) return;
+      const now = performance.now();
+      if (!spinning || now - t0 > 5600) return;
       const a = ang(); total += (a - prev + 360) % 360; prev = a;
-      const c = Math.floor(total / step);
-      if (c > count) { count = c; wheelTickN++; tone(1900, 0, 0.03, 0.05, 'square'); tone(900, 0, 0.04, 0.04, 'triangle'); }
+      const c = Math.floor(total / step), k = Math.min(c - count, 6), dt = Math.min((now - last) / 1000, 0.12);
+      for (let j = 0; j < k; j++) { const at = (dt * j) / k; tone(1900, at, 0.03, 0.05, 'square'); tone(900, at, 0.04, 0.04, 'triangle'); }
+      wheelTickN += c - count; count = c; last = now;
       requestAnimationFrame(frame);
     })();
   }
