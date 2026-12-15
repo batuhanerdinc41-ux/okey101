@@ -95,6 +95,22 @@ const GAME = ['header .hbtns', '#ticker', '#pTop', '#roundInfo', '#pLeft', '#pRi
     }
     await ev(page, () => document.querySelector('#modeClassic').click());
     await shot('07-masa-sec');
+    // masa bekleme ekranı (online lobi) örnek verilerle
+    const lob = (host) => ev(page, (host) => { if (!window.__fx || !window.__fx.lobby) return 'kanca yok';
+      window.__fx.lobby({ code: '68879', me: host ? 0 : 2, host: 0, seats: [{ name: 'Batuhan', connected: true, level: 12, pic: 3 }, null, { name: 'Emre', bot: false, connected: true, level: 8, pic: -1 }, { name: 'Derya', bot: true, connected: true, level: 5, pic: 6 }],
+        options: { rounds: 5, turnTime: 60, bot: 'kolay', stake: 0, table: -1, katlamali: false, esli: !host, hazard: true, yardimli: false }, chat: [] }); }, host);
+    rep.lobi = await lob(true);
+    await shot('07b-lobi');
+    rep.lobiKutular = await ev(page, () => { const W = innerWidth, H = innerHeight, out = [], box = (e) => e.getBoundingClientRect();
+      for (const s of ['#lobbyCode', '#share', '#seats .s0', '#seats .s1', '#seats .s2', '#seats .s3', '#seats .felt', '#opts', '#startBtn', '#lobbyChat', '#lobbyLeave', '.checks']) {
+        const e = document.querySelector(s); if (!e || e.offsetParent === null) { out.push(s + ' görünmüyor'); continue; } const b = box(e);
+        out.push(s + ' ' + [b.left, b.top, b.right, b.bottom].map(Math.round).join(',')); }
+      return { W, H, kutular: out, lobiKaydir: [document.querySelector('#lobby').scrollHeight, document.querySelector('#lobby').clientHeight] }; });
+    rep.lobiSecim = await ev(page, () => { const sent = []; const b = document.querySelector('#opts .seg[data-for="oBot"] button[data-v="zor"]'); document.querySelector('#opts').addEventListener('change', () => sent.push(document.querySelector('#oBot').value + '/' + document.querySelector('#oTime').value), { once: false });
+      b.click(); document.querySelector('#opts .stepper[data-for="oTime"] button[data-d="1"]').click(); return { sent, bot: document.querySelector('#oBot').value, sure: document.querySelector('#opts .stepper[data-for="oTime"] output').textContent }; });
+    await lob(false);
+    await shot('07c-lobi-misafir');
+    await ev(page, () => { if (window.__fx && window.__fx.lobbyOff) window.__fx.lobbyOff(); });
     // oyuna gir: klasik, ilk uygun masa
     await ev(page, async () => {
       const q = (s) => document.querySelector(s), sl = (ms) => new Promise((r) => setTimeout(r, ms));

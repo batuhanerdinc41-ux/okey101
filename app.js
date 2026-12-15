@@ -1611,12 +1611,15 @@
     const host = snap.me === snap.host;
     $('#lobbyCode').textContent = snap.code;
     const o = snap.options;
-    $('#seats').innerHTML = '<div class="felt">Masa</div>' + snap.seats.map((s, i) => {
-      const team = o.esli ? `<small class="team">${i % 2 ? 'B' : 'A'} takımı</small>` : '';
+    const felt = '<div class="felt" aria-hidden="true"><span class="fl-logo">ALAZ</span><small>101 Okey</small><span class="fl-tiles"><i></i><i></i><i></i></span></div>';
+    $('#seats').innerHTML = felt + snap.seats.map((s, i) => {
+      const team = o.esli ? `<em class="team">${i % 2 ? 'B' : 'A'}</em>` : '';
       const cls = `seat s${i}${i === snap.me ? ' me' : ''}${s ? '' : ' free'}${o.esli ? (i % 2 ? ' team-b' : ' team-a') : ''}`;
-      if (!s) return `<button type="button" class="${cls}" data-sit="${i}"><b>Buraya otur</b><small>${i + 1}. koltuk · boşsa bot</small>${team}</button>`;
-      const st = i === snap.me ? 'sen' : i === snap.host ? 'masa sahibi' : s.connected ? 'hazır' : 'koptu';
-      return `<div class="${cls}"><b>${esc(s.name)}</b><small>${i + 1}. koltuk · ${st}</small>${team}</div>`;
+      if (!s) return `<button type="button" class="${cls}" data-sit="${i}" aria-label="${i + 1}. koltuğa otur"><span class="sav"><i class="av plus" aria-hidden="true">+</i>${team}</span><span class="snm"><b>Otur</b><small>boşsa bot</small></span></button>`;
+      const st = i === snap.me ? 'sen' : s.bot ? 'bot' : i === snap.host ? 'masa sahibi' : s.connected ? 'hazır' : 'koptu';
+      const live = s.bot || s.connected ? ' on' : '';
+      const crown = i === snap.host ? '<span class="crown" title="Masa sahibi" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 8l4.5 4L12 5l4.5 7L21 8l-2 11H5z"/></svg></span>' : '';
+      return `<div class="${cls}"><span class="sav">${avatar(s.name, i, s.pic)}<i class="dot${live}"></i>${crown}${team}</span><span class="snm"><b>${esc(s.name)}</b><small>${s.level ? 'Sv ' + s.level + ' · ' : ''}${st}</small></span></div>`;
     }).join('');
     $('#oRounds').value = o.rounds; $('#oTime').value = o.turnTime; $('#oBot').value = o.bot || 'orta';
     $('#oStake').value = String(o.stake ? (o.table >= 0 ? o.table + 1 : (P.STAKES.indexOf(P.tierFor(o.stake)) + 1)) : 0);
@@ -1627,7 +1630,33 @@
     $('#lobbyNote').textContent = host ? 'Boş koltuklara bot oturur. Arkadaşların sonradan gelirse botun yerine geçer.' : 'Masa sahibinin başlatması bekleniyor…';
     const st = o.stake ? P.tierFor(o.stake, o.table) : null;
     $('#lobbyCode').dataset.table = (st ? st.name : 'Serbest masa') + (o.hazard ? ' · Hazard 101' : '');
+
+    $('#lpHost').textContent = host ? '' : 'Yalnızca masa sahibi değiştirir';
+    paintOptCtl();
   }
+  // Lobi ayarları: kısa seçimler bölmeli düğme, uzun listeler ‹ › adımlayıcı olur (asıl select gizli kalır, değişiklik onun üzerinden gider)
+  (function optCtl() {
+    const fire = (sel) => sel.dispatchEvent(new Event('change', { bubbles: true }));
+    for (const id of ['oMode', 'oBot']) {
+      const sel = $('#' + id), seg = document.createElement('div');
+      seg.className = 'seg'; seg.dataset.for = id; seg.setAttribute('role', 'radiogroup');
+      seg.innerHTML = [...sel.options].map((op) => `<button type="button" role="radio" data-v="${esc(op.value)}">${esc(op.textContent)}</button>`).join('');
+      seg.addEventListener('click', (e) => { const b = e.target.closest('button[data-v]'); if (!b || sel.disabled || $('#opts').disabled) return; e.preventDefault(); if (sel.value !== b.dataset.v) { sel.value = b.dataset.v; fire(sel); paintOptCtl(); } });
+      sel.classList.add('ctl-hid'); sel.after(seg);
+    }
+    for (const id of ['oRounds', 'oTime']) {
+      const sel = $('#' + id), st = document.createElement('div');
+      st.className = 'stepper'; st.dataset.for = id;
+      st.innerHTML = '<button type="button" data-d="-1" aria-label="Azalt">‹</button><output></output><button type="button" data-d="1" aria-label="Artır">›</button>';
+      st.addEventListener('click', (e) => { const b = e.target.closest('button[data-d]'); if (!b || $('#opts').disabled) return; e.preventDefault(); const k = sel.selectedIndex + Number(b.dataset.d); if (k < 0 || k >= sel.options.length) return; sel.selectedIndex = k; fire(sel); paintOptCtl(); });
+      sel.classList.add('ctl-hid'); sel.after(st);
+    }
+  })();
+  function paintOptCtl() {
+    for (const seg of document.querySelectorAll('#opts .seg')) { const v = $('#' + seg.dataset.for).value; for (const b of seg.children) { const on = b.dataset.v === v; b.classList.toggle('on', on); b.setAttribute('aria-checked', String(on)); } }
+    for (const st of document.querySelectorAll('#opts .stepper')) { const sel = $('#' + st.dataset.for), k = sel.selectedIndex; st.querySelector('output').textContent = sel.options[k] ? sel.options[k].textContent : ''; st.children[0].disabled = k <= 0; st.children[2].disabled = k >= sel.options.length - 1; }
+  }
+  if (window.__fx) { window.__fx.lobby = (s) => { snap = s; show('lobby'); renderLobby(); }; window.__fx.lobbyOff = () => { snap = null; show('setup'); }; }
   // Masa sahibi, masanın sınırları içinde giriş ücretini kendi seçer
   function paintFee(o) {
     const row = $('#oFeeRow');
@@ -2961,72 +2990,62 @@
   }
   for (const b of document.querySelectorAll('.sndbtn')) b.addEventListener('click', (e) => { e.stopPropagation(); toggleSound(); });
 
-  /* ---------- arka plan müziği: hicaz makamında saz + darbuka döngüsü (tarayıcıda üretilir) ---------- */
+  /* ---------- arka plan müziği: sakin, yumuşak ortam ezgisi (davul yok, kısık ses; tarayıcıda üretilir) ---------- */
   let musicOn = store.get('okey.music') !== 0;
   const music = (() => {
-    const BPM = 96, E8 = 60 / BPM / 2;                       // sekizlik süre
-    // Hicaz (Re): Re Mi♭ Fa# Sol La Si♭ Do Re
-    const HZ = [293.66, 311.13, 369.99, 392, 440, 466.16, 523.25, 587.33];
-    // 8 ölçü × 8 sekizlik; -1 = es, 10+n = bir oktav aşağı
+    const BEAT = 60 / 58;                                    // yavaş tempo: dakikada 58 vuruş
+    // Re minör pentatonik, yumuşak ve hüzünsüz: Re Fa Sol La Do Re Fa
+    const NOTE = [293.66, 349.23, 392, 440, 523.25, 587.33, 698.46];
+    // 16 vuruşluk iki cümle; -1 = es. Seyrek, uzun notalar.
     const MEL = [
-      4, 3, 2, 1, 0, -1, 0, 1,    2, 3, 4, -1, 5, 4, 3, 2,
-      4, 5, 6, 7, 6, 5, 4, 3,     2, 1, 0, -1, -1, -1, 0, -1,
-      7, -1, 6, 5, 6, -1, 5, 4,   5, 4, 3, 2, 3, -1, 4, -1,
-      2, 3, 4, 5, 4, 3, 2, 1,     0, -1, 1, 2, 1, -1, 0, -1,
+      3, -1, 4, -1,   3, 2, -1, -1,   1, -1, 2, -1,   0, -1, -1, -1,
+      3, -1, 5, -1,   4, -1, 3, -1,   2, -1, 1, -1,   2, -1, -1, -1,
     ];
-    const DRUM = ['D', 'T', '', 'T', 'D', '', 'T', 't'];     // maksum: düm tek . tek düm . tek tek
-    let bus = null, timer = 0, step = 0, next = 0, drone = null, noise = null;
+    // her dört vuruşta değişen yumuşak akor tabanı (Dm, B♭, F, C, Dm, Gm, B♭, A)
+    const PADS = [[146.83, 220, 349.23], [116.54, 233.08, 293.66], [174.61, 261.63, 349.23], [130.81, 196, 329.63],
+                  [146.83, 220, 349.23], [196, 233.08, 293.66], [116.54, 233.08, 349.23], [110, 220, 277.18]];
+    let bus = null, timer = 0, step = 0, next = 0;
     const ensure = () => {
       if (!audio) return false;
       if (!bus) {
         bus = audio.createGain(); bus.gain.value = 0;
-        const lp = audio.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 3800;
-        bus.connect(lp).connect(audio.destination);
-        const len = audio.sampleRate * 0.3; noise = audio.createBuffer(1, len, audio.sampleRate);
-        const d = noise.getChannelData(0); for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+        const lp = audio.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 1700; lp.Q.value = 0.3;
+        // yumuşak yankı: kısa gecikme, düşük geri besleme
+        const dl = audio.createDelay(1), fb = audio.createGain(), wet = audio.createGain();
+        dl.delayTime.value = BEAT * 0.75; fb.gain.value = 0.28; wet.gain.value = 0.35;
+        bus.connect(lp); lp.connect(audio.destination);
+        lp.connect(dl); dl.connect(fb).connect(dl); dl.connect(wet).connect(audio.destination);
       }
       return true;
     };
-    function pluck(fr, t, len, vol) {                         // saz benzeri tel: testere + hızlı kapanan filtre
-      const o = audio.createOscillator(), f = audio.createBiquadFilter(), g = audio.createGain();
-      o.type = 'sawtooth'; o.frequency.setValueAtTime(fr * 1.004, t); o.frequency.exponentialRampToValueAtTime(fr, t + 0.06);
-      f.type = 'lowpass'; f.Q.value = 6; f.frequency.setValueAtTime(fr * 9, t); f.frequency.exponentialRampToValueAtTime(fr * 1.6, t + len);
-      g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.008); g.gain.exponentialRampToValueAtTime(0.0001, t + len);
-      o.connect(f).connect(g).connect(bus); o.start(t); o.stop(t + len + 0.03);
-    }
-    function drum(kind, t) {
-      if (kind === 'D') {                                     // düm: tok bas
+    function bell(fr, t, len, vol) {                         // müzik kutusu gibi yumuşak tını: sinüs + hafif üst ses
+      for (const [mul, v] of [[1, vol], [2, vol * 0.12]]) {
         const o = audio.createOscillator(), g = audio.createGain();
-        o.type = 'sine'; o.frequency.setValueAtTime(115, t); o.frequency.exponentialRampToValueAtTime(52, t + 0.2);
-        g.gain.setValueAtTime(0.55, t); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.26);
-        o.connect(g).connect(bus); o.start(t); o.stop(t + 0.28);
+        o.type = 'sine'; o.frequency.value = fr * mul;
+        g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(v, t + 0.06);
+        g.gain.exponentialRampToValueAtTime(0.0001, t + len);
+        o.connect(g).connect(bus); o.start(t); o.stop(t + len + 0.05);
       }
-      const s = audio.createBufferSource(), f = audio.createBiquadFilter(), g = audio.createGain();
-      s.buffer = noise; f.type = kind === 'D' ? 'lowpass' : 'bandpass'; f.frequency.value = kind === 'D' ? 600 : 3200; f.Q.value = 1.2;
-      const v = kind === 'T' ? 0.32 : kind === 't' ? 0.16 : 0.12, l = kind === 'D' ? 0.09 : 0.06;
-      g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(0.0001, t + l);
-      s.connect(f).connect(g).connect(bus); s.start(t); s.stop(t + l + 0.02);
     }
-    function startDrone(t) {                                  // alttan Re–La dem sesi
-      drone = [146.83, 220].map((fr, i) => {
+    function pad(chord, t, len) {                            // yavaşça açılıp kapanan sıcak akor
+      for (const fr of chord) {
         const o = audio.createOscillator(), g = audio.createGain();
-        o.type = i ? 'triangle' : 'sine'; o.frequency.value = fr;
-        g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(i ? 0.05 : 0.09, t + 2);
-        o.connect(g).connect(bus); o.start(t); return o;
-      });
+        o.type = 'triangle'; o.frequency.value = fr; o.detune.value = (Math.random() - 0.5) * 6;
+        g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.045, t + len * 0.4);
+        g.gain.linearRampToValueAtTime(0.0001, t + len * 1.05);
+        o.connect(g).connect(bus); o.start(t); o.stop(t + len * 1.1);
+      }
     }
     function tick() {
-      while (next < audio.currentTime + 0.25) {
-        const i = step % MEL.length, n = MEL[i], round = Math.floor(step / MEL.length);
+      while (next < audio.currentTime + 0.4) {
+        const i = step % MEL.length;
+        if (i % 4 === 0) pad(PADS[(i / 4) % PADS.length], next, BEAT * 4);
+        const n = MEL[i];
         if (n >= 0) {
-          const fr = HZ[n] * (round % 2 && i >= 32 ? 2 : 1);  // her ikinci turda nakarat bir oktav yukarı
-          const long = MEL[(i + 1) % MEL.length] < 0;
-          pluck(fr, next, long ? E8 * 2.2 : E8 * 1.3, 0.16);
-          if (i % 8 === 0) pluck(fr / 2, next, E8 * 2, 0.07);
+          let rest = 1; while (rest < 4 && MEL[(i + rest) % MEL.length] < 0) rest++;
+          bell(NOTE[n], next, Math.min(BEAT * rest * 1.4, 3.2), 0.18);
         }
-        const d = DRUM[step % 8];
-        if (d) drum(d, next);
-        step++; next += E8 * (step % 2 ? 1.04 : 0.96);        // hafif sallantı (swing)
+        step++; next += BEAT;
       }
     }
     return {
@@ -3034,16 +3053,15 @@
         if (timer || !ensure()) return;
         audio.resume && audio.resume();
         const t = audio.currentTime + 0.05;
-        bus.gain.cancelScheduledValues(t); bus.gain.setValueAtTime(bus.gain.value || 0.0001, t); bus.gain.linearRampToValueAtTime(0.22, t + 1.5);
-        step = 0; next = t + 0.1; startDrone(t);
-        timer = setInterval(tick, 90); tick();
+        bus.gain.cancelScheduledValues(t); bus.gain.setValueAtTime(bus.gain.value || 0.0001, t); bus.gain.linearRampToValueAtTime(0.07, t + 3);
+        step = 0; next = t + 0.2;
+        timer = setInterval(tick, 150); tick();
       },
       stop() {
         if (!timer) return;
         clearInterval(timer); timer = 0;
         const t = audio.currentTime;
-        bus.gain.cancelScheduledValues(t); bus.gain.setValueAtTime(bus.gain.value, t); bus.gain.linearRampToValueAtTime(0, t + 0.4);
-        if (drone) { for (const o of drone) try { o.stop(t + 0.45); } catch {} drone = null; }
+        bus.gain.cancelScheduledValues(t); bus.gain.setValueAtTime(bus.gain.value, t); bus.gain.linearRampToValueAtTime(0, t + 0.6);
       },
       get playing() { return !!timer; },
     };
