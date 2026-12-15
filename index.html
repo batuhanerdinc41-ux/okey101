@@ -18,7 +18,19 @@
 </head>
 <body class="playing">
 <!--APP-->
+<script>/* iPhone (web): sahne ilk karede yatay çizilir; telefon dik tutuluyorsa 90° döner */(function () {
+  var u = navigator.userAgent, d = document.documentElement;
+  if (window.Capacitor || !(/iPhone|iPad|iPod/.test(u) || (/Macintosh/.test(u) && navigator.maxTouchPoints > 1))) return;
+  d.classList.add('ios');
+  var w = window.innerWidth, h = window.innerHeight, PW = Math.max(w, h), PH = Math.min(w, h);
+  if (h > w) document.body.classList.add('rot');
+  var Z = PH < 360 ? PH / 360 : PH > 440 ? PH / 440 : 1;
+  Z = Math.max(0.6, Math.round(Math.min(Z, PW / 680, 1.7) * 1000) / 1000);
+  d.style.setProperty('--Z', Z); d.style.setProperty('--Hp', PH + 'px');
+  d.style.setProperty('--W', Math.round(PW / Z) + 'px'); d.style.setProperty('--H', Math.round(PH / Z) + 'px');
+})();</script>
 <div id="stage">
+<div id="a2hsTip" role="note" hidden><span>Tam ekran için Safari'de <b>Paylaş</b> ⎙ → <b>Ana Ekrana Ekle</b></span><button id="a2hsX" type="button" aria-label="Kapat">✕</button></div>
 <div id="splash" role="img" aria-label="ALAZ 101 Okey açılıyor">
   <div class="splash-mark"><img id="splashLogo" alt="" draggable="false"><span class="shine" aria-hidden="true"></span></div>
   <div class="splash-by">Yapımcı: Batuhan ERDİNÇ</div>

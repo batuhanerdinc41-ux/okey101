@@ -2947,8 +2947,14 @@
   prof = P.normalize(store.get('okey.profile'));
   $('#online').hidden = OFFLINE;
   $('#offlineNote').hidden = !OFFLINE;
-  const ios = /iphone|ipad/i.test(navigator.userAgent);
-  $('#a2hs').hidden = OFFLINE || !ios || navigator.standalone;
+  const ios = /iphone|ipad|ipod/i.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+  const homeApp = !!navigator.standalone || matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches;
+  $('#a2hs').hidden = OFFLINE || !ios || homeApp;
+  // iPhone Safari: tam ekran (adres çubuğu olmadan) için Ana Ekrana Ekle ipucu; kapatılınca bir daha gösterilmez
+  if (ios && !homeApp && !NATIVE && !OFFLINE && !store.get('okey.a2hsTip')) {
+    setTimeout(() => { $('#a2hsTip').hidden = false; }, 2500);
+    $('#a2hsX').onclick = () => { $('#a2hsTip').hidden = true; store.set('okey.a2hsTip', 1); };
+  }
   layout();
   if (!prof) { store.del('okey.session'); show('login'); }
   else {

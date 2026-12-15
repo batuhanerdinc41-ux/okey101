@@ -1892,3 +1892,11 @@ body.playing.rot #stage { transform-origin: 0 0; transform: translateX(var(--Hp,
 .compact #sheet.ressheet .hand { --tw: 11px; }
 #sheet.ressheet .reward { flex-direction: row; flex-wrap: wrap; justify-content: center; gap: 4px 16px; padding: 5px 10px; margin: 0; }
 #sheet.ressheet .reward .rw { padding: 3px 10px; gap: 10px; font-size: 13px; }
+
+/* v36: iPhone web: Ana Ekrana Ekle ipucu (sahnenin altında, ortada) */
+#a2hsTip { position: absolute; z-index: 60; left: 50%; bottom: max(8px, var(--sab, 0px)); transform: translateX(-50%);
+  display: flex; align-items: center; gap: 10px; max-width: calc(100% - 24px); padding: 7px 8px 7px 14px; border-radius: 12px;
+  background: var(--panel-solid); border: 1px solid var(--line-hi); box-shadow: 0 10px 24px rgba(0,0,0,.45); font-size: 13px; color: var(--ink, #fff); white-space: nowrap; }
+#a2hsTip[hidden] { display: none; }
+#a2hsTip b { color: var(--gold); }
+#a2hsTip button { width: 26px; height: 26px; border-radius: 8px; border: 0; background: rgba(255,255,255,.08); color: inherit; font-size: 13px; padding: 0; }

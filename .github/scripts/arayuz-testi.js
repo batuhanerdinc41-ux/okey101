@@ -55,6 +55,12 @@ const GAME = ['header .hbtns', '#ticker', '#pTop', '#roundInfo', '#pLeft', '#pRi
     });
     await sleep(800);
     await shot('01-menu');
+    if (ios) {
+      rep.ilkKare = await ev(page, () => ({ ios: document.documentElement.classList.contains('ios'), rot: document.body.classList.contains('rot') }));
+      await ev(page, () => { document.querySelector('#a2hsTip').hidden = false; });
+      await shot('01b-ipucu');
+      await ev(page, () => { document.querySelector('#a2hsTip').hidden = true; });
+    }
     rep.menuScroll = await ev(page, () => { const m = document.querySelector('#menu'); return [m.scrollHeight, m.clientHeight, document.scrollingElement.scrollHeight, innerHeight]; });
     await ev(page, () => document.querySelector('#setBtn').click());
     await shot('02-ayarlar');
