@@ -111,9 +111,12 @@ const GAME = ['header .hbtns', '#ticker', '#pTop', '#roundInfo', '#pLeft', '#pRi
         for (let i = 0; i < 60 && q('#game').hidden; i++) await sl(150);
       });
     }
-    await sleep(1600);
+    await sleep(250); await page.screenshot({ path: `${OUT}/${name}-08a-dagitim.png` });
+    await sleep(400); await page.screenshot({ path: `${OUT}/${name}-08b-dagitim.png` });
+    await sleep(950);
     await ev(page, () => { const q = (s) => document.querySelector(s); if (!q('#overlay').hidden) { const b = q('#sheet .buttons button'); b && b.click(); } });
     await shot('08-oyun-basi');
+    rep.dagitim = await ev(page, () => ({ kalanUcan: document.querySelectorAll('.dealfly').length, gizliTas: [...document.querySelectorAll('#rack .tile')].filter((t) => getComputedStyle(t).opacity !== '1').length, tas: document.querySelectorAll('#rack .tile').length }));
     rep.oyunBasi = await overlaps(page, GAME);
     rep.rot = await ev(page, () => document.body.classList.contains('rot'));
     // dokunma: ıstakadaki bir taşın ekrandaki ortasına dokun, seçilmeli; sonra boş bir yuvaya sürükle, yer değiştirmeli

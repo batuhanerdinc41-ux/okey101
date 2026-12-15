@@ -438,6 +438,7 @@
 
     if (drag) pendingRender = true;
     else { try { renderGame(); } catch (err) { console.error('render', err); } }
+    if (dealPending && !drag) startDeal();
     for (const ev of newGifts) setTimeout(() => { try { flyGift(ev); } catch (err) { flying.delete(ev.n); console.error('gift', err); } }, 30);
 
     const rk = `${s.code}:${s.round}:${s.status}`;
@@ -454,13 +455,90 @@
     }
   }
 
+  /* ---------- dağıtım efekti: taşlar desteden ıstakalara uçar ---------- */
+  let dealPending = false, dealAnims = [], dealTimers = [];
+  function stopDeal() {
+    dealAnims.forEach((a) => { try { a.cancel(); } catch {} });
+    dealTimers.forEach(clearTimeout);
+    dealAnims = []; dealTimers = [];
+    document.querySelectorAll('.dealfly').forEach((x) => x.remove());
+    const r = $('#rack'); if (r) r.classList.remove('dealing');
+  }
+  function startDeal() {
+    dealPending = false;
+    stopDeal();
+    const calm = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const rk = $('#rack');
+    if (calm || !rk || !rk.animate) return;
+    rk.classList.add('dealing');
+    // yerleşim (ölçek, döndürme) otursun diye bir kare bekle
+    dealTimers.push(setTimeout(() => requestAnimationFrame(dealFx), 60));
+  }
+  function dealFx() {
+    const rk = $('#rack'), deck = $('#deck'), stage = $('#stage');
+    const tiles = [...document.querySelectorAll('#rack .tile')];
+    if (!rk || !deck || !stage || !tiles.length || $('#game').hidden) { stopDeal(); return; }
+    const z = STAGE_Z || 1, rot = document.body.classList.contains('rot');
+    const rd = deck.getBoundingClientRect();
+    if (!rd.width) { stopDeal(); return; }
+    const [dx, dy] = toLocal(rd.left + rd.width / 2, rd.top + rd.height / 2);
+    const step = lowGfx ? 24 : 40, dur = lowGfx ? 320 : 480, lead = 80;
+    const ease = 'cubic-bezier(.2,.75,.25,1)';
+    const fly = (cls, w, x, y, delay, d, endScale, fade, tilt) => {
+      const el = document.createElement('span');
+      el.className = `tile back dealfly ${cls}`;
+      el.style.setProperty('--tw', w.toFixed(2) + 'px');
+      stage.appendChild(el);
+      const h = w * 1.36, sx = dx - w / 2, sy = dy - h / 2, ex = x - w / 2, ey = y - h / 2;
+      const a = el.animate([
+        { transform: `translate(${sx}px,${sy}px) rotate(${tilt}deg) scale(.55)`, opacity: 0 },
+        { transform: `translate(${sx + (ex - sx) * 0.12}px,${sy + (ey - sy) * 0.12 - 10}px) rotate(${tilt * 0.6}deg) scale(.9)`, opacity: 1, offset: 0.18 },
+        { transform: `translate(${ex}px,${ey}px) rotate(0deg) scale(${endScale})`, opacity: fade ? 0 : 1 },
+      ], { duration: d, delay, easing: ease, fill: 'both' });
+      a.onfinish = () => el.remove();
+      dealAnims.push(a);
+    };
+    const w0 = (rot ? tiles[0].getBoundingClientRect().height : tiles[0].getBoundingClientRect().width) / z;
+    // rakiplere de taş gider (yalnız tam grafikte)
+    if (!lowGfx) {
+      const opps = [...document.querySelectorAll('.player .minirack')];
+      opps.forEach((m, k) => {
+        const r = m.getBoundingClientRect();
+        if (!r.width) return;
+        const [x, y] = toLocal(r.left + r.width / 2, r.top + r.height / 2);
+        for (let j = 0; j < 5; j++) fly('opp', w0 * 0.62, x, y, lead + (j * 4 + k + 1) * step * 1.1, dur * 0.85, 0.45, true, k % 2 ? 10 : -10);
+      });
+    }
+    tiles.forEach((t, i) => {
+      const r = t.getBoundingClientRect();
+      const [x, y] = toLocal(r.left + r.width / 2, r.top + r.height / 2);
+      const w = (rot ? r.height : r.width) / z;
+      const delay = lead + i * step;
+      fly('mine', w, x, y, delay, dur, 1, false, i % 2 ? -9 : 9);
+      // taş yerine oturunca yüzü dönerek açılır
+      dealAnims.push(t.animate([
+        { opacity: 0, transform: 'scaleX(.08)' },
+        { opacity: 1, transform: 'scaleX(1.06)', offset: 0.7 },
+        { opacity: 1, transform: 'none' },
+      ], { duration: 200, delay: delay + dur - 30, easing: 'ease-out', fill: 'backwards' }));
+      if (i % 4 === 0) dealTimers.push(setTimeout(clack, delay + dur - 40));
+    });
+    rk.classList.remove('dealing');
+    deck.classList.add('dealing');
+    const total = lead + tiles.length * step + dur + 200;
+    dealTimers.push(setTimeout(() => { deck.classList.remove('dealing'); dealAnims = []; }, total));
+  }
+
   /* ---------- ıstaka ---------- */
   function newRack(key) {
+    stopDeal();
     rackKey = key;
     selected = fresh = wantSlot = null;
     const hand = snap.game.hand;
     const saved = store.get('okey.rack');
     if (saved && saved.key === key && saved.rack.some((x) => hand.includes(x))) { rack = saved.rack; return; }
+    const g0 = snap.game;
+    dealPending = snap.status === 'playing' && !g0.melds.length && g0.discards.every((d) => d.top === null);
     const okey = snap.game.okey;
     const sorted = hand.slice().sort((a, b) => {
       const x = E.ident(a, okey), y = E.ident(b, okey);
