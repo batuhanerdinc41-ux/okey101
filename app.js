@@ -401,6 +401,7 @@
 
   /* ---------- yeni durum ---------- */
   function update(s) {
+    const pg = snap && snap.game, pre = rackRects();
     snap = s;
     syncChat(s.chat || []);
     if (economy(s)) return;
@@ -412,9 +413,12 @@
     syncRack();
     turnEnds = s.timeLeft ? Date.now() + s.timeLeft : 0;
 
-    const newGifts = [];
+    const newGifts = [], opens = [], discSeats = [];
+    const live = (ev, ms) => !ev.at || Date.now() - ev.at < ms;
     for (const ev of s.events) {
       if (ev.n <= lastEvent) continue;
+      if (ev.act === 'open' && live(ev, 5000) && !calmFx()) { opens.push(ev); lastEvent = ev.n; continue; }
+      if (ev.kind === 'discard' && live(ev, 4000)) discSeats.push(ev.seat);
       if (ev.kind === 'react') {
         bubbles[ev.seat] = { text: ev.text, emoji: true, until: Date.now() + 2500 };
         setTimeout(() => snap && snap.game && renderPlayers(), 2600);
@@ -433,12 +437,19 @@
       lastEvent = ev.n;
     }
     const turnKey = `${s.round}:${g.turnNo}`;
-    if (turnKey !== lastTurn && g.turn === g.me && g.phase === 'playing') ping();
+    if (turnKey !== lastTurn && g.turn === g.me && g.phase === 'playing') {
+      turnSound();
+      const rr = $('#rack');
+      if (rr) { rr.classList.remove('myturn'); void rr.offsetWidth; rr.classList.add('myturn'); setTimeout(() => rr.classList.remove('myturn'), 1400); }
+    }
     lastTurn = turnKey;
 
     if (drag) pendingRender = true;
     else { try { renderGame(); } catch (err) { console.error('render', err); } }
     if (dealPending && !drag) startDeal();
+    if (!drag) { try { afterFx(pg, pre, s, opens, discSeats); } catch (err) { console.error('fx', err); } }
+    else { seedMelds(g); opens.forEach((ev) => toast(ev.text)); }
+    if (s.status === 'playing') prevTotals = s.totals.slice();
     for (const ev of newGifts) setTimeout(() => { try { flyGift(ev); } catch (err) { flying.delete(ev.n); console.error('gift', err); } }, 30);
 
     const rk = `${s.code}:${s.round}:${s.status}`;
@@ -451,6 +462,7 @@
       shownResult = rk; settleRound();
       const fin = s.status === 'matchEnd';
       if (fin) { try { celebrate(s); } catch (err) { console.error('fx', err); } }
+      else { try { roundEndFx(s); } catch (err) { console.error('fx', err); } }
       setTimeout(showResult, fin ? 4300 : 600);
     }
   }
@@ -527,7 +539,284 @@
     deck.classList.add('dealing');
     const total = lead + tiles.length * step + dur + 200;
     dealTimers.push(setTimeout(() => { deck.classList.remove('dealing'); dealAnims = []; }, total));
+    // elimdeki okeyler dağıtım bitince parlar
+    tiles.filter((t) => t.classList.contains('wild')).forEach((t, i) => sparkle(t, total + i * 250));
   }
+
+  /* ---------- oyun hissi: açma, çekme, atma, okey parıltısı, süre uyarısı ---------- */
+  const calmFx = () => !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
+  function buzz(p) { if (navigator.vibrate) try { navigator.vibrate(p); } catch {} }
+  // Tek ton, yumuşak zarfla
+  function tone(fr, at, len, vol, type = 'sine', to = 0) {
+    if (!audio || !soundOn) return;
+    try {
+      const t = audio.currentTime + at, o = audio.createOscillator(), gn = audio.createGain();
+      o.type = type; o.frequency.setValueAtTime(fr, t);
+      if (to) o.frequency.exponentialRampToValueAtTime(to, t + len);
+      gn.gain.setValueAtTime(0.0001, t);
+      gn.gain.exponentialRampToValueAtTime(vol, t + 0.012);
+      gn.gain.exponentialRampToValueAtTime(0.0001, t + len);
+      o.connect(gn).connect(audio.destination); o.start(t); o.stop(t + len + 0.03);
+    } catch {}
+  }
+  // Sıra sana geldi: iki notalı yumuşak çağrı
+  function turnSound() { buzz(50); tone(659, 0, 0.22, 0.07, 'triangle'); tone(988, 0.11, 0.34, 0.07, 'triangle'); }
+  // Süre azalıyor: saat tiki, son saniyelerde daha sert
+  function tickSound(hard) { tone(hard ? 1180 : 880, 0, hard ? 0.09 : 0.05, hard ? 0.08 : 0.04, 'square'); }
+  function openTune(big) {
+    [523, 659, 784].concat(big ? [1047] : []).forEach((f, i) => tone(f, i * 0.09, 0.36, 0.06, 'triangle'));
+    if (big) tone(1568, 0.42, 0.6, 0.035);
+  }
+  function sparkleSound() { [1568, 2093, 2637, 3136].forEach((f, i) => tone(f, i * 0.055, 0.28, 0.03)); }
+  function drawSound() { tone(520, 0, 0.06, 0.05, 'triangle', 330); }
+
+  const ZONE_OF_K = ['zM', 'zR', 'zT', 'zL'], PILE_OF_K = ['#dMe', '#dRight', '#dTop', '#dLeft'];
+  const relK = (seat) => (seat - snap.game.me + 4) % 4;
+  const centerOf = (el) => { const r = el.getBoundingClientRect(); return r.width ? toLocal(r.left + r.width / 2, r.top + r.height / 2) : null; };
+  const widthOf = (el) => { const r = el.getBoundingClientRect(); return (document.body.classList.contains('rot') ? r.height : r.width) / (STAGE_Z || 1); };
+
+  let meldSeen = new Map(), fxRound = '', prevTotals = null;
+  function seedMelds(g) { meldSeen = new Map(g.melds.map((m) => [m.id, m.tiles.map((x) => x.id)])); }
+  // Çizimden önce ıstakadaki taşların ekran yerleri (atılan taş oradan kayar)
+  function rackRects() {
+    const out = new Map();
+    if (!snap || !snap.game || $('#game').hidden) return out;
+    document.querySelectorAll('#rack .tile[data-id]').forEach((t) => {
+      const c = centerOf(t); if (c) out.set(Number(t.dataset.id), { c, w: widthOf(t) });
+    });
+    return out;
+  }
+
+  // Taşı bir noktadan hedef taşın yerine uçurur; hedef taş yerine oturunca belirir
+  function flyTo(src, target, { back = false, dur = 320, flip = false } = {}) {
+    const stage = $('#stage'), to = centerOf(target);
+    if (!stage || !to || !src || !target.animate) return 0;
+    const w = widthOf(target), h = w * 1.36;
+    const el = back ? document.createElement('span') : target.cloneNode(true);
+    el.className = back ? 'tile back dealfly' : `${target.className} dealfly`;
+    el.removeAttribute('data-drag'); el.removeAttribute('data-id');
+    el.style.setProperty('--tw', w.toFixed(2) + 'px');
+    el.style.width = w + 'px'; el.style.height = h + 'px';
+    stage.appendChild(el);
+    const [sx, sy] = src.c, sc = src.w ? Math.max(0.4, Math.min(1.6, src.w / w)) : 0.6;
+    const a = el.animate([
+      { transform: `translate(${sx - w / 2}px,${sy - h / 2}px) scale(${sc})`, opacity: 0.4 },
+      { transform: `translate(${(sx + to[0]) / 2 - w / 2}px,${Math.min(sy, to[1]) - h / 2 - 18}px) scale(1.12)`, opacity: 1, offset: 0.5 },
+      { transform: `translate(${to[0] - w / 2}px,${to[1] - h / 2}px) scale(1)`, opacity: 1 },
+    ], { duration: dur, easing: 'cubic-bezier(.25,.7,.3,1)', fill: 'both' });
+    a.onfinish = () => el.remove();
+    a.oncancel = () => el.remove();
+    target.animate(flip
+      ? [{ opacity: 0, transform: 'scaleX(.08)' }, { opacity: 1, transform: 'scaleX(1.06)', offset: 0.7 }, { opacity: 1, transform: 'none' }]
+      : [{ opacity: 0 }, { opacity: 1 }], { duration: flip ? 200 : 60, delay: dur - 30, fill: 'backwards' });
+    return dur;
+  }
+
+  // Okey taşının etrafında yıldızlar patlar
+  function sparkle(target, delay = 0) {
+    const stage = $('#stage'), c = target && centerOf(target);
+    if (!stage || !c) return;
+    setTimeout(() => {
+      if (!target.isConnected) return;
+      target.classList.add('okeyshine');
+      setTimeout(() => target.classList.remove('okeyshine'), 1600);
+      sparkleSound();
+      const n = lowGfx ? 5 : 10, w = widthOf(target);
+      for (let i = 0; i < n; i++) {
+        const s = document.createElement('span');
+        s.className = 'spark'; s.textContent = '✦';
+        stage.appendChild(s);
+        const an = (i / n) * Math.PI * 2 + Math.random() * 0.4, r = w * (0.9 + Math.random() * 0.7);
+        const a = s.animate([
+          { transform: `translate(${c[0]}px,${c[1]}px) translate(-50%,-50%) scale(.2)`, opacity: 0 },
+          { transform: `translate(${c[0] + Math.cos(an) * r * 0.6}px,${c[1] + Math.sin(an) * r * 0.6}px) translate(-50%,-50%) scale(1.1)`, opacity: 1, offset: 0.35 },
+          { transform: `translate(${c[0] + Math.cos(an) * r}px,${c[1] + Math.sin(an) * r}px) translate(-50%,-50%) scale(.3) rotate(90deg)`, opacity: 0 },
+        ], { duration: 800 + Math.random() * 300, easing: 'ease-out' });
+        a.onfinish = () => s.remove();
+      }
+    }, delay);
+  }
+
+  // Yere açma: o oyuncunun alanında altın bir pano, puan sayarak yükselir
+  function openFx(ev) {
+    const g = snap.game, stage = $('#stage');
+    const zone = document.querySelector(`#melds .zone.${ZONE_OF_K[relK(ev.seat)]}`);
+    const c = (zone && centerOf(zone)) || centerOf($('#melds'));
+    if (!stage || !c) return;
+    const mine = ev.seat === g.me, pairs = ev.how === 'pairs', v = Number(ev.value) || 0;
+    const tier = pairs ? (v >= 7 ? 3 : v >= 6 ? 2 : 1) : (v >= 150 ? 3 : v >= 125 ? 2 : 1);
+    const word = tier === 3 ? 'Efsane açılış!' : tier === 2 ? 'Harika açılış!' : 'Yere açtı!';
+    const who = snap.seats[ev.seat] ? snap.seats[ev.seat].name : '';
+    document.querySelectorAll('.openfx').forEach((x) => x.remove());
+    const el = document.createElement('div');
+    el.className = `openfx t${tier}${mine ? ' mine' : ''}`;
+    el.style.left = c[0] + 'px'; el.style.top = c[1] + 'px';
+    el.innerHTML = `<small>${esc(mine ? 'Sen' : who)}</small><b>${word}</b><span class="ofv"><em>0</em>${pairs ? ' çift' : ' puan'}</span>`;
+    stage.appendChild(el);
+    const num = el.querySelector('em');
+    const t0 = performance.now(), ms = pairs ? 500 : 900;
+    const step = (now) => {
+      const k = Math.min(1, (now - t0) / ms);
+      num.textContent = String(Math.round(v * (1 - Math.pow(1 - k, 3))));
+      if (k < 1 && el.isConnected) requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
+    setTimeout(() => el.classList.add('out'), 2300);
+    setTimeout(() => el.remove(), 2800);
+    openTune(tier >= 2 || mine);
+    if (mine) buzz([30, 40, 70]);
+    if (!lowGfx) burstAt(c, tier === 3 ? 26 : 16);
+  }
+  // Küçük altın parçacık patlaması (DOM ile, kısa ömürlü)
+  function burstAt(c, n) {
+    const stage = $('#stage');
+    for (let i = 0; i < n; i++) {
+      const s = document.createElement('i');
+      s.className = 'goldbit';
+      s.style.background = ['#ffd36b', '#fff2b8', '#f0a63c', '#ffffff'][i % 4];
+      stage.appendChild(s);
+      const an = Math.random() * Math.PI * 2, r = 40 + Math.random() * 90;
+      const a = s.animate([
+        { transform: `translate(${c[0]}px,${c[1]}px) scale(1)`, opacity: 1 },
+        { transform: `translate(${c[0] + Math.cos(an) * r}px,${c[1] + Math.sin(an) * r + 30}px) scale(.4) rotate(${(Math.random() * 360) | 0}deg)`, opacity: 0 },
+      ], { duration: 700 + Math.random() * 500, easing: 'cubic-bezier(.15,.7,.4,1)' });
+      a.onfinish = () => s.remove();
+    }
+  }
+
+  // Durumdaki değişikliklere göre efektler (çizimden sonra çağrılır)
+  function afterFx(pg, pre, s, opens, discSeats) {
+    const g = s.game, rk = `${s.code}:${s.round}:${g.me}`;
+    if (!pg || rk !== fxRound || dealPending || $('#game').hidden) { fxRound = rk; seedMelds(g); opens.forEach((ev) => toast(ev.text)); return; }
+    if (calmFx()) { seedMelds(g); opens.forEach((ev) => toast(ev.text)); return; }
+    // yere inen ve işlenen taşlar
+    const seen = meldSeen;
+    seedMelds(g);
+    const openSeats = new Set(opens.map((e) => e.seat));
+    for (const m of g.melds) {
+      const old = seen.get(m.id);
+      const el = document.querySelector(`#melds .meld[data-meld="${m.id}"]`);
+      if (!el || (old && old.length >= m.tiles.length)) continue;
+      const kids = [...el.children].filter((_, i) => m.tiles[i] && (!old || !old.includes(m.tiles[i].id)));
+      const big = openSeats.has(m.owner);
+      kids.forEach((t, i) => t.animate([
+        { transform: 'translateY(-22px) scale(1.25)', opacity: 0 },
+        { transform: 'translateY(3px) scale(.95)', opacity: 1, offset: 0.6 },
+        { transform: 'none', opacity: 1 },
+      ], { duration: 420, delay: (big ? 90 : 0) + i * (big ? 45 : 70), easing: 'cubic-bezier(.2,.8,.3,1)', fill: 'backwards' }));
+      el.classList.remove('meldglow', 'meldglow2'); void el.offsetWidth;
+      el.classList.add(big ? 'meldglow' : 'meldglow2');
+      setTimeout(() => el.classList.remove('meldglow', 'meldglow2'), 1500);
+      if (!big && old && m.owner !== g.me && kids.length) chime();
+    }
+    opens.forEach((ev) => openFx(ev));
+    // benim çektiğim taş: desteden ya da yandan ıstakama uçar
+    if (pg.hand && g.hand.length === pg.hand.length + 1) {
+      const id = g.hand.find((x) => !pg.hand.includes(x));
+      const t = id !== undefined && document.querySelector(`#rack .tile[data-id="${id}"]`);
+      if (t) {
+        const fromDeck = g.deckCount < pg.deckCount;
+        const srcEl = fromDeck ? $('#deck .tile') || $('#deck') : $('#dLeft');
+        const src = srcEl && centerOf(srcEl) ? { c: centerOf(srcEl), w: widthOf(srcEl) } : null;
+        const d = src ? flyTo(src, t, { back: fromDeck, flip: fromDeck, dur: lowGfx ? 240 : 340 }) : 0;
+        setTimeout(drawSound, Math.max(0, d - 40));
+        buzz(12);
+        if (E.isWild(id, g.okey)) sparkle(t, d + 120);
+      }
+    }
+    // atılan taşlar: benimki ıstakadan, rakibinki oyuncunun yerinden kayar
+    for (const seat of discSeats) {
+      const top = g.discards[seat] && g.discards[seat].top;
+      if (top === null || top === undefined) continue;
+      const pile = $(PILE_OF_K[relK(seat)]), t = pile && pile.querySelector('.tile');
+      if (!t) continue;
+      let src = seat === g.me ? pre.get(top) : null;
+      if (!src) {
+        const pl = plateEl(seat); const c = pl && centerOf(pl);
+        if (c) src = { c, w: widthOf(t) * 0.6 };
+      }
+      if (src) flyTo(src, t, { dur: lowGfx ? 200 : 280 });
+      if (seat === g.me) buzz(15);
+    }
+  }
+
+  // El sonu: düşen konfeti
+  function confetti(ms = 2600) {
+    const cv = $('#fx');
+    if (!cv || calmFx()) return;
+    const W = Math.max(200, $('#stage').clientWidth), H = Math.max(120, $('#stage').clientHeight);
+    cv.width = W; cv.height = H; cv.hidden = false;
+    const ctx = cv.getContext('2d'), cols = ['#ffd36b', '#ff6b5b', '#4fd1a1', '#6fb7ff', '#ff9bd5', '#ffffff'];
+    const parts = Array.from({ length: lowGfx ? 50 : 120 }, () => ({
+      x: Math.random() * W, y: -20 - Math.random() * H * 0.6, vx: -1 + Math.random() * 2, vy: 1.5 + Math.random() * 2.5,
+      r: Math.random() * 6.28, vr: -0.2 + Math.random() * 0.4, w: 5 + Math.random() * 5, h: 3 + Math.random() * 4, col: cols[(Math.random() * cols.length) | 0],
+    }));
+    const t0 = performance.now();
+    cancelAnimationFrame(fxRaf);
+    const frame = (now) => {
+      const el = now - t0;
+      ctx.clearRect(0, 0, W, H);
+      for (const p of parts) {
+        p.x += p.vx + Math.sin((el + p.r * 300) / 300) * 0.6; p.y += p.vy; p.r += p.vr;
+        ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.r); ctx.fillStyle = p.col;
+        ctx.globalAlpha = el > ms ? Math.max(0, 1 - (el - ms) / 600) : 1;
+        ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h * Math.abs(Math.cos(p.r)));
+        ctx.restore();
+      }
+      if (el < ms + 600) fxRaf = requestAnimationFrame(frame);
+      else { cv.hidden = true; ctx.clearRect(0, 0, W, H); }
+    };
+    fxRaf = requestAnimationFrame(frame);
+  }
+  function roundEndFx(s) {
+    const r = s.game && s.game.result;
+    if (!r || r.winner === null || r.winner === undefined) return;
+    confetti();
+    if (r.winner === s.game.me) { openTune(true); buzz([40, 40, 90]); } else chime();
+  }
+
+  // Seviye atlama kutlaması: ışınlı rozet, büyük sayı, unvan
+  function levelFx(lv) {
+    const stage = $('#stage');
+    if (!stage || !lv) return;
+    document.querySelectorAll('.lvlfx').forEach((x) => x.remove());
+    const el = document.createElement('div');
+    el.className = 'lvlfx';
+    el.innerHTML = `<i class="lv-rays" aria-hidden="true"></i><div class="lv-card"><small>Seviye atladın</small><b>${lv}</b><span>${esc(P.titleOf(lv))}</span></div>`;
+    stage.appendChild(el);
+    openTune(true); buzz([30, 30, 30, 30, 80]);
+    if (!lowGfx && !calmFx()) {
+      const r = stage.getBoundingClientRect(), c = toLocal(r.left + r.width / 2, r.top + r.height / 2);
+      if (c) setTimeout(() => burstAt([c[0], c[1] * 0.84], 28), 250);
+    }
+    setTimeout(() => el.classList.add('out'), 2600);
+    setTimeout(() => el.remove(), 3200);
+  }
+
+  /* ---------- masa rengi (yalnız bu cihazda) ---------- */
+  const FELTS = [['yesil', 'Yeşil'], ['lacivert', 'Lacivert'], ['bordo', 'Bordo'], ['gece', 'Gece']];
+  function paintFelt() {
+    const cur = store.get('okey.felt') || 'yesil';
+    if (cur === 'yesil') delete document.documentElement.dataset.felt; else document.documentElement.dataset.felt = cur;
+    document.querySelectorAll('#feltPick button').forEach((b) => {
+      b.setAttribute('aria-pressed', String(b.dataset.felt === cur));
+    });
+  }
+  (() => {
+    const box = $('#feltPick');
+    if (box) {
+      box.innerHTML = FELTS.map(([id, name]) => `<button type="button" class="feltsw fs-${id}" data-felt="${id}" aria-label="${name}" title="${name}"></button>`).join('');
+      box.addEventListener('click', (e) => {
+        const b = e.target.closest('[data-felt]');
+        if (!b) return;
+        e.stopPropagation();
+        store.set('okey.felt', b.dataset.felt);
+        paintFelt();
+      });
+    }
+    paintFelt();
+  })();
+  if (/[?&]fxtest\b/.test(location.search)) window.__fx = { levelFx, confetti, sparkle };
 
   /* ---------- ıstaka ---------- */
   function newRack(key) {
@@ -861,6 +1150,17 @@
     };
     document.querySelectorAll('.player').forEach((p) => paint(p.querySelector('.timer'), on && Number(p.dataset.seat) === snap.game.turn));
     paint($('#myTimer'), on && snap.game.turn === snap.game.me);
+    // süre azalınca: ıstaka kırmızı yanar, son 10 saniyede tik, son 5 saniyede sert tik ve titreşim
+    const hurry = on && snap.game.turn === snap.game.me && frac < 0.25;
+    const rk = $('#rack');
+    if (rk && rk.classList.contains('hurry') !== hurry) rk.classList.toggle('hurry', hurry);
+    const sec = hurry ? Math.ceil((turnEnds - Date.now()) / 1000) : null;
+    if (hurry && sec > 0 && sec <= 10 && sec !== tickTimer.sec && !document.hidden) {
+      const hard = sec <= 5;
+      tickSound(hard);
+      if (hard) buzz(25);
+    }
+    tickTimer.sec = sec;
   }
   setInterval(tickTimer, 250);
 
@@ -1088,7 +1388,7 @@
     if (done && snap.options.tourney) return tourneyResultSheet();
     const name = (i) => esc(snap.seats[i] ? snap.seats[i].name : '—');
     const rows = r.rows.map((row) => `<tr><td>${name(row.seat)}<div class="hand">${row.hand.map((id) => tileHtml(id)).join('')}</div></td>
-      <td>${row.label}</td><td>${row.base}</td><td>${row.extra || ''}</td><td><b>${snap.totals[row.seat]}</b></td></tr>`).join('');
+      <td>${row.label}</td><td>${row.base}</td><td>${row.extra || ''}</td><td><b class="cu" data-seat="${row.seat}">${snap.totals[row.seat]}</b></td></tr>`).join('');
     const best = Math.min(...snap.totals);
     const winners = snap.totals.map((t, i) => (t === best ? name(i) : null)).filter(Boolean);
     const title = done
@@ -1107,6 +1407,24 @@
     sheet(`<h2>${title}</h2>${r.notes.length ? `<p class="note">${r.notes.join(' · ')}${r.notes.length === 1 && r.notes[0].endsWith('×' + r.mult) ? '' : ` (×${r.mult})`}</p>` : ''}
       <table><tr><th>Oyuncu</th><th></th><th>El</th><th>Ceza</th><th>Toplam</th></tr>${rows}</table>
       ${rewardHtml()}<p class="note">En az puan kazanır.${!done && !host ? ' Masa sahibi sonraki eli başlatacak.' : ''}</p>`, buttons, 'ressheet');
+    // toplam puanlar eski değerden yeni değere sayarak gelir
+    if (prevTotals && !calmFx()) document.querySelectorAll('.ressheet b.cu').forEach((b) => {
+      const seat = Number(b.dataset.seat), from = prevTotals[seat], to = snap.totals[seat];
+      if (from === undefined || from === to) return;
+      const t0 = performance.now();
+      const step = (now) => {
+        const k = Math.min(1, (now - t0) / 1100), e = 1 - Math.pow(1 - k, 3);
+        b.textContent = String(Math.round(from + (to - from) * e));
+        if (k < 1 && b.isConnected) requestAnimationFrame(step);
+      };
+      b.textContent = String(from);
+      requestAnimationFrame(step);
+    });
+    if (reward && reward.levelUps && reward.levelUps.length && !reward.lvShown) {
+      reward.lvShown = true;
+      const lv = Math.max(...reward.levelUps);
+      setTimeout(() => levelFx(lv), 900);
+    }
   }
   function teamTitle(name) {
     const a = snap.totals[0] + snap.totals[2], b = snap.totals[1] + snap.totals[3];
@@ -2046,7 +2364,7 @@
     if (progBusy || !progQueue.length) return;
     progBusy = true;
     const x = progQueue.shift();
-    if (x.t === 'b') { banner(x.text, 'cup'); ping(); } else toast(x.text);
+    if (x.t === 'b') { banner(x.text, 'cup'); ping(); if (x.lv) levelFx(x.lv); } else toast(x.text);
     setTimeout(() => { progBusy = false; flushProgress(); }, x.t === 'b' ? 3600 : 2700);
   }
   function paintMissionDot() {
@@ -2349,7 +2667,7 @@
     saveProfile(); paintMissionDot(); ping();
     missionsSheet();
     banner(`+${fmt(r.chips)} çip · +${r.xp} XP${r.gems ? ` · +${r.gems} Elmas` : ''}`, 'up');
-    for (const lv of r.levelUps) progQueue.push({ t: 'b', text: `Seviye atladın: ${lv}. seviye` });
+    for (const lv of r.levelUps) progQueue.push({ t: 'b', text: `Seviye atladın: ${lv}. seviye`, lv });
     setTimeout(flushProgress, 3400);
   });
   setInterval(() => { const el = $('#msLeft'); if (el && prof && !document.hidden) setText(el, hms(P.dayLeft(Date.now()))); }, 1000);

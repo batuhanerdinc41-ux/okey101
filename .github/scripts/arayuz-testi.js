@@ -58,7 +58,7 @@ const GAME = ['header .hbtns', '#ticker', '#pTop', '#roundInfo', '#pLeft', '#pRi
       });
     }, [+ins[1], +ins[2]]);
     const shot = async (tag) => { await sleep(450); await page.screenshot({ path: `${OUT}/${name}-${tag}.png` }); };
-    await page.goto(FILE);
+    await page.goto(FILE + '?fxtest');
     await sleep(3200);
     await ev(page, async () => {
       const q = (s) => document.querySelector(s), sl = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -154,6 +154,13 @@ const GAME = ['header .hbtns', '#ticker', '#pTop', '#roundInfo', '#pLeft', '#pRi
         if (tiles.length) { await tiles[tiles.length - 1].tap().catch(() => {}); await sleep(120); await page.tap('#discardBtn').catch(() => {}); moves++; }
       }
       await sleep(350);
+      const fx = await ev(page, () => ({ open: !!document.querySelector('.openfx'), spark: !!document.querySelector('.spark'), fly: !!document.querySelector('.dealfly'), glow: !!document.querySelector('.meld.meldglow, .meld.meldglow2') }));
+      if (fx && typeof fx === 'object') {
+        rep.fx = rep.fx || { open: 0, spark: 0, fly: 0, glow: 0 };
+        for (const k of Object.keys(rep.fx)) if (fx[k]) rep.fx[k]++;
+        if (fx.open && rep.fx.open === 1) await page.screenshot({ path: `${OUT}/${name}-08c-acma-efekti.png` });
+        if (fx.glow && rep.fx.glow === 1 && !fx.open) await page.screenshot({ path: `${OUT}/${name}-08d-isleme.png` });
+      }
       const melds = await ev(page, () => document.querySelectorAll('#melds .meld').length);
       if (melds >= 6 && Date.now() - t0 > 20000) break;
     }
@@ -165,6 +172,19 @@ const GAME = ['header .hbtns', '#ticker', '#pTop', '#roundInfo', '#pLeft', '#pRi
     await ev(page, () => { const b = document.querySelector('#undoBtn'); if (b) { b.hidden = false; b.dataset.peek = '1'; } });
     await shot('09b-geri-topla');
     await ev(page, () => { const b = document.querySelector('#undoBtn'); if (b && b.dataset.peek) { b.hidden = true; delete b.dataset.peek; } });
+    // süre azalınca ıstaka kırmızı yanar
+    for (let i = 0; i < 90; i++) { if (await ev(page, () => document.querySelector('#rack').classList.contains('hurry') || !document.querySelector('#deck').classList.contains('hot'))) break; await sleep(400); }
+    rep.hurry = await ev(page, () => document.querySelector('#rack').classList.contains('hurry'));
+    await page.screenshot({ path: `${OUT}/${name}-09d-sure-azaldi.png` });
+    await ev(page, () => { const w = document.querySelector('#rack .tile.wild') || document.querySelector('#rack .tile'); if (window.__fx && w) window.__fx.sparkle(w); });
+    await sleep(380); await page.screenshot({ path: `${OUT}/${name}-09e-okey-parilti.png` });
+    await ev(page, () => { document.documentElement.dataset.felt = 'lacivert'; });
+    await sleep(200); await page.screenshot({ path: `${OUT}/${name}-09f-masa-lacivert.png` });
+    await ev(page, () => { delete document.documentElement.dataset.felt; if (window.__fx) window.__fx.levelFx(7); });
+    await sleep(800); await page.screenshot({ path: `${OUT}/${name}-09g-seviye.png` });
+    await ev(page, () => { if (window.__fx) window.__fx.confetti(1500); });
+    await sleep(600); await page.screenshot({ path: `${OUT}/${name}-09h-konfeti.png` });
+    await sleep(1800);
     rep.oyunOrtasi = await overlaps(page, GAME);
     rep.melds = await ev(page, () => document.querySelectorAll('#melds .meld').length);
     rep.vars = await ev(page, () => { const s = getComputedStyle(document.documentElement); return ['--W', '--H', '--Z', '--tw', '--tw0'].map((k) => k + '=' + s.getPropertyValue(k)).join(' '); });

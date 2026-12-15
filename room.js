@@ -249,7 +249,8 @@
         discard: `${name} taş attı`,
         open: res.opened === 'pairs' ? `${name} ${p.openValue} çiftle açtı!` : `${name} ${p.openValue} ile açtı!`,
       };
-      this.log(seat, texts[action.type], action.type === 'open' || res.gotOkey ? 'big' : action.type);
+      this.log(seat, texts[action.type], action.type === 'open' || res.gotOkey ? 'big' : action.type,
+        action.type === 'open' ? { act: 'open', value: p.openValue, how: res.opened } : { act: action.type });
       if (res.penalty) this.log(seat, `Ceza: ${name} — ${res.penalty} (+101)`, 'penalty');
       if (res.hazard) {
         const names = res.hazard.hits.map((h) => `${h.name} ${E.COLORS[h.c].toLowerCase()} ${h.n}`).join(', ');
