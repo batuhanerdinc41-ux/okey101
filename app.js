@@ -1619,7 +1619,7 @@
       const st = i === snap.me ? 'sen' : s.bot ? 'bot' : i === snap.host ? 'masa sahibi' : s.connected ? 'hazır' : 'koptu';
       const live = s.bot || s.connected ? ' on' : '';
       const crown = i === snap.host ? '<span class="crown" title="Masa sahibi" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 8l4.5 4L12 5l4.5 7L21 8l-2 11H5z"/></svg></span>' : '';
-      return `<div class="${cls}"><span class="sav">${avatar(s.name, i, s.pic)}<i class="dot${live}"></i>${crown}${team}</span><span class="snm"><b>${esc(s.name)}</b><small>${s.level ? 'Sv ' + s.level + ' · ' : ''}${st}</small></span></div>`;
+      return `<div class="${cls}"><span class="sav">${avatar(s.name, i, s.pic)}<i class="sdot${live}"></i>${crown}${team}</span><span class="snm"><b>${esc(s.name)}</b><small>${s.level ? 'Sv ' + s.level + ' · ' : ''}${st}</small></span></div>`;
     }).join('');
     $('#oRounds').value = o.rounds; $('#oTime').value = o.turnTime; $('#oBot').value = o.bot || 'orta';
     $('#oStake').value = String(o.stake ? (o.table >= 0 ? o.table + 1 : (P.STAKES.indexOf(P.tierFor(o.stake)) + 1)) : 0);

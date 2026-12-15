@@ -2062,8 +2062,8 @@ html[data-felt] #table { background:
 #seats .sav { position: relative; flex: none; width: 46px; height: 46px; border-radius: 50%; padding: 2px; background: linear-gradient(160deg, rgba(255,255,255,.25), rgba(255,255,255,.05)); box-shadow: 0 6px 14px rgba(0,0,0,.5); }
 #seats .sav .av { width: 42px; height: 42px; font-size: 18px; grid-column: auto; grid-row: auto; border: 0; }
 #seats .seat.me .sav { background: linear-gradient(160deg, var(--gold-hi), #a8772a); box-shadow: 0 0 0 3px rgba(227,178,90,.22), 0 6px 16px rgba(0,0,0,.5); }
-#seats .sav .dot { position: absolute; right: 1px; bottom: 1px; width: 11px; height: 11px; border-radius: 50%; background: #c45a5a; border: 2px solid #0b1a15; }
-#seats .sav .dot.on { background: var(--green); }
+#seats .sav .sdot { position: absolute; right: 1px; bottom: 1px; width: 11px; height: 11px; border-radius: 50%; background: #c45a5a; border: 2px solid #0b1a15; }
+#seats .sav .sdot.on { background: var(--green); }
 #seats .crown { position: absolute; top: -9px; left: 50%; transform: translateX(-50%); width: 20px; height: 14px; display: grid; place-items: center; }
 #seats .crown svg { width: 18px; height: 14px; fill: var(--gold-hi); stroke: #7a5418; stroke-width: 1.2; filter: drop-shadow(0 1px 2px rgba(0,0,0,.6)); }
 #seats .team { position: absolute; left: -4px; top: -4px; min-width: 17px; height: 17px; border-radius: 50%; display: grid; place-items: center; font: 800 10px/1 var(--display); font-style: normal; color: #1a1205; background: var(--gold); border: 2px solid #0b1a15; }
@@ -2131,3 +2131,18 @@ html[data-felt] #table { background:
 .tiny #opts > label:not(.check) { min-height: 27px; }
 .tiny #lobby .lp-head { padding: 5px 12px; }
 .tiny #startBtn { padding: 9px 14px; font-size: 15px; }
+
+/* v36b: dar ekranda sığsın */
+#lobby .lb-left { flex: 1 1 0; min-width: 0; }
+#lobby .lb-right { flex: 1.12 1 0; min-width: 0; }
+#lobby .lpanel { flex: none; }
+#opts > label:not(.check) { gap: 6px; min-height: 28px; }
+#opts select:not(.ctl-hid) { height: 30px; padding-block: 0; }
+#opts .stepper button { width: 23px; height: 25px; }
+#opts .stepper output { min-width: 42px; }
+#opts .check { flex: 1 1 auto; gap: 5px; padding: 6px 7px; font-size: 12px; }
+#opts .check input { width: 22px; height: 13px; }
+#opts .check input::before { width: 9px; height: 9px; }
+#opts .check input:checked::before { transform: translateX(9px); }
+#lobby .lb-right > * { flex: none; }
+#lobby.page { padding-top: max(6px, var(--sat)); padding-bottom: max(6px, var(--sab)); }
