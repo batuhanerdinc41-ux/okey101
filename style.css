@@ -2149,3 +2149,6 @@ html[data-felt] #table { background:
 #lobby .lb-right { gap: 6px; }
 #lobby .lrow .btn { padding: 7px 10px; }
 #opts .ctl-hid, #opts:disabled .ctl-hid { display: none !important; }
+/* v37: arkadaş silme onayı */
+.fr.ask { background: rgba(217,83,74,.1); box-shadow: inset 0 0 0 1px rgba(217,83,74,.35); }
+.fr.ask .fn small { color: #f1b3b3; }

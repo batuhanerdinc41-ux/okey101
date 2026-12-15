@@ -50,7 +50,7 @@
   };
 
   let conn = null, snap = null, pendingRender = false, soloWait = '', soloLate = '';
-  let prof = null, reward = null, friendInfo = {}, friendsOpen = false, reqs = [], reqsSeen = 0;
+  let prof = null, reward = null, friendInfo = {}, friendsOpen = false, reqs = [], reqsSeen = 0, rmAsk = '';
   let rack = Array(SLOTS).fill(null), rackKey = '', selected = null, fresh = null, wantSlot = null;
   let lastEvent = 0, lastTurn = '', turnEnds = 0, shownResult = '', drag = null, toastTimer = null, audio = null;
   const flash = { text: '', until: 0, timer: 0 }; // oyunda bildirim şeridi
@@ -1338,7 +1338,7 @@
     if ($('#overlay').hidden) { $('#sheet').classList.add('in'); }
     $('#overlay').hidden = false;
   }
-  const closeSheet = () => { $('#overlay').hidden = true; friendsOpen = false; };
+  const closeSheet = () => { $('#overlay').hidden = true; friendsOpen = false; rmAsk = ''; };
   const confirmSheet = (text, yes, fn) => sheet(`<p>${esc(text)}</p>`, [['Vazgeç', '', null], [yes, 'red', fn]]);
 
   /* ---- gizlilik politikası oyunun içinde açılır, "Oyuna dön" ile kapanır */
@@ -1814,6 +1814,25 @@
     const st = P.wheelStatus(prof, Date.now());
     $('#wheelMsg').textContent = st.ready ? 'Bugünkü hakkın hazır. Bol şans!' : 'Bugünkü çarkı çevirdin.';
   }
+  // Çark sesi: ibrenin önünden geçen her dilimde bir tık; çark yavaşladıkça tıklar seyrekleşir
+  let wheelTickN = 0;
+  function wheelTicks(el, step) {
+    const ang = () => { const m = getComputedStyle(el).transform; if (!m || m === 'none') return 0; const v = m.slice(m.indexOf('(') + 1, -1).split(',').map(Number); return (Math.atan2(v[1], v[0]) * 180 / Math.PI + 360) % 360; };
+    let prev = ang(), total = 0, count = 0;
+    const t0 = performance.now();
+    (function frame() {
+      if (!spinning || performance.now() - t0 > 5600) return;
+      const a = ang(); total += (a - prev + 360) % 360; prev = a;
+      const c = Math.floor(total / step);
+      if (c > count) { count = c; wheelTickN++; tone(1900, 0, 0.03, 0.05, 'square'); tone(900, 0, 0.04, 0.04, 'triangle'); }
+      requestAnimationFrame(frame);
+    })();
+  }
+  // Çark durunca kazanma çanı
+  function winChime() {
+    [784, 988, 1175, 1568].forEach((f, i) => tone(f, i * 0.08, 0.42, 0.07, 'triangle'));
+    tone(2093, 0.34, 0.7, 0.035);
+  }
   async function doSpin() {
     if (spinning || wheelDone || !prof) return;
     let r;
@@ -1842,10 +1861,12 @@
     $('#spinBtn').disabled = true; $('#spinBtn').textContent = 'Dönüyor…';
     $('#wheelMsg').textContent = '';
     if (el) { el.style.transition = reduce ? 'none' : 'transform 5.2s cubic-bezier(.13,.62,.12,1)'; el.style.transform = `rotate(${deg}deg)`; }
+    if (el && !reduce) wheelTicks(el, step);
     setTimeout(() => {
       spinning = false; wheelDone = true;
       renderMenu();
-      ping();
+      if (navigator.vibrate) try { navigator.vibrate(60); } catch {}
+      if (!r.gem) winChime();
       const msg = $('#wheelMsg');
       if (msg) {
         msg.innerHTML = r.gem ? `<span class="won gm">${gemIco()}<b>+${fmt(r.prize)}</b> Elmas çıktı!</span>` : `<span class="won"><b>+${fmt(r.prize)}</b> çip kazandın!</span>`;
@@ -1858,6 +1879,15 @@
     }, reduce ? 60 : 5350);
   }
   $('#wheelBtn').onclick = wheelSheet;
+  if (window.__fx) window.__fx.wheel = async () => {   // test: çarkı ödülsüz döndürüp tık sayısını ölç
+    wheelSheet(); const el = $('#wheelSvg'); spinning = true; wheelTickN = 0;
+    el.style.transition = 'transform 5.2s cubic-bezier(.13,.62,.12,1)'; el.style.transform = 'rotate(2200deg)';
+    wheelTicks(el, 360 / P.WHEEL.length);
+    const at = []; for (let i = 0; i < 11; i++) { await new Promise((r) => setTimeout(r, 500)); at.push(wheelTickN); }
+    spinning = false; closeSheet(); return at;
+  };
+  if (window.__fx) window.__fx.friends = () => { if (!prof) return 'profil yok'; prof.friends = [{ uid: 'tst1', name: 'Ayşe', pic: 2 }, { uid: 'tst2', name: 'Mert', pic: 5 }]; friendsSheet(); return prof.friends.length; };
+  if (window.__fx) window.__fx.friendN = () => prof ? prof.friends.length : -1;
   $('#miniWheel').innerHTML = wheelSlices(46, false);
   setInterval(tickWheel, 1000);
 
@@ -2260,12 +2290,14 @@
   }
 
   /* arkadaşlar */
+
   function paintFriends() {
     const box = $('#friendList');
     if (!box) return;
     const rq = reqs.map((f) => `<div class="fr req"><span class="avw">${avatar(f.name, 2, f.pic)}</span><span class="fn"><b>${esc(f.name)}</b><small>${f.level ? 'Seviye ' + f.level + ' · ' : ''}arkadaşlık isteği</small></span><button type="button" class="btn small gold" data-act="acc" data-uid="${esc(f.uid)}">Kabul</button><button type="button" class="btn small" data-act="rej" data-uid="${esc(f.uid)}">Reddet</button></div>`).join('');
     if (!prof.friends.length && !reqs.length) { box.innerHTML = '<p class="note">Henüz arkadaşın yok. Kodunu paylaş ya da arkadaşının kodunu yaz.</p>'; return; }
     box.innerHTML = (reqs.length ? `<p class="note req-title">Gelen istekler (${reqs.length})</p>${rq}` : '') + prof.friends.map((f) => {
+      if (f.uid === rmAsk) return `<div class="fr ask"><span class="avw">${avatar((friendInfo[f.uid] || {}).name || f.name, 1, (friendInfo[f.uid] || {}).pic !== undefined ? friendInfo[f.uid].pic : f.pic)}</span><span class="fn"><b>${esc((friendInfo[f.uid] || {}).name || f.name)}</b><small>Arkadaşlıktan çıkarılsın mı? Emin misin?</small></span><button type="button" class="btn small red" data-act="rm-yes" data-uid="${esc(f.uid)}">Sil</button><button type="button" class="btn small" data-act="rm-no">Vazgeç</button></div>`;
       const i = friendInfo[f.uid] || {};
       const st = i.room ? 'Masada, katılabilirsin' : i.on ? 'Çevrimiçi' : 'Çevrimdışı';
       return `<div class="fr"><span class="avw">${avatar(i.name || f.name, 1, i.pic !== undefined ? i.pic : f.pic)}<s class="${i.on ? 'on' : ''}"></s></span><span class="fn"><b>${esc(i.name || f.name)}</b><small>${i.level ? 'Seviye ' + i.level + ' · ' : ''}${st}</small></span>${i.room ? `<button type="button" class="btn small gold" data-act="join" data-code="${i.room}">Katıl</button>` : ''}<button type="button" class="x" data-act="rm" data-uid="${esc(f.uid)}" aria-label="Arkadaşı sil">✕</button></div>`;
@@ -2292,7 +2324,9 @@
       const t = `ALAZ 101 Okey'de arkadaşım ol! Kodum: ${prof.fc}`;
       if (navigator.share) navigator.share({ title: 'ALAZ 101 Okey', text: t, url: SITE }).catch(() => {});
       else copyText(t, 'Davet metni kopyalandı');
-    } else if (a === 'rm') { P.removeFriend(prof, b.dataset.uid); saveProfile(); paintFriends(); }
+    } else if (a === 'rm') { rmAsk = b.dataset.uid; paintFriends(); }
+    else if (a === 'rm-yes') { rmAsk = ''; P.removeFriend(prof, b.dataset.uid); saveProfile(); paintFriends(); toast('Arkadaş silindi'); }
+    else if (a === 'rm-no') { rmAsk = ''; paintFriends(); }
     else if (a === 'join') { closeSheet(); joinCode(b.dataset.code); }
     else if (a === 'acc' || a === 'rej') respondFriend(b.dataset.uid, a === 'acc');
     else if (a === 'gift') sendGift(b.dataset.to, b.dataset.id);
@@ -2990,62 +3024,73 @@
   }
   for (const b of document.querySelectorAll('.sndbtn')) b.addEventListener('click', (e) => { e.stopPropagation(); toggleSound(); });
 
-  /* ---------- arka plan müziği: sakin, yumuşak ortam ezgisi (davul yok, kısık ses; tarayıcıda üretilir) ---------- */
+  /* ---------- arka plan müziği: kahvehane havası, orta tempo (ud/kanun tınısı, hafif darbuka, orta ses; tarayıcıda üretilir) ---------- */
   let musicOn = store.get('okey.music') !== 0;
   const music = (() => {
-    const BEAT = 60 / 58;                                    // yavaş tempo: dakikada 58 vuruş
-    // Re minör pentatonik, yumuşak ve hüzünsüz: Re Fa Sol La Do Re Fa
-    const NOTE = [293.66, 349.23, 392, 440, 523.25, 587.33, 698.46];
-    // 16 vuruşluk iki cümle; -1 = es. Seyrek, uzun notalar.
+    const E8 = 60 / 94 / 2;                                  // dakikada 94 vuruş, sekizlik adım
+    // La minör (nihavent havası): La3 … Mi5
+    const N = [220, 246.94, 261.63, 293.66, 329.63, 349.23, 392, 440, 493.88, 523.25, 587.33, 659.25];
+    // 8 ölçü × 8 sekizlik; -1 = es
     const MEL = [
-      3, -1, 4, -1,   3, 2, -1, -1,   1, -1, 2, -1,   0, -1, -1, -1,
-      3, -1, 5, -1,   4, -1, 3, -1,   2, -1, 1, -1,   2, -1, -1, -1,
+      7, -1, 8, 9, 8, 7, 6, -1,     5, 6, 7, -1, 4, -1, -1, -1,
+      7, -1, 8, 9, 10, 9, 8, -1,    9, 8, 7, 6, 7, -1, -1, -1,
+      11, -1, 10, 9, 10, -1, 9, 8,  9, -1, 8, 7, 8, -1, -1, -1,
+      6, 7, 8, -1, 7, 6, 5, -1,     5, -1, 4, 3, 4, -1, -1, -1,
     ];
-    // her dört vuruşta değişen yumuşak akor tabanı (Dm, B♭, F, C, Dm, Gm, B♭, A)
-    const PADS = [[146.83, 220, 349.23], [116.54, 233.08, 293.66], [174.61, 261.63, 349.23], [130.81, 196, 329.63],
-                  [146.83, 220, 349.23], [196, 233.08, 293.66], [116.54, 233.08, 349.23], [110, 220, 277.18]];
-    let bus = null, timer = 0, step = 0, next = 0;
+    // her ölçünün bas kökü ve beşlisi (Am Dm Am E Am Dm G E)
+    const BASS = [[110, 164.81], [73.42, 110], [110, 164.81], [82.41, 123.47], [110, 164.81], [73.42, 110], [98, 146.83], [82.41, 123.47]];
+    // maksum: düm . tek tek düm . tek .   (2 = düm, 1 = tek, 0.5 = hafif tek)
+    const DRUM = [2, 0, 1, 0.5, 2, 0, 1, 0];
+    let bus = null, noise = null, timer = 0, step = 0, next = 0;
     const ensure = () => {
       if (!audio) return false;
       if (!bus) {
         bus = audio.createGain(); bus.gain.value = 0;
-        const lp = audio.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 1700; lp.Q.value = 0.3;
-        // yumuşak yankı: kısa gecikme, düşük geri besleme
+        const lp = audio.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 2600; lp.Q.value = 0.4;
         const dl = audio.createDelay(1), fb = audio.createGain(), wet = audio.createGain();
-        dl.delayTime.value = BEAT * 0.75; fb.gain.value = 0.28; wet.gain.value = 0.35;
+        dl.delayTime.value = E8 * 3; fb.gain.value = 0.18; wet.gain.value = 0.18;
         bus.connect(lp); lp.connect(audio.destination);
         lp.connect(dl); dl.connect(fb).connect(dl); dl.connect(wet).connect(audio.destination);
+        noise = audio.createBuffer(1, Math.floor(audio.sampleRate * 0.2), audio.sampleRate);
+        const d = noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
       }
       return true;
     };
-    function bell(fr, t, len, vol) {                         // müzik kutusu gibi yumuşak tını: sinüs + hafif üst ses
-      for (const [mul, v] of [[1, vol], [2, vol * 0.12]]) {
+    function pluck(fr, t, len, vol) {                       // tel tınısı: hızlı çıkış, yumuşak sönüş
+      for (const [mul, type, v] of [[1, 'triangle', vol], [2, 'sine', vol * 0.25], [3, 'sine', vol * 0.08]]) {
         const o = audio.createOscillator(), g = audio.createGain();
-        o.type = 'sine'; o.frequency.value = fr * mul;
-        g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(v, t + 0.06);
+        o.type = type; o.frequency.value = fr * mul;
+        g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(v, t + 0.006);
         g.gain.exponentialRampToValueAtTime(0.0001, t + len);
-        o.connect(g).connect(bus); o.start(t); o.stop(t + len + 0.05);
+        o.connect(g).connect(bus); o.start(t); o.stop(t + len + 0.03);
       }
     }
-    function pad(chord, t, len) {                            // yavaşça açılıp kapanan sıcak akor
-      for (const fr of chord) {
-        const o = audio.createOscillator(), g = audio.createGain();
-        o.type = 'triangle'; o.frequency.value = fr; o.detune.value = (Math.random() - 0.5) * 6;
-        g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.045, t + len * 0.4);
-        g.gain.linearRampToValueAtTime(0.0001, t + len * 1.05);
-        o.connect(g).connect(bus); o.start(t); o.stop(t + len * 1.1);
-      }
+    function dum(t, vol) {
+      const o = audio.createOscillator(), g = audio.createGain();
+      o.type = 'sine'; o.frequency.setValueAtTime(120, t); o.frequency.exponentialRampToValueAtTime(58, t + 0.16);
+      g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.005);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + 0.22);
+      o.connect(g).connect(bus); o.start(t); o.stop(t + 0.25);
+    }
+    function tek(t, vol) {
+      const src = audio.createBufferSource(), bp = audio.createBiquadFilter(), g = audio.createGain();
+      src.buffer = noise; bp.type = 'bandpass'; bp.frequency.value = 3200; bp.Q.value = 1.6;
+      g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.05);
+      src.connect(bp).connect(g).connect(bus); src.start(t); src.stop(t + 0.06);
     }
     function tick() {
       while (next < audio.currentTime + 0.4) {
-        const i = step % MEL.length;
-        if (i % 4 === 0) pad(PADS[(i / 4) % PADS.length], next, BEAT * 4);
+        const i = step % MEL.length, bar = Math.floor(i / 8), k = i % 8;
         const n = MEL[i];
         if (n >= 0) {
           let rest = 1; while (rest < 4 && MEL[(i + rest) % MEL.length] < 0) rest++;
-          bell(NOTE[n], next, Math.min(BEAT * rest * 1.4, 3.2), 0.18);
+          pluck(N[n], next, Math.min(0.28 + rest * 0.16, 0.9), 0.2);
         }
-        step++; next += BEAT;
+        if (k === 0) pluck(BASS[bar][0], next, 0.6, 0.2);
+        if (k === 4) pluck(BASS[bar][1], next, 0.45, 0.13);
+        const d = DRUM[k];
+        if (d === 2) dum(next, 0.3); else if (d) tek(next, d === 1 ? 0.1 : 0.05);
+        step++; next += E8;
       }
     }
     return {
@@ -3053,7 +3098,7 @@
         if (timer || !ensure()) return;
         audio.resume && audio.resume();
         const t = audio.currentTime + 0.05;
-        bus.gain.cancelScheduledValues(t); bus.gain.setValueAtTime(bus.gain.value || 0.0001, t); bus.gain.linearRampToValueAtTime(0.07, t + 3);
+        bus.gain.cancelScheduledValues(t); bus.gain.setValueAtTime(bus.gain.value || 0.0001, t); bus.gain.linearRampToValueAtTime(0.12, t + 2.5);
         step = 0; next = t + 0.2;
         timer = setInterval(tick, 150); tick();
       },

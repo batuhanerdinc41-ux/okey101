@@ -113,6 +113,18 @@ const GAME = ['header .hbtns', '#ticker', '#pTop', '#roundInfo', '#pLeft', '#pRi
     await ev(page, () => { if (window.__fx && window.__fx.lobbyOff) window.__fx.lobbyOff(); });
     rep.muzik = await ev(page, async () => { const sl = (ms) => new Promise((r) => setTimeout(r, ms)), b = document.querySelector('.musbtn'), m = window.__fx && window.__fx.music; if (!b || !m) return 'yok';
       const out = [m()]; b.click(); await sl(400); out.push(m()); b.click(); await sl(400); out.push(m()); return out; });
+    rep.cark = await ev(page, () => window.__fx && window.__fx.wheel ? window.__fx.wheel() : 'yok');
+    rep.arkadas = await ev(page, () => window.__fx && window.__fx.friends ? window.__fx.friends() : 'yok');
+    if (rep.arkadas !== 'yok') {
+      await ev(page, () => document.querySelector('#friendList .fr [data-act="rm"]').click());
+      await shot('07d-arkadas-sil');
+      rep.arkadasSil = await ev(page, async () => { const sl = (ms) => new Promise((r) => setTimeout(r, ms)), q = (s) => document.querySelector(s), out = [];
+        out.push('soru:' + !!q('#friendList .fr.ask') + ' kalan:' + window.__fx.friendN());
+        q('#friendList [data-act="rm-no"]').click(); await sl(100); out.push('vazgeç kalan:' + window.__fx.friendN() + ' soru:' + !!q('#friendList .fr.ask'));
+        q('#friendList .fr [data-act="rm"]').click(); await sl(100); q('#friendList [data-act="rm-yes"]').click(); await sl(100);
+        out.push('sil kalan:' + window.__fx.friendN());
+        const c = [...document.querySelectorAll('#sheet .buttons button')].pop(); if (c) c.click(); return out; });
+    }
     // oyuna gir: klasik, ilk uygun masa
     await ev(page, async () => {
       const q = (s) => document.querySelector(s), sl = (ms) => new Promise((r) => setTimeout(r, ms));
