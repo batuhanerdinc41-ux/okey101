@@ -40,19 +40,23 @@ const GAME = ['header .hbtns', '#ticker', '#pTop', '#roundInfo', '#pLeft', '#pRi
   for (const [name, w, h] of SIZES) {
     const mobile = w < 1000 || /^iphone/.test(name);
     const ios = /^iphone/.test(name);
-    const ctx = await browser.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: ios ? 3 : 2, isMobile: mobile, hasTouch: mobile, userAgent: ios ? UA_IOS : mobile ? UA : undefined });
+    const gap = +((name.match(/gap(\d+)/) || [])[1] || 0), ins = name.match(/ins(\d+)_(\d+)/);
+    const ctx = await browser.newContext({ viewport: { width: w, height: h }, screen: { width: w, height: h + gap }, deviceScaleFactor: ios ? 3 : 2, isMobile: mobile, hasTouch: mobile, userAgent: ios ? UA_IOS : mobile ? UA : undefined });
     const page = await ctx.newPage();
     const errs = [], rep = { name };
     page.on('pageerror', (e) => errs.push(String(e).slice(0, 200)));
     await page.addInitScript(() => { localStorage.setItem('okey.music', '0'); });
-    // Ana ekran uygulaması benzetimi: iOS'un ilk açılışta innerHeight'ı durum çubuğu + alt çizgi payı kadar kısa vermesi
-    if (/anaekran/.test(name)) await page.addInitScript(() => {
-      const short = () => screen.height - 84;
-      Object.defineProperty(navigator, 'standalone', { get: () => true });
-      Object.defineProperty(window, 'innerHeight', { get: short });
-      Object.defineProperty(HTMLHtmlElement.prototype, 'clientHeight', { get: short });
-      if (window.visualViewport) Object.defineProperty(visualViewport, 'height', { get: short });
-    });
+    // Ana ekran uygulaması benzetimi: sayfa (WebView) ekrandan 'gap' kadar kısa; ekran ölçüsü gerçek telefonunki
+    if (/anaekran/.test(name)) await page.addInitScript(() => { Object.defineProperty(navigator, 'standalone', { get: () => true }); });
+    // Güvenli alan benzetimi (Playwright env() veremiyor): üst/alt pay, uygulamanın kurallarıyla aynı eşleme
+    if (ins) await page.addInitScript(([T, B]) => {
+      document.addEventListener('DOMContentLoaded', () => {
+        const st = document.createElement('style');
+        st.textContent = `#stage{--sat:${T}px;--sar:0px;--sab:${B}px;--sal:0px} body.rot #stage{--sat:0px;--sar:${B}px;--sab:0px;--sal:${T}px}`
+          + ' html.iosgap #stage{--sab:0px} html.iosgap body.rot #stage{--sab:0px;--sar:0px}';
+        document.head.appendChild(st);
+      });
+    }, [+ins[1], +ins[2]]);
     const shot = async (tag) => { await sleep(450); await page.screenshot({ path: `${OUT}/${name}-${tag}.png` }); };
     await page.goto(FILE);
     await sleep(3200);
@@ -65,7 +69,15 @@ const GAME = ['header .hbtns', '#ticker', '#pTop', '#roundInfo', '#pLeft', '#pRi
     await shot('01-menu');
     if (ios) {
       rep.ilkKare = await ev(page, () => ({ ios: document.documentElement.classList.contains('ios'), rot: document.body.classList.contains('rot') }));
-      rep.kaplama = await ev(page, () => { const r = document.querySelector('#stage').getBoundingClientRect(); return { stage: [Math.round(r.width), Math.round(r.height)], ekran: [screen.width, screen.height], ih: innerHeight }; });
+      rep.kaplama = await ev(page, () => {
+        const r = document.querySelector('#stage').getBoundingClientRect(), W = innerWidth, H = innerHeight, disari = [];
+        for (const s of ['#setBtn', '#meBtn', '#gemsBtn', '#modeClassic', '#modeTourney', '#modeRank', '#dockMe', '#dockRules']) {
+          const e = document.querySelector(s); if (!e || e.offsetParent === null) continue;
+          const b = e.getBoundingClientRect(); if (b.left < -1 || b.top < -1 || b.right > W + 1 || b.bottom > H + 1) disari.push(s + ' ' + [b.left, b.top, b.right, b.bottom].map(Math.round));
+        }
+        return { stage: [Math.round(r.left), Math.round(r.top), Math.round(r.right), Math.round(r.bottom)], ekran: [screen.width, screen.height], ic: [W, H],
+          iosgap: document.documentElement.classList.contains('iosgap'), disari };
+      });
       await ev(page, () => { document.querySelector('#a2hsTip').hidden = false; });
       await shot('01b-ipucu');
       await ev(page, () => { document.querySelector('#a2hsTip').hidden = true; });

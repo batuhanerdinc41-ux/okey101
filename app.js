@@ -280,21 +280,23 @@
   }
 
   function viewport() {
-    const IOS_HOME = !window.Capacitor && !!navigator.standalone
-      && (/iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1));
     // iOS'ta visualViewport bazen alt çubuk payını eksik veriyor; en büyük ölçüyü al (sahne tüm ekranı kaplasın)
+    // Not: iOS ana ekran uygulamasında çizilebilir alan innerHeight kadardır; fazlasına sahne uzatılırsa içerik kesilir.
     const v = window.visualViewport, de = document.documentElement;
     const typing = /^(INPUT|SELECT|TEXTAREA)$/.test((document.activeElement || {}).tagName || '');
-    let w = Math.max(window.innerWidth, de.clientWidth, v ? v.width : 0);
-    let h = Math.max(window.innerHeight, de.clientHeight, v && !typing ? v.height : 0);
-    // iPhone ana ekran uygulaması (Ana Ekrana Ekle): sayfa tüm ekrana çizilir ama iOS ilk açılışta innerHeight'ı
-    // durum çubuğu ve alt çizgi payı kadar kısa verebiliyor; o zaman ekranın altında boş bir şerit kalıyordu.
-    // Burada gerçek ölçü ekranın kendisidir.
-    if (IOS_HOME && !typing && screen.width && screen.height) {
-      const L = Math.max(screen.width, screen.height), S = Math.min(screen.width, screen.height);
-      if (h >= w) { h = Math.max(h, L); w = Math.max(w, S); } else { w = Math.max(w, L); h = Math.max(h, S); }
-    }
+    const w = Math.max(window.innerWidth, de.clientWidth, v ? v.width : 0);
+    const h = Math.max(window.innerHeight, de.clientHeight, v && !typing ? v.height : 0);
+    iosGap(w, h);
     return [Math.round(w), Math.round(h)];
+  }
+
+  // iPhone ana ekran uygulaması: iOS bazen sayfayı ekranın altından kısa çiziyor (alttaki şerit sayfanın dışında kalıyor).
+  // O durumda alt çizgi (home indicator) zaten sayfanın dışındadır; sayfanın içinde ayrıca güvenli alan payı bırakılmaz.
+  function iosGap(w, h) {
+    const d = document.documentElement;
+    if (!d.classList.contains('ios') || !navigator.standalone || !screen.width || !screen.height) return;
+    const L = Math.max(screen.width, screen.height), S = Math.min(screen.width, screen.height);
+    d.classList.toggle('iosgap', (h >= w ? L : S) - h >= 20);
   }
 
   // Istaka boyutu: yükseklik sınırı (--tw0) ile footer'ın gerçek boş genişliğinden hesaplanır.
