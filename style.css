@@ -2171,8 +2171,8 @@ html[data-felt] #table { background:
 #login .field input { height: 42px; border-radius: 12px; font-size: 15px; background: rgba(0,0,0,.25); border-color: rgba(255,255,255,.12); }
 #login .field input:focus { border-color: var(--gold); background: rgba(0,0,0,.32); }
 #guestBtn { height: 44px; min-height: 0; padding: 0 16px; border-radius: 12px; font-size: 16px; font-weight: 800; letter-spacing: .01em; }
-#login .gift { display: flex; align-items: center; justify-content: center; gap: 6px; font-size: 13px; margin: 1px 0 0; }
-#login .gift .coin { width: 15px; height: 15px; box-shadow: inset 0 0 0 2px rgba(150,100,20,.55); }
+#login .gift { display: block; text-align: center; font-size: 13px; margin: 1px 0 0; }
+#login .gift .coin { display: inline-block; width: 14px; height: 14px; margin-right: 6px; vertical-align: -2px; box-shadow: inset 0 0 0 2px rgba(150,100,20,.55); }
 #login .credit { font-size: 11px; margin: 0; opacity: .85; }
 .compact #login .panel { padding: 14px 18px 11px; gap: 7px; }
 .compact #login .field input { height: 38px; }
