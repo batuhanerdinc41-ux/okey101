@@ -23,7 +23,7 @@
   if (window.Capacitor || !(/iPhone|iPad|iPod/.test(u) || (/Macintosh/.test(u) && navigator.maxTouchPoints > 1))) return;
   d.classList.add('ios');
   var w = window.innerWidth, h = window.innerHeight, PW = Math.max(w, h), PH = Math.min(w, h);
-  if (h > w) document.body.classList.add('rot');
+  if (h > w && document.body) document.body.classList.add('rot');
   var Z = PH < 360 ? PH / 360 : PH > 440 ? PH / 440 : 1;
   Z = Math.max(0.6, Math.round(Math.min(Z, PW / 680, 1.7) * 1000) / 1000);
   d.style.setProperty('--Z', Z); d.style.setProperty('--Hp', PH + 'px');
