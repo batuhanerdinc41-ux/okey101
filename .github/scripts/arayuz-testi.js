@@ -45,6 +45,14 @@ const GAME = ['header .hbtns', '#ticker', '#pTop', '#roundInfo', '#pLeft', '#pRi
     const errs = [], rep = { name };
     page.on('pageerror', (e) => errs.push(String(e).slice(0, 200)));
     await page.addInitScript(() => { localStorage.setItem('okey.music', '0'); });
+    // Ana ekran uygulaması benzetimi: iOS'un ilk açılışta innerHeight'ı durum çubuğu + alt çizgi payı kadar kısa vermesi
+    if (/anaekran/.test(name)) await page.addInitScript(() => {
+      const short = () => screen.height - 84;
+      Object.defineProperty(navigator, 'standalone', { get: () => true });
+      Object.defineProperty(window, 'innerHeight', { get: short });
+      Object.defineProperty(HTMLHtmlElement.prototype, 'clientHeight', { get: short });
+      if (window.visualViewport) Object.defineProperty(visualViewport, 'height', { get: short });
+    });
     const shot = async (tag) => { await sleep(450); await page.screenshot({ path: `${OUT}/${name}-${tag}.png` }); };
     await page.goto(FILE);
     await sleep(3200);
@@ -57,6 +65,7 @@ const GAME = ['header .hbtns', '#ticker', '#pTop', '#roundInfo', '#pLeft', '#pRi
     await shot('01-menu');
     if (ios) {
       rep.ilkKare = await ev(page, () => ({ ios: document.documentElement.classList.contains('ios'), rot: document.body.classList.contains('rot') }));
+      rep.kaplama = await ev(page, () => { const r = document.querySelector('#stage').getBoundingClientRect(); return { stage: [Math.round(r.width), Math.round(r.height)], ekran: [screen.width, screen.height], ih: innerHeight }; });
       await ev(page, () => { document.querySelector('#a2hsTip').hidden = false; });
       await shot('01b-ipucu');
       await ev(page, () => { document.querySelector('#a2hsTip').hidden = true; });

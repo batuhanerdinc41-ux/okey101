@@ -280,12 +280,20 @@
   }
 
   function viewport() {
+    const IOS_HOME = !window.Capacitor && !!navigator.standalone
+      && (/iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1));
     // iOS'ta visualViewport bazen alt çubuk payını eksik veriyor; en büyük ölçüyü al (sahne tüm ekranı kaplasın)
     const v = window.visualViewport, de = document.documentElement;
     const typing = /^(INPUT|SELECT|TEXTAREA)$/.test((document.activeElement || {}).tagName || '');
     let w = Math.max(window.innerWidth, de.clientWidth, v ? v.width : 0);
     let h = Math.max(window.innerHeight, de.clientHeight, v && !typing ? v.height : 0);
-    // Not: iOS ana ekran uygulamasında çizilebilir alan innerHeight kadardır; fazlasına sahne uzatılırsa içerik kesilir.
+    // iPhone ana ekran uygulaması (Ana Ekrana Ekle): sayfa tüm ekrana çizilir ama iOS ilk açılışta innerHeight'ı
+    // durum çubuğu ve alt çizgi payı kadar kısa verebiliyor; o zaman ekranın altında boş bir şerit kalıyordu.
+    // Burada gerçek ölçü ekranın kendisidir.
+    if (IOS_HOME && !typing && screen.width && screen.height) {
+      const L = Math.max(screen.width, screen.height), S = Math.min(screen.width, screen.height);
+      if (h >= w) { h = Math.max(h, L); w = Math.max(w, S); } else { w = Math.max(w, L); h = Math.max(h, S); }
+    }
     return [Math.round(w), Math.round(h)];
   }
 
@@ -2933,6 +2941,9 @@
     if (img.complete && img.naturalWidth) make(); else img.addEventListener('load', make, { once: true });
   })();
   window.addEventListener('resize', scheduleLayout);
+  // iOS ölçüleri ilk saniyelerde oturuyor: açılışta ve uygulamaya geri dönüşte birkaç kez yeniden ölç
+  for (const t of [120, 500, 1200]) setTimeout(scheduleLayout, t);
+  window.addEventListener('pageshow', () => { scheduleLayout(); setTimeout(scheduleLayout, 400); });
   if (window.visualViewport) window.visualViewport.addEventListener('resize', scheduleLayout);
   window.addEventListener('orientationchange', () => { setTimeout(scheduleLayout, 200); setTimeout(scheduleLayout, 700); });
   // Android'de durum çubuğu/tam ekran değişince resize olayı gelmeyebilir: ölçü değiştiyse yeniden ölç
