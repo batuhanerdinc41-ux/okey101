@@ -2148,3 +2148,4 @@ html[data-felt] #table { background:
 #lobby.page { padding-top: max(6px, var(--sat)); padding-bottom: max(6px, var(--sab)); }
 #lobby .lb-right { gap: 6px; }
 #lobby .lrow .btn { padding: 7px 10px; }
+#opts .ctl-hid, #opts:disabled .ctl-hid { display: none !important; }
