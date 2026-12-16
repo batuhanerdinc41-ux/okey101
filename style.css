@@ -2345,29 +2345,29 @@ footer.mine #rack#rack { box-shadow: 0 0 0 2px var(--gold), 0 9px 16px -4px rgba
 .lite #rack#rack::after { background-image: linear-gradient(180deg, transparent calc(var(--R1) - 5px), var(--l3) calc(var(--R1) - 5px), var(--l4) var(--R1), transparent var(--R1)),
   linear-gradient(180deg, transparent calc(var(--R2) - 3px), var(--l2) calc(var(--R2) - 3px), var(--l3) calc(var(--R2) + 2px), var(--l4) 100%); }
 /* kama biçimli yan tahtalar: üstte ince, aşağı doğru kalınlaşır, eğik yüz ışık alır */
-#rack .rk-sd { position: absolute; z-index: 4; top: -5px; bottom: -1px; width: var(--sd); pointer-events: none; }
-#rack .rk-sd.l { left: 0; clip-path: polygon(calc(100% - 6px) 0, 100% 0, 100% 100%, 0 100%); border-radius: 3px 0 0 3px;
+#rack#rack .rk-sd { position: absolute; z-index: 4; top: -5px; bottom: -1px; width: var(--sd); pointer-events: none; }
+#rack#rack .rk-sd.l { left: 0; clip-path: polygon(calc(100% - 6px) 0, 100% 0, 100% 100%, 0 100%); border-radius: 3px 0 0 3px;
   background:
     linear-gradient(93.6deg, transparent calc(var(--sd) - 6.5px), var(--l2) calc(var(--sd) - 5.6px), var(--l2) calc(var(--sd) - 4.8px), rgba(255,240,215,.3) calc(var(--sd) - 3.6px), rgba(255,240,215,0) var(--sd)),
     linear-gradient(90deg, transparent calc(100% - 3px), rgba(0,0,0,.35) calc(100% - 2px), var(--l1) 100%),
     linear-gradient(180deg, rgba(255,240,215,.45) 0, rgba(255,240,215,.08) 9px, transparent 40%, rgba(0,0,0,.3) 100%),
     var(--skin); }
-#rack .rk-sd.r { right: 0; clip-path: polygon(0 0, 6px 0, 100% 100%, 0 100%); border-radius: 0 3px 3px 0;
+#rack#rack .rk-sd.r { right: 0; clip-path: polygon(0 0, 6px 0, 100% 100%, 0 100%); border-radius: 0 3px 3px 0;
   background:
     linear-gradient(266.4deg, transparent calc(var(--sd) - 6.5px), rgba(255,240,215,.55) calc(var(--sd) - 5.6px), rgba(255,240,215,.22) calc(var(--sd) - 4.4px), rgba(0,0,0,.08) calc(var(--sd) - 1.5px), rgba(0,0,0,.25) calc(var(--sd) + 20px)),
     linear-gradient(270deg, transparent calc(100% - 3px), rgba(0,0,0,.35) calc(100% - 2px), var(--l1) 100%),
     linear-gradient(180deg, rgba(255,240,215,.35) 0, rgba(255,240,215,.06) 9px, transparent 40%, rgba(0,0,0,.38) 100%),
     var(--skin); }
-#rack .rk-sd::before { content: ''; position: absolute; top: 0; width: 6px; height: 4px; border-radius: 3px 3px 0 0; background: linear-gradient(180deg, var(--l2), var(--l3)); }
-#rack .rk-sd.l::before { right: 0; } #rack .rk-sd.r::before { left: 0; }
-#rack .rk-sd::after { content: ''; position: absolute; bottom: 8px; width: 5px; height: 5px; border-radius: 50%;
+#rack#rack .rk-sd::before { content: ''; position: absolute; top: 0; width: 6px; height: 4px; border-radius: 3px 3px 0 0; background: linear-gradient(180deg, var(--l2), var(--l3)); }
+#rack#rack .rk-sd.l::before { right: 0; } #rack#rack .rk-sd.r::before { left: 0; }
+#rack#rack .rk-sd::after { content: ''; position: absolute; bottom: 8px; width: 5px; height: 5px; border-radius: 50%;
   background: radial-gradient(circle at 35% 35%, #fff4d6, #c9a25a 55%, #6b4a12); box-shadow: 0 0 2px rgba(0,0,0,.5); }
-#rack .rk-sd.l::after { right: 4px; } #rack .rk-sd.r::after { left: 4px; }
+#rack#rack .rk-sd.l::after { right: 4px; } #rack#rack .rk-sd.r::after { left: 4px; }
 /* yan tahtaların ahşaba düşen gölgesi */
 #rack#rack::before { box-shadow: inset calc(var(--sd) + 6px) 0 8px -6px rgba(0,0,0,.5), inset calc(-1 * var(--sd) - 6px) 0 8px -6px rgba(0,0,0,.5); }
-.compact #rack .rk-sd { top: -3px; }
-.compact #rack .rk-sd::after { bottom: 6px; width: 4px; height: 4px; }
-.lite #rack .rk-sd { background-image: none; background-color: var(--l3); }
+.compact #rack#rack .rk-sd { top: -3px; }
+.compact #rack#rack .rk-sd::after { bottom: 6px; width: 4px; height: 4px; }
+.lite #rack#rack .rk-sd { background-image: none; background-color: var(--l3); }
 
 /* taşlar: fildişi beyazı yüz, kalın rakam, altta gri nokta, alt kenarda kalınlık */
 .tile {
