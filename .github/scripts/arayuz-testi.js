@@ -159,6 +159,11 @@ const GAME = ['header .hbtns', '#ticker', '#pTop', '#roundInfo', '#pLeft', '#pRi
         return `${e.id || e.className.split(' ')[0]}:${e.dataset.pk} ${Math.round(b.left)},${Math.round(b.top)}-${Math.round(b.right)},${Math.round(b.bottom)} em:${mb ? Math.round(mb.top) + '/' + getComputedStyle(m).visibility : '-'}`; }));
     }
     await ev(page, () => window.__fx && window.__fx.pk && window.__fx.pk(null));
+    for (const [tag, seat] of [['08g-dusunuyor-ust', 2], ['08h-dusunuyor-sag', 1]]) {
+      await ev(page, (i) => window.__fx && window.__fx.think && window.__fx.think([i]), seat); await sleep(600);
+      await shot(tag);
+      rep[tag] = await ev(page, () => [...document.querySelectorAll('.player .think')].map((e) => { const b = e.getBoundingClientRect(); return `${e.closest('.player').id} ${Math.round(b.left)},${Math.round(b.top)}-${Math.round(b.right)},${Math.round(b.bottom)}`; }));
+    }
     rep.dagitim = await ev(page, () => ({ kalanUcan: document.querySelectorAll('.dealfly').length, gizliTas: [...document.querySelectorAll('#rack .tile')].filter((t) => getComputedStyle(t).opacity !== '1').length, tas: document.querySelectorAll('#rack .tile').length }));
     rep.oyunBasi = await overlaps(page, GAME);
     rep.rot = await ev(page, () => document.body.classList.contains('rot'));

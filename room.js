@@ -323,6 +323,7 @@
       clearTimeout(this.timer);
       this.timer = null;
       const g = this.game;
+      this.thinking = -1;
       if (!g || !this.humans().some((s) => s.connected)) { this.turnKey = ''; return; }
       if (g.phase === 'roundEnd') {
         if (!this.matchOver && this.autoNext) this.timer = setTimeout(() => this.deal(), this.autoNext);
@@ -334,8 +335,12 @@
         this.turnKey = key;
         this.deadline = this.options.turnTime ? Date.now() + this.options.turnTime * 1000 : 0;
       }
-      if (s.bot) this.timer = setTimeout(() => this.botStep(), this.botDelay);
-      else {
+      if (s.bot) {
+        // Bot düşünür gibi oynar: her adımda biraz değişen bekleme; taş atma çekmekten biraz uzun
+        const d = this.botDelay, j = (a, b) => d * (a + Math.random() * (b - a));
+        this.thinking = g.turn;
+        this.timer = setTimeout(() => this.botStep(), Math.round(g.stage === 'draw' ? j(0.7, 1.4) : j(0.9, 1.9)));
+      } else {
         let wait = this.deadline ? this.deadline - Date.now() : null;
         if (!s.connected) wait = wait === null ? 15000 : Math.min(wait, 15000);
         if (wait !== null) this.timer = setTimeout(() => this.timeout(), Math.max(0, wait));
@@ -346,7 +351,20 @@
       const g = this.game;
       if (!g || g.phase !== 'playing' || !this.seats[g.turn].bot) return;
       const seat = g.turn;
-      let res = this.perform(seat, Bot.act ? Bot.act(g, seat, this.options.bot, this.rng) : Bot.nextAction(g, seat));
+      // Zor karar (el açma, yere işleme): kararı ver, sonra biraz daha düşün
+      const key = this.round + ':' + g.turnNo + ':' + g.stage + ':' + (g.players[seat].hand || []).length + ':' + (g.melds || []).length;
+      let act;
+      if (this.botHold && this.botHold.key === key) { act = this.botHold.act; this.botHold = null; }
+      else {
+        act = Bot.act ? Bot.act(g, seat, this.options.bot, this.rng) : Bot.nextAction(g, seat);
+        if (act && /^(open|lay|add)$/.test(act.type) && this.botDelay > 0) {
+          this.botHold = { key, act };
+          clearTimeout(this.timer);
+          this.timer = setTimeout(() => this.botStep(), Math.round(this.botDelay * (0.9 + Math.random() * 0.8)));
+          return;
+        }
+      }
+      let res = this.perform(seat, act);
       if (!res.ok) res = this.perform(seat, Bot.autoAction(g, seat));
       this.changed();
     }
@@ -375,6 +393,7 @@
         events: this.events,
         gifts: this.gifts,
         chat: this.chatLog.filter((m) => m.ch !== 'team' || m.team === seat % 2),
+        thinking: this.thinking >= 0 && this.seats[this.thinking] && this.seats[this.thinking].bot ? this.thinking : -1,
         timeLeft: this.deadline && this.game && this.game.phase === 'playing' ? Math.max(0, this.deadline - Date.now()) : 0,
         game: this.game ? E.view(this.game, seat) : null,
         ...(this.solo ? { solo: true, reward: this.solo.reward } : {}),

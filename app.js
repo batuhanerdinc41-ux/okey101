@@ -987,6 +987,7 @@
   const pkOf = (s) => (s && s.rk && PK_EM[s.rk] ? s.rk : '');
   let pkOver = null; // yalnız test: koltuklara ıstaka giydir
   const lookSeat = (i) => { const s = snap.seats[i]; return pkOver && s ? Object.assign({}, s, { rk: pkOver[i] }) : s; };
+  if (window.__fx) window.__fx.think = (seats) => { if (!snap || !snap.game) return false; for (const i of seats) { snap.game.turn = i; snap.thinking = i; renderGame(); } return true; };
   if (window.__fx) window.__fx.pk = (list) => { pkOver = list; if (snap && snap.game) renderGame(); return !!snap; };
   function setPk(el, s) {
     const id = pkOf(s);
@@ -1000,6 +1001,8 @@
       const b = bubbles[seat];
       const el = $(sel);
       el.classList.toggle('turn', g.turn === seat && g.phase === 'playing');
+      const think = snap.thinking === seat && g.turn === seat && g.phase === 'playing';
+      el.classList.toggle('thinking', think);
       const mate = snap.options.esli && seat % 2 === g.me % 2, foe = snap.options.esli && !mate;
       el.classList.toggle('mate', mate); el.classList.toggle('foe', foe);
       el.dataset.seat = seat;
@@ -1008,7 +1011,7 @@
       const pk = setPk(el, lookSeat(seat));
       setHtml(el, `${pk}${avatar(s && s.name, seat, s && s.pic)}<b>${esc(s ? s.name : '—')}${s && !s.connected ? ' ⚠' : ''}${mate ? '<em class="mate">Eş</em>' : ''}</b>
         <small class="st"><span>${state}</span><span class="pts">${snap.totals[seat]}p${pen}</span></small>
-        <span class="minirack" aria-hidden="true"${pkOf(lookSeat(seat)) ? ` data-th="${pkOf(lookSeat(seat))}"` : ''}><i>ALAZ</i></span><span class="timer"><i></i></span>
+        <span class="minirack" aria-hidden="true"${pkOf(lookSeat(seat)) ? ` data-th="${pkOf(lookSeat(seat))}"` : ''}><i>ALAZ</i></span><span class="timer"><i></i></span>${think ? '<span class="think" role="status" aria-label="düşünüyor"><i></i><i></i><i></i></span>' : ''}
         ${giftsHtml(seat)}${b && b.until > Date.now() ? `<span class="bubble${b.emoji ? ' emoji' : ` fr-${esc(b.fr || 'sade')}`}">${esc(b.text)}</span>` : ''}`);
     }
   }
