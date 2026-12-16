@@ -1142,7 +1142,7 @@
       const cls = (id === selected ? 'sel ' : '') + (id === fresh || id === g.taken ? 'new ' : '') + (marked.has(id) ? 'inset' : '');
       const islek = help && !E.isWild(id, g.okey) && g.melds.some((m) => E.tryAdd(m, id, g.okey));
       return `<div class="slot" data-drop="slot" data-slot="${i}">${tileHtml(id, cls, `data-drag="rack" data-id="${id}" data-slot="${i}"${islek ? ' data-islek="1"' : ''}`, islek ? '<u class="islek"></u>' : '')}</div>`;
-    }).join(''));
+    }).join('') + '<span class="rk-sd l" aria-hidden="true"></span><span class="rk-sd r" aria-hidden="true"></span>');
     const me = g.players[g.me];
     setHtml($('#counts'), me.opened
       ? `Elin açık<br>${me.opened === 'pairs' ? 'çift' : 'seri'}`
