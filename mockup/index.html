@@ -71,19 +71,19 @@ body { margin:0; font-family: var(--body); }
 .rack .cap-l::after, .rack .cap-r::after { content:''; position:absolute; left:5px; top:12px; width:4px; height:4px; border-radius:50%; background: radial-gradient(circle at 35% 35%, #fff, #8d9399 60%, #3c4045); }
 
 /* iki uçta kama biçimli yan tahtalar: üstte ince, aşağı doğru kalınlaşır; eğik yüz ışık alır, masaya gölge düşer */
-.rack .side { position:absolute; z-index:4; top:-7px; bottom:-2px; width:34px; pointer-events:none; }
-.rack .side.l { left:-26px; clip-path: polygon(calc(100% - 9px) 0, 100% 0, 100% 100%, 0 100%); border-radius: 4px 0 0 4px; }
-.rack .side.r { right:-26px; clip-path: polygon(0 0, 9px 0, 100% 100%, 0 100%); border-radius: 0 4px 4px 0; }
+.rack .side { position:absolute; z-index:4; top:-7px; bottom:-2px; width:21px; pointer-events:none; }
+.rack .side.l { left:-13px; clip-path: polygon(calc(100% - 9px) 0, 100% 0, 100% 100%, 0 100%); border-radius: 4px 0 0 4px; }
+.rack .side.r { right:-13px; clip-path: polygon(0 0, 9px 0, 100% 100%, 0 100%); border-radius: 0 4px 4px 0; }
 .rack .side.l { background:
     /* eğik dış yüz: kenarda parlak çizgi, içe doğru gölgelenen pah */
-    linear-gradient(98.6deg, transparent 24.5px, var(--hi) 25.5px, var(--hi) 26.5px, rgba(255,240,215,.35) 28px, rgba(255,240,215,0) 36px, transparent),
+    linear-gradient(94.2deg, transparent 12px, var(--hi) 13px, var(--hi) 14px, rgba(255,240,215,.35) 15.5px, rgba(255,240,215,0) 23px, transparent),
     /* iç kenar: ıstakaya değen yerde koyu çizgi */
     linear-gradient(90deg, transparent calc(100% - 3px), rgba(0,0,0,.35) calc(100% - 2px), var(--dk) 100%),
     /* yukarıdan aşağı: üst uç ışıkta, alt kalın kısım gölgede */
     linear-gradient(180deg, rgba(255,240,215,.45) 0, rgba(255,240,215,.08) 10px, transparent 40%, rgba(0,0,0,.30) 100%),
     var(--grain) -40px 0 / 900px 220px, var(--skin); }
 .rack .side.r { background:
-    linear-gradient(261.4deg, transparent 24.5px, rgba(255,240,215,.55) 25.5px, rgba(255,240,215,.25) 27px, rgba(0,0,0,.08) 31px, rgba(0,0,0,.25) 60px),
+    linear-gradient(265.8deg, transparent 12px, rgba(255,240,215,.55) 13px, rgba(255,240,215,.25) 14.5px, rgba(0,0,0,.08) 18.5px, rgba(0,0,0,.25) 47px),
     linear-gradient(270deg, transparent calc(100% - 3px), rgba(0,0,0,.35) calc(100% - 2px), var(--dk) 100%),
     linear-gradient(180deg, rgba(255,240,215,.35) 0, rgba(255,240,215,.06) 10px, transparent 40%, rgba(0,0,0,.38) 100%),
     var(--grain) -300px 0 / 900px 220px, var(--skin); }
@@ -94,7 +94,7 @@ body { margin:0; font-family: var(--body); }
 /* alt kalın kısımda pirinç perçin */
 .rack .side::after { content:''; position:absolute; bottom:12px; width:6px; height:6px; border-radius:50%;
   background: radial-gradient(circle at 35% 35%, #fff4d6, #c9a25a 55%, #6b4a12); box-shadow: 0 1px 0 rgba(255,255,255,.25), 0 0 2px rgba(0,0,0,.5); }
-.rack .side.l::after { right:9px; } .rack .side.r::after { left:9px; }
+.rack .side.l::after { right:6px; } .rack .side.r::after { left:6px; }
 /* yan tahtaların içe düşen gölgesi */
 .rack .sh { position:absolute; z-index:3; top:0; bottom:0; width:16px; pointer-events:none; }
 .rack .sh.l { left:8px; background: linear-gradient(90deg, rgba(0,0,0,.55), rgba(0,0,0,.2) 5px, transparent); }
