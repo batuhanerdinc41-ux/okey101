@@ -159,6 +159,17 @@ const GAME = ['header .hbtns', '#ticker', '#pTop', '#roundInfo', '#pLeft', '#pRi
         return `${e.id || e.className.split(' ')[0]}:${e.dataset.pk} ${Math.round(b.left)},${Math.round(b.top)}-${Math.round(b.right)},${Math.round(b.bottom)} em:${mb ? Math.round(mb.top) + '/' + getComputedStyle(m).visibility : '-'}`; }));
     }
     await ev(page, () => window.__fx && window.__fx.pk && window.__fx.pk(null));
+    // 3B ıstaka: her ıstaka görünümü yakından
+    {
+      const orig = await ev(page, () => document.querySelector('#rack').dataset.th);
+      for (const th of ['ceviz', 'gold', 'buzul', 'alev', 'elmas', 'galaksi', 'elektrik', 'zumrut']) {
+        await ev(page, (t) => { document.querySelector('#rack').dataset.th = t; }, th); await sleep(350);
+        await page.locator('#rackWrap').screenshot({ path: `${OUT}/${name}-08i-istaka-${th}.png` }).catch(() => {});
+      }
+      await ev(page, (t) => { document.querySelector('#rack').dataset.th = t; }, orig);
+      rep.istaka3b = await ev(page, () => { const r = document.querySelector('#rack'), a = getComputedStyle(r, '::after'), t = r.querySelector('.tile'), tb = t && t.getBoundingClientRect(), rb = r.getBoundingClientRect();
+        return { th: r.dataset.th, after: a.backgroundImage.slice(0, 40), tasAlt: tb ? Math.round(tb.bottom - rb.top) : null, h: Math.round(rb.height), bg: getComputedStyle(r).backgroundImage.length }; });
+    }
     for (const [tag, seat] of [['08g-dusunuyor-ust', 2], ['08h-dusunuyor-sag', 1]]) {
       await ev(page, (i) => window.__fx && window.__fx.think && window.__fx.think([i]), seat); await sleep(600);
       await shot(tag);
@@ -173,12 +184,13 @@ const GAME = ['header .hbtns', '#ticker', '#pTop', '#roundInfo', '#pLeft', '#pRi
       if (r && typeof r === 'object') {
         await page.touchscreen.tap(r.x, r.y); await sleep(250);
         const sel = await ev(page, (id) => !!document.querySelector(`#rack .tile.sel[data-id="${id}"]`), r.id);
+        await sleep(200); await page.locator('#rackWrap').screenshot({ path: `${OUT}/${name}-08j-istaka-secili.png` }).catch(() => {});
         await page.touchscreen.tap(r.x, r.y); await sleep(250);
         const tgt = await ev(page, () => { const s = [...document.querySelectorAll('#rack .slot')].filter((x) => !x.children.length).pop(); if (!s) return null; const b = s.getBoundingClientRect(); return { slot: s.dataset.slot, x: b.left + b.width / 2, y: b.top + b.height / 2 }; });
         let moved = null;
         if (tgt && typeof tgt === 'object') {
           await page.mouse.move(r.x, r.y); await page.mouse.down();
-          for (let i = 1; i <= 8; i++) { await page.mouse.move(r.x + (tgt.x - r.x) * i / 8, r.y + (tgt.y - r.y) * i / 8); await sleep(30); }
+          for (let i = 1; i <= 8; i++) { await page.mouse.move(r.x + (tgt.x - r.x) * i / 8, r.y + (tgt.y - r.y) * i / 8); await sleep(30); if (i === 4) await page.screenshot({ path: `${OUT}/${name}-08k-tas-elde.png` }); }
           await page.mouse.up(); await sleep(300);
           moved = await ev(page, (a) => !!document.querySelector(`#rack .slot[data-slot="${a.slot}"] .tile[data-id="${a.id}"]`), { slot: tgt.slot, id: r.id });
         }
