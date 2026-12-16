@@ -2,7 +2,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@600;700;800&family=Sora:wght@700&display=swap">
 <style>
 :root { --c0:#cf2a31; --c1:#c88500; --c2:#1664c4; --c3:#1b1d1f; --body:'Barlow Semi Condensed',sans-serif;
-  --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='900' height='220'%3E%3Cfilter id='a' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.0035 0.11' numOctaves='5' seed='21' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .22 0 0 0 0 .09 0 0 0 0 .01 2.2 0 0 0 -.95'/%3E%3C/filter%3E%3Cfilter id='b' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.02 0.6' numOctaves='3' seed='5' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 .88 0 0 0 0 .66 1.5 0 0 0 -.72'/%3E%3C/filter%3E%3Crect width='900' height='220' filter='url(%23a)'/%3E%3Crect width='900' height='220' filter='url(%23b)' opacity='.6'/%3E%3C/svg%3E"); }
+  --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='900' height='220'%3E%3Cfilter id='a' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.0022 0.055' numOctaves='4' seed='21' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .25 0 0 0 0 .1 0 0 0 0 .02 1.6 0 0 0 -.66'/%3E%3C/filter%3E%3Cfilter id='b' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.012 0.4' numOctaves='3' seed='5' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 .86 0 0 0 0 .62 1.2 0 0 0 -.62'/%3E%3C/filter%3E%3Crect width='900' height='220' filter='url(%23a)'/%3E%3Crect width='900' height='220' filter='url(%23b)' opacity='.6'/%3E%3C/svg%3E"); }
 * { box-sizing: border-box; }
 body { margin:0; font-family: var(--body); }
 .scene { width:1000px; height:760px; padding:34px 40px; display:flex; flex-direction:column; gap:46px; align-items:center;
@@ -26,16 +26,16 @@ body { margin:0; font-family: var(--body); }
 .wrap { position:relative; }
 .wrap .shadow { position:absolute; left:2%; right:2%; top:22%; bottom:-14px; border-radius:30% 30% 14px 14px / 20% 20% 14px 14px; background: rgba(0,0,0,.55); filter: blur(12px); }
 .rack {
-  --tw:40px; --pt:11px; --row: calc(var(--tw) * 1.36 + 8px); --lip: 20px; --u: 11px; --l: 4px;
+  --tw:40px; --pt:11px; --row: calc(var(--tw) * 1.36 + 8px); --lip: 17px; --u: 11px; --l: 4px;
   --R1: calc(var(--pt) + var(--row)); --R2: calc(var(--pt) + var(--row) * 2);
   position:relative; display:grid; grid-template-columns: repeat(16, var(--tw)); grid-auto-rows: var(--row);
   padding: var(--pt) 16px var(--lip);
   clip-path: polygon(var(--u) 0, calc(100% - var(--u)) 0, calc(100% - var(--u)) var(--R1), calc(100% - var(--l)) calc(var(--R1) + 5px),
-    calc(100% - var(--l)) calc(var(--R2) - 7px), 100% calc(var(--R2) - 3px), 100% 100%, 0 100%, 0 calc(var(--R2) - 3px),
-    var(--l) calc(var(--R2) - 7px), var(--l) calc(var(--R1) + 5px), var(--u) var(--R1));
+    calc(100% - var(--l)) calc(var(--R2) - 12px), 100% calc(var(--R2) - 9px), 100% 100%, 0 100%, 0 calc(var(--R2) - 9px),
+    var(--l) calc(var(--R2) - 12px), var(--l) calc(var(--R1) + 5px), var(--u) var(--R1));
   background:
     /* üst ray: yuvarlak tahta çubuk */
-    linear-gradient(180deg, var(--hi) 0, var(--f1) 3px, var(--f2) calc(var(--pt) - 2px), var(--dk) var(--pt), transparent var(--pt)),
+    linear-gradient(180deg, var(--f2) 0, var(--f1) 1px, var(--hi) 3.5px, var(--f1) 6px, var(--f2) calc(var(--pt) - 1px), var(--dk) var(--pt), transparent var(--pt)),
     /* ÜST KAT: içeride, gölgede */
     linear-gradient(180deg, rgba(0,0,0,.55) var(--pt), rgba(0,0,0,.30) calc(var(--pt) + 10px), rgba(0,0,0,.16) calc(var(--pt) + 30px), rgba(0,0,0,.22) calc(var(--R1) - 8px), transparent calc(var(--R1) - 8px)),
     /* ALT KAT: önde; tepesine üst katın çıkıntısının gölgesi düşer */
@@ -53,27 +53,29 @@ body { margin:0; font-family: var(--body); }
   background:
     /* üst katta taşların üstüne düşen hafif gölge: geride dursun */
     linear-gradient(180deg, transparent var(--pt), rgba(18,8,0,.34) var(--pt), rgba(18,8,0,.14) calc(var(--pt) + 16px), rgba(18,8,0,.10) calc(var(--R1) - 8px), transparent calc(var(--R1) - 8px)),
-    /* üst katın çıtası: ince, geride */
-    linear-gradient(180deg, transparent calc(var(--R1) - 8px), var(--hi2) calc(var(--R1) - 8px), var(--f1) calc(var(--R1) - 6px), var(--f2) calc(var(--R1) - 1px), var(--dk) calc(var(--R1) - 1px), var(--dk) var(--R1), transparent var(--R1)),
-    /* ön kat dudağı: üst yüzü ışık alır, ön yüzü kalın, en önde */
-    linear-gradient(180deg, transparent calc(var(--R2) - 9px), rgba(0,0,0,.35) calc(var(--R2) - 9px), var(--hi) calc(var(--R2) - 8px), var(--hi) calc(var(--R2) - 6px),
-      var(--f1) calc(var(--R2) - 3px), var(--f1) var(--R2), var(--f2) calc(100% - 4px), var(--dk) calc(100% - 1px), #000 100%),
-    /* ön dudağın üst yüzünde parlak çizgi */
-    linear-gradient(90deg, transparent 0, rgba(255,255,255,.35) 30%, rgba(255,255,255,.5) 50%, rgba(255,255,255,.35) 70%, transparent 100%) 0 calc(var(--R2) - 8px) / 100% 1px no-repeat,
-    var(--grain) 0 calc(var(--R2) - 3px) / 900px 220px;
+    /* üst katın çıtası: ince, yuvarlak, geride; taşların dibini 1px örter */
+    linear-gradient(180deg, transparent calc(var(--R1) - 9px), rgba(0,0,0,.4) calc(var(--R1) - 9px), var(--hi2) calc(var(--R1) - 8px), var(--hi) calc(var(--R1) - 6.5px),
+      var(--f1) calc(var(--R1) - 4px), var(--f2) calc(var(--R1) - 1px), var(--dk) calc(var(--R1) - 1px), var(--dk) var(--R1), transparent var(--R1)),
+    /* ön kat dudağı: kalın, yuvarlak üst kenar ışık alır, taşların dibini örter, en önde */
+    linear-gradient(180deg, transparent calc(var(--R2) - 12px), rgba(0,0,0,.45) calc(var(--R2) - 12px), var(--f1) calc(var(--R2) - 11px), var(--hi) calc(var(--R2) - 8.5px),
+      var(--hi) calc(var(--R2) - 7.5px), var(--f1) calc(var(--R2) - 4px), var(--f1) var(--R2), var(--f2) calc(100% - 3px), var(--dk) calc(100% - 1px), #000 100%),
+    /* dudağın yuvarlak kenarında parlama */
+    linear-gradient(90deg, transparent 2%, rgba(255,255,255,.28) 25%, rgba(255,255,255,.55) 50%, rgba(255,255,255,.28) 75%, transparent 98%) 0 calc(var(--R2) - 8.5px) / 100% 1.5px no-repeat,
+    /* dudağın ön yüzünde ahşap damarı */
+    var(--grain) 0 calc(var(--R2) - 4px) / 900px 220px;
   background-repeat: no-repeat, no-repeat, no-repeat, no-repeat, no-repeat;
-  background-size: auto, auto, auto, 100% 1px, 100% calc(var(--lip) + 3px);
+  background-size: auto, auto, auto, 100% 1.5px, 100% calc(var(--lip) + 4px);
 }
 .rack .brand { position:absolute; left:0; right:0; bottom:4px; z-index:3; text-align:center; font:700 10px/1 'Sora',sans-serif; letter-spacing:.6em; padding-left:.6em; color: var(--eng); text-shadow: 0 1px 0 var(--engl); }
 /* ön dudak yanlarda metal başlık */
-.rack .cap-l, .rack .cap-r { position:absolute; z-index:3; bottom:0; height: calc(var(--lip) + 9px); width: 14px; pointer-events:none;
+.rack .cap-l, .rack .cap-r { position:absolute; z-index:3; bottom:0; height: calc(var(--lip) + 12px); width: 13px; pointer-events:none;
   background: linear-gradient(180deg, #f2f4f6, #b9bec4 40%, #7c8188 80%, #4c5056); border-radius: 0 0 0 5px; box-shadow: inset -1px 0 0 rgba(255,255,255,.4), 1px 0 2px rgba(0,0,0,.4); }
 .rack .cap-r { right:0; border-radius: 0 0 5px 0; box-shadow: inset 1px 0 0 rgba(255,255,255,.4), -1px 0 2px rgba(0,0,0,.4); }
 .rack .cap-l::after, .rack .cap-r::after { content:''; position:absolute; left:5px; top:12px; width:4px; height:4px; border-radius:50%; background: radial-gradient(circle at 35% 35%, #fff, #8d9399 60%, #3c4045); }
 
 /* modeller */
-[data-th="ceviz"] .rack { --hi:#f4c98c; --hi2:#c99358; --f1:#b8742f; --f2:#7d4719; --dk:#2e1405; --eng: rgba(52,24,4,.75); --engl: rgba(255,214,160,.35);
-  --skin: var(--grain), radial-gradient(70% 120% at 35% 120%, rgba(255,200,130,.18), transparent 60%), linear-gradient(180deg, #a8662a 0%, #bf7a35 45%, #b06c2c 75%, #95561f 100%); }
+[data-th="ceviz"] .rack { --hi:#f7d3a0; --hi2:#d39a5c; --f1:#bd7a37; --f2:#80491b; --dk:#2e1405; --eng: rgba(52,24,4,.75); --engl: rgba(255,214,160,.35);
+  --skin: radial-gradient(60% 40% at 38% 72%, rgba(255,226,180,.20), transparent 70%), var(--grain), linear-gradient(180deg, #a5642a 0%, #c17d3a 45%, #b87332 75%, #9c5c23 100%); }
 [data-th="gold"] .rack { --hi:#fff6cf; --hi2:#e9c86a; --f1:#e2b13e; --f2:#9a6b0e; --dk:#3d2700; --eng: rgba(90,55,0,.7); --engl: rgba(255,250,220,.5);
   --skin: repeating-linear-gradient(0deg, rgba(255,255,255,.08) 0 1px, transparent 1px 3px), radial-gradient(60% 120% at 30% 0%, rgba(255,255,230,.45), transparent 60%), linear-gradient(180deg, #f3cf6a 0%, #e0aa35 45%, #c68d1e 80%, #a97314 100%); }
 </style></head><body>
