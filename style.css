@@ -2181,3 +2181,87 @@ html[data-felt] #table { background:
 .tiny #login .sso { height: 30px; font-size: 13px; }
 .tiny #login .field input { height: 34px; }
 .tiny #guestBtn { height: 36px; font-size: 15px; }
+
+/* v39: ıstakaya özel oyuncu çerçeveleri (masadaki plaka, lobi koltuğu, oyuncu kartı) */
+[data-pk] { --pkbg: linear-gradient(180deg, rgba(14,34,27,.9), rgba(8,20,16,.9)); }
+[data-pk="buzul"]   { --pkc: #bfe9ff; --pkg: rgba(150,220,255,.85); --pkemc: #0e3554;
+  --pkring: linear-gradient(135deg, #ffffff, #9fd8f7 30%, #4f8fc4 55%, #e8f8ff 75%, #6fb0dd);
+  --pkshine: linear-gradient(100deg, transparent 40%, rgba(255,255,255,.95) 50%, transparent 60%);
+  --pkbg: radial-gradient(120% 90% at 15% 0%, rgba(190,235,255,.22), transparent 60%), linear-gradient(180deg, rgba(14,40,62,.92), rgba(8,22,38,.92)); }
+[data-pk="zumrut"]  { --pkc: #6fe0ad; --pkg: rgba(79,211,154,.8); --pkemc: #032015;
+  --pkring: linear-gradient(135deg, #b8ffe0, #2bb57a 35%, #0b4a30 60%, #4fd39a 80%, #0f6b45);
+  --pkshine: linear-gradient(100deg, transparent 40%, rgba(200,255,230,.85) 50%, transparent 60%);
+  --pkbg: radial-gradient(120% 90% at 15% 0%, rgba(79,211,154,.2), transparent 60%), linear-gradient(180deg, rgba(6,40,26,.92), rgba(3,22,14,.92)); }
+[data-pk="alev"]    { --pkc: #ffb14a; --pkg: rgba(255,110,30,.9); --pkemc: #3a0a00;
+  --pkring: linear-gradient(0deg, #7a1606, #e0541c 30%, #ffb14a 60%, #fff0b0 85%, #ff8a2a);
+  --pkshine: linear-gradient(0deg, transparent 30%, rgba(255,220,120,.95) 50%, transparent 70%);
+  --pkbg: radial-gradient(120% 80% at 50% 120%, rgba(255,110,30,.35), transparent 65%), linear-gradient(180deg, rgba(40,10,4,.93), rgba(20,5,2,.93)); }
+[data-pk="elektrik"]{ --pkc: #7fe3ff; --pkg: rgba(60,200,255,.95); --pkemc: #021230;
+  --pkring: linear-gradient(135deg, #aef3ff, #2a6fd6 40%, #0b2456 60%, #33c9ff 85%);
+  --pkshine: linear-gradient(100deg, transparent 44%, rgba(220,250,255,1) 50%, transparent 56%);
+  --pkbg: repeating-linear-gradient(0deg, rgba(90,190,255,.07) 0 1px, transparent 1px 10px), linear-gradient(180deg, rgba(8,18,46,.93), rgba(4,10,28,.93)); }
+[data-pk="galaksi"] { --pkc: #c9a6ff; --pkg: rgba(170,120,255,.85); --pkemc: #14052c;
+  --pkring: linear-gradient(135deg, #ff9be6, #8a5cff 35%, #3a7bff 60%, #e7d6ff 80%, #c050d8);
+  --pkshine: linear-gradient(100deg, transparent 38%, rgba(255,210,255,.9) 50%, transparent 62%);
+  --pkbg: radial-gradient(1px 1px at 20% 30%, #fff, transparent), radial-gradient(1px 1px at 70% 60%, #fff, transparent), radial-gradient(1.2px 1.2px at 85% 25%, #ffe9ff, transparent),
+    radial-gradient(70% 90% at 80% 20%, rgba(230,90,200,.25), transparent 65%), linear-gradient(180deg, rgba(22,8,46,.93), rgba(10,4,24,.93)); }
+[data-pk="gold"]    { --pkc: #ffd75e; --pkg: rgba(255,200,60,.9); --pkemc: #4a2e00;
+  --pkring: linear-gradient(135deg, #fff6c8, #f2c14a 25%, #a8740f 45%, #ffe38a 62%, #c8901a 80%, #fff1b5);
+  --pkshine: linear-gradient(100deg, transparent 40%, rgba(255,255,235,1) 50%, transparent 60%);
+  --pkbg: radial-gradient(120% 90% at 15% 0%, rgba(255,210,90,.22), transparent 60%), linear-gradient(180deg, rgba(42,30,6,.93), rgba(22,15,2,.93)); }
+[data-pk="elmas"]   { --pkc: #dff6ff; --pkg: rgba(190,240,255,.95); --pkemc: #17384d;
+  --pkring: conic-gradient(from 0deg, #ff9ccb, #9fe0ff, #c8ffb8, #fff3a0, #ffb0f0, #9fe0ff, #ff9ccb);
+  --pkshine: linear-gradient(100deg, transparent 36%, rgba(255,140,200,.7) 44%, rgba(160,230,255,.9) 50%, rgba(255,255,170,.7) 56%, transparent 64%);
+  --pkbg: repeating-linear-gradient(135deg, rgba(255,255,255,.06) 0 2px, transparent 2px 16px), radial-gradient(120% 90% at 15% 0%, rgba(200,240,255,.22), transparent 60%), linear-gradient(180deg, rgba(20,38,52,.93), rgba(10,22,32,.93)); }
+
+:is(.player, #roundInfo)[data-pk] { border: 2px solid transparent; background: var(--pkbg) padding-box, var(--pkring) border-box;
+  box-shadow: 0 0 14px -3px var(--pkg), 0 4px 12px rgba(0,0,0,.45); }
+:is(.player, #roundInfo)[data-pk].turn { box-shadow: 0 0 0 2px var(--gold), 0 0 22px -1px var(--pkg), 0 4px 12px rgba(0,0,0,.45); }
+#roundInfo[data-pk] { position: relative; }
+[data-pk] .av { box-shadow: 0 0 0 2px var(--pkc), 0 0 9px 1px var(--pkg); }
+.pkfx { position: absolute; inset: -2px; border-radius: inherit; pointer-events: none; z-index: 2; }
+.pkfx::after { content: ''; position: absolute; inset: 0; border-radius: inherit; padding: 2px; background: var(--pkshine); background-size: 300% 100%;
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+  animation: pkshine 3.4s ease-in-out infinite; }
+@keyframes pkshine { 0% { background-position: 130% 0; } 55%, 100% { background-position: -130% 0; } }
+/* köşe süsleri */
+.pkfx::before { content: ''; position: absolute; inset: -2px; border-radius: inherit; --k: var(--pkc);
+  background: linear-gradient(var(--k), var(--k)) left top / 9px 2px, linear-gradient(var(--k), var(--k)) left top / 2px 9px,
+    linear-gradient(var(--k), var(--k)) right top / 9px 2px, linear-gradient(var(--k), var(--k)) right top / 2px 9px,
+    linear-gradient(var(--k), var(--k)) left bottom / 9px 2px, linear-gradient(var(--k), var(--k)) left bottom / 2px 9px,
+    linear-gradient(var(--k), var(--k)) right bottom / 9px 2px, linear-gradient(var(--k), var(--k)) right bottom / 2px 9px;
+  background-repeat: no-repeat; filter: drop-shadow(0 0 3px var(--pkg)); opacity: .95; }
+.pkem { position: absolute; top: -10px; left: 50%; transform: translateX(-50%); z-index: 3; min-width: 19px; height: 19px; padding: 0 5px; border-radius: 10px;
+  display: grid; place-items: center; font: 800 11.5px/1 var(--display); font-style: normal; color: var(--pkemc); background: var(--pkring);
+  box-shadow: 0 0 9px var(--pkg), 0 1px 2px rgba(0,0,0,.55), inset 0 1px 0 rgba(255,255,255,.6); }
+/* temaya özel hareket */
+.player[data-pk="alev"], #roundInfo[data-pk="alev"] { animation: pkfire 1.1s ease-in-out infinite alternate; }
+@keyframes pkfire { from { box-shadow: 0 0 10px -3px var(--pkg), 0 -4px 14px -6px rgba(255,170,40,.8), 0 4px 12px rgba(0,0,0,.45); }
+  to { box-shadow: 0 0 20px 0 var(--pkg), 0 -8px 18px -6px rgba(255,200,60,.95), 0 4px 12px rgba(0,0,0,.45); } }
+[data-pk="alev"] .pkfx::after { background-size: 100% 300%; animation: pkrise 1.6s linear infinite; }
+@keyframes pkrise { from { background-position: 0 -130%; } to { background-position: 0 130%; } }
+.player[data-pk="elektrik"], #roundInfo[data-pk="elektrik"] { animation: pkzap 2.6s steps(1) infinite; }
+@keyframes pkzap { 0%, 100% { box-shadow: 0 0 12px -3px var(--pkg), 0 4px 12px rgba(0,0,0,.45); } 8% { box-shadow: 0 0 24px 2px var(--pkg), 0 4px 12px rgba(0,0,0,.45); }
+  12% { box-shadow: 0 0 8px -3px var(--pkg), 0 4px 12px rgba(0,0,0,.45); } 16% { box-shadow: 0 0 22px 1px var(--pkg), 0 4px 12px rgba(0,0,0,.45); } 22% { box-shadow: 0 0 12px -3px var(--pkg), 0 4px 12px rgba(0,0,0,.45); } }
+[data-pk="elektrik"] .pkfx::after { animation-duration: 1.3s; }
+[data-pk="galaksi"] .pkfx::after { animation-duration: 5s; }
+[data-pk="gold"] .pkem, [data-pk="elmas"] .pkem { font-size: 12.5px; min-width: 22px; height: 21px; top: -11px; }
+[data-pk="gold"] .pkfx::before { inset: -4px; --k: #fff1b5; background-size: 13px 2px, 2px 13px, 13px 2px, 2px 13px, 13px 2px, 2px 13px, 13px 2px, 2px 13px; }
+[data-pk="elmas"] .pkfx::before { inset: -4px; --k: #ffffff; background-size: 12px 2px, 2px 12px, 12px 2px, 2px 12px, 12px 2px, 2px 12px, 12px 2px, 2px 12px; }
+[data-pk="elmas"] .pkem { animation: pkhue 4s linear infinite; }
+@keyframes pkhue { to { filter: hue-rotate(360deg); } }
+/* ıstakanın minyatürü de oyuncunun ıstakası */
+.player .minirack[data-th]:not([data-th="ceviz"]) { background: var(--skin); box-shadow: inset 0 1px 0 rgba(255,255,255,.35), inset 0 -3px 4px rgba(0,0,0,.4), 0 0 10px -2px var(--glow-c, transparent), 0 4px 8px rgba(0,0,0,.5); }
+.player .minirack[data-th]:not([data-th="ceviz"]) i { color: var(--brand, rgba(255,255,255,.6)); text-shadow: 0 0 5px var(--brandglow, transparent); }
+/* lobi koltuğu ve oyuncu kartı */
+.seat[data-pk] { border-color: var(--pkc) !important; box-shadow: 0 0 14px -4px var(--pkg), inset 0 0 18px -10px var(--pkg); }
+.pcard[data-pk] > .av { box-shadow: 0 0 0 3px var(--pkc), 0 0 16px 2px var(--pkg); }
+.pc-rk { display: inline-flex; align-items: center; gap: 6px; margin-top: 4px; padding: 2px 10px 2px 3px; border-radius: 12px; width: max-content;
+  font: 700 12px/1.3 var(--display); color: var(--pkc); background: rgba(0,0,0,.35); border: 1px solid var(--pkc); box-shadow: 0 0 10px -3px var(--pkg); }
+.pc-rk i { display: grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; font-style: normal; color: var(--pkemc); background: var(--pkring); }
+.compact .pkem { top: -8px; min-width: 16px; height: 16px; font-size: 10px; padding: 0 4px; }
+.compact [data-pk="gold"] .pkem, .compact [data-pk="elmas"] .pkem { top: -9px; min-width: 18px; height: 18px; font-size: 11px; }
+.tiny .pkem { top: -7px; min-width: 14px; height: 14px; font-size: 9px; }
+.lite :is(.player, #roundInfo)[data-pk], .lite .pkfx::after, .lite [data-pk] .pkem { animation: none !important; }
+.lite .pkfx::after { display: none; }
+@media (prefers-reduced-motion: reduce) { :is(.player, #roundInfo)[data-pk], .pkfx::after, [data-pk] .pkem { animation: none !important; } }

@@ -707,6 +707,7 @@
   const showBadges = (p) => BADGES.filter((b) => p.badges[b.id]).sort((a, b) => b.tier - a.tier || p.badges[a.id] - p.badges[b.id]).slice(0, 6).map((b) => b.id);
   const cleanBadges = (list) => (Array.isArray(list) ? [...new Set(list.filter((x) => BADGE_IDS.includes(x)))].slice(0, 6) : []);
   const cleanFrame = (id) => (FRAMES.some((f) => f.id === id) ? id : 'sade');
+  const cleanRack = (id) => (RACKS.some((r) => r.id === id) ? id : 'ceviz');
 
   /* ---- arkadaşlar ---- */
   function addFriend(p, f) {
@@ -747,7 +748,7 @@
     newProfile, normalize, addXp, stakeStatus, stakeError, bestStake, wheelPick, wheelStatus, wheelSpin, beginMatch, refundMatch, abandonMatch, settleMatch, matchOutcome, WIN_X, handDone,
     dailyStatus, claimDaily, rescueStatus, claimRescue, redeemPromo, promoKey, AD_REWARD, AD_DAILY, AD_WATCH, adStatus, claimAd, seeded, PIC_COUNT, cleanPic, addFriend, removeFriend, block, unblock, isBlocked, MAX_BLOCK, duration,
     WHEEL_GEM, WHEEL_CHIPS, dayNo, dayLeft, loginGems, loginCheck, RACKS, FRAMES, GEM_PACKS, CHIP_PACKS, shopItem, owns, buyItem, equip, ownedCount,
-    MISSIONS, MISSION_BONUS_GEMS, missionsFor, missionRoll, missionView, claimMission, track, BADGES, BADGE_IDS, badgeDef, checkBadges, showBadges, cleanBadges, cleanFrame,
+    MISSIONS, MISSION_BONUS_GEMS, missionsFor, missionRoll, missionView, claimMission, track, BADGES, BADGE_IDS, badgeDef, checkBadges, showBadges, cleanBadges, cleanFrame, cleanRack,
     WEEK_POINTS, WEEK_REWARDS, WEEK_MAX, weekStart, weekKey, weekLeft, weekRoll, addWeekPoints, weeklyReward, claimWeekly, rankBoard,
     TOURNEYS, T_STAGES, T_PRIZE, tourneyDef, tourneyPrize, tourneyStatus, tourneyStart, tourneyOpponents, tourneyFinish, tourneyAbandon, placeOf,
   };

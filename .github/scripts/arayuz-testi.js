@@ -151,6 +151,14 @@ const GAME = ['header .hbtns', '#ticker', '#pTop', '#roundInfo', '#pLeft', '#pRi
     await sleep(950);
     await ev(page, () => { const q = (s) => document.querySelector(s); if (!q('#overlay').hidden) { const b = q('#sheet .buttons button'); b && b.click(); } });
     await shot('08-oyun-basi');
+    // ıstaka çerçeveleri: dört koltuğa farklı ıstaka giydir, görüntü al, taşma ölç
+    for (const [tag, list] of [['08e-cerceve1', ['gold', 'buzul', 'alev', 'elmas']], ['08f-cerceve2', ['galaksi', 'elektrik', 'zumrut', 'gold']]]) {
+      await ev(page, (l) => window.__fx && window.__fx.pk && window.__fx.pk(l), list); await sleep(700);
+      await shot(tag);
+      rep[tag] = await ev(page, () => [...document.querySelectorAll('[data-pk]')].map((e) => { const b = e.getBoundingClientRect(), m = e.querySelector('.pkem'), mb = m && m.getBoundingClientRect();
+        return `${e.id || e.className.split(' ')[0]}:${e.dataset.pk} ${Math.round(b.left)},${Math.round(b.top)}-${Math.round(b.right)},${Math.round(b.bottom)} em:${mb ? Math.round(mb.top) + '/' + getComputedStyle(m).visibility : '-'}`; }));
+    }
+    await ev(page, () => window.__fx && window.__fx.pk && window.__fx.pk(null));
     rep.dagitim = await ev(page, () => ({ kalanUcan: document.querySelectorAll('.dealfly').length, gizliTas: [...document.querySelectorAll('#rack .tile')].filter((t) => getComputedStyle(t).opacity !== '1').length, tas: document.querySelectorAll('#rack .tile').length }));
     rep.oyunBasi = await overlaps(page, GAME);
     rep.rot = await ev(page, () => document.body.classList.contains('rot'));

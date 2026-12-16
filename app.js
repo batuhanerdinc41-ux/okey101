@@ -982,6 +982,17 @@
     return `<i class="av" style="--h:${(h + seat * 47) % 360}">${esc((String(name || '?').trim()[0] || '?').toUpperCase())}</i>`;
   };
 
+  /* ıstaka çerçevesi: oyuncunun ıstakası masadaki plakasını süsler (herkes görür) */
+  const PK_EM = { buzul: '❄', zumrut: '◆', alev: '✹', elektrik: 'ϟ', galaksi: '✦', gold: '♛', elmas: '◈' };
+  const pkOf = (s) => (s && s.rk && PK_EM[s.rk] ? s.rk : '');
+  let pkOver = null; // yalnız test: koltuklara ıstaka giydir
+  const lookSeat = (i) => { const s = snap.seats[i]; return pkOver && s ? Object.assign({}, s, { rk: pkOver[i] }) : s; };
+  if (window.__fx) window.__fx.pk = (list) => { pkOver = list; if (snap && snap.game) renderGame(); return !!snap; };
+  function setPk(el, s) {
+    const id = pkOf(s);
+    if (id) el.dataset.pk = id; else delete el.dataset.pk;
+    return id ? `<span class="pkem" aria-hidden="true">${PK_EM[id]}</span><span class="pkfx" aria-hidden="true"></span>` : '';
+  }
   function renderPlayers() {
     const g = snap.game;
     for (const [sel, k] of [['#pLeft', 3], ['#pTop', 2], ['#pRight', 1]]) {
@@ -994,9 +1005,10 @@
       el.dataset.seat = seat;
       const state = p.opened ? (p.opened === 'pairs' ? `${p.openValue} çift` : `açtı ${p.openValue}`) : 'açmadı';
       const pen = p.penalty && g.phase === 'playing' ? ` <span class="pen">+${p.penalty}</span>` : '';
-      setHtml(el, `${avatar(s && s.name, seat, s && s.pic)}<b>${esc(s ? s.name : '—')}${s && !s.connected ? ' ⚠' : ''}${mate ? '<em class="mate">Eş</em>' : ''}</b>
+      const pk = setPk(el, lookSeat(seat));
+      setHtml(el, `${pk}${avatar(s && s.name, seat, s && s.pic)}<b>${esc(s ? s.name : '—')}${s && !s.connected ? ' ⚠' : ''}${mate ? '<em class="mate">Eş</em>' : ''}</b>
         <small class="st"><span>${state}</span><span class="pts">${snap.totals[seat]}p${pen}</span></small>
-        <span class="minirack" aria-hidden="true"><i>ALAZ</i></span><span class="timer"><i></i></span>
+        <span class="minirack" aria-hidden="true"${pkOf(lookSeat(seat)) ? ` data-th="${pkOf(lookSeat(seat))}"` : ''}><i>ALAZ</i></span><span class="timer"><i></i></span>
         ${giftsHtml(seat)}${b && b.until > Date.now() ? `<span class="bubble${b.emoji ? ' emoji' : ` fr-${esc(b.fr || 'sade')}`}">${esc(b.text)}</span>` : ''}`);
     }
   }
@@ -1038,7 +1050,8 @@
     setHtml($('#indicator'), `${tileHtml(g.indicator)}<span>gösterge</span>`);
     const mySeat = snap.seats[g.me];
     $('#roundInfo').classList.toggle('turn', myTurn);
-    setHtml($('#roundInfo'), `${avatar(mySeat && mySeat.name, g.me, myPic())}<b>${esc(mySeat ? mySeat.name : 'Sen')}</b>
+    const myPk = setPk($('#roundInfo'), lookSeat(g.me));
+    setHtml($('#roundInfo'), `${myPk}${avatar(mySeat && mySeat.name, g.me, myPic())}<b>${esc(mySeat ? mySeat.name : 'Sen')}</b>
       <small>${snap.totals[g.me]}p${me.penalty && g.phase === 'playing' ? ` <span style="color:#ff9d8a">+${me.penalty}</span>` : ''} · El ${snap.round}/${snap.options.rounds}${snap.code ? ` · #${snap.code}` : ''}</small>${giftsHtml(g.me)}`);
     const o = snap.options;
     setHtml($('#badges'), [
@@ -1619,7 +1632,7 @@
       const st = i === snap.me ? 'sen' : s.bot ? 'bot' : i === snap.host ? 'masa sahibi' : s.connected ? 'hazır' : 'koptu';
       const live = s.bot || s.connected ? ' on' : '';
       const crown = i === snap.host ? '<span class="crown" title="Masa sahibi" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 8l4.5 4L12 5l4.5 7L21 8l-2 11H5z"/></svg></span>' : '';
-      return `<div class="${cls}"><span class="sav">${avatar(s.name, i, s.pic)}<i class="sdot${live}"></i>${crown}${team}</span><span class="snm"><b>${esc(s.name)}</b><small>${s.level ? 'Sv ' + s.level + ' · ' : ''}${st}</small></span></div>`;
+      return `<div class="${cls}"${pkOf(s) ? ` data-pk="${pkOf(s)}"` : ''}><span class="sav">${avatar(s.name, i, s.pic)}<i class="sdot${live}"></i>${crown}${team}</span><span class="snm"><b>${esc(s.name)}</b><small>${s.level ? 'Sv ' + s.level + ' · ' : ''}${st}</small></span></div>`;
     }).join('');
     $('#oRounds').value = o.rounds; $('#oTime').value = o.turnTime; $('#oBot').value = o.bot || 'orta';
     $('#oStake').value = String(o.stake ? (o.table >= 0 ? o.table + 1 : (P.STAKES.indexOf(P.tierFor(o.stake)) + 1)) : 0);
@@ -2400,7 +2413,7 @@
   /* ---------- Elmas, Market, görevler, rozetler ---------- */
   const gemIco = (cls = '') => `<i class="gem${cls ? ' ' + cls : ''}" aria-hidden="true"><svg viewBox="0 0 24 24"><path class="g1" d="M6.5 3h11L22 9l-10 12L2 9z"/><path class="g2" d="M2 9h20L12 21z"/><path class="g3" d="M6.5 3L9 9l3-6 3 6 2.5-6"/><path class="g4" d="M9 9l3 12 3-12"/></svg></i>`;
   // Masada başkalarına giden görünüm: sohbet çerçevesi ve öne çıkan rozetler
-  function myLook() { return prof ? { fr: prof.frame, bd: P.showBadges(prof) } : {}; }
+  function myLook() { return prof ? { fr: prof.frame, rk: prof.rack, bd: P.showBadges(prof) } : {}; }
   // Rozet simgeleri (özgün çizimler)
   const BADGE_ICON = {
     cards: '<path d="M7 5h8a2 2 0 0 1 2 2v12H9a2 2 0 0 1-2-2z"/><path d="M11 3h7a2 2 0 0 1 2 2v11"/>',
@@ -2819,9 +2832,10 @@
       : friend ? '<button type="button" class="btn" disabled>✓ Arkadaşın</button>'
       : s.fc ? `<button type="button" class="btn gold" data-act="pfriend" data-fc="${esc(s.fc)}">＋ Arkadaş ekle</button>`
       : '<button type="button" class="btn" disabled>Arkadaş kodu yok</button>';
-    sheet(`<div class="pcard">${avatar(s.name, seat, s.pic)}<div class="pc-info"><b>${esc(s.name)}</b>${tag}
+    sheet(`<div class="pcard"${pkOf(s) ? ` data-pk="${pkOf(s)}"` : ''}>${avatar(s.name, seat, s.pic)}<div class="pc-info"><b>${esc(s.name)}</b>${tag}
         <span class="pc-lv"><i>Seviye</i>${lv}</span>
-        <small>${snap.totals[seat]} puan bu maçta${s.fc && !s.bot ? ` · kod ${esc(s.fc)}` : ''}</small></div></div>
+        <small>${snap.totals[seat]} puan bu maçta${s.fc && !s.bot ? ` · kod ${esc(s.fc)}` : ''}</small>
+        ${pkOf(s) ? `<span class="pc-rk" data-pk="${pkOf(s)}"><i aria-hidden="true">${PK_EM[pkOf(s)]}</i>${esc((P.shopItem('rack', s.rk) || {}).name || '')} ıstaka</span>` : ''}</div></div>
       ${s.bd && s.bd.length ? `<div class="pc-badges">${badgeRow(s.bd)}</div>` : '<p class="note pc-nob">Henüz rozeti yok.</p>'}
       <div class="pc-acts">${add}<button type="button" class="btn" data-act="pgifts" data-seat="${seat}">🎁 Hediye gönder</button></div>
       ${!s.bot && s.fc ? `<div class="pc-acts pc-mod">${P0.isBlocked(prof, s.fc)

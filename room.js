@@ -44,6 +44,11 @@
   };
   const botFrame = (name) => { const P = prof(), lv = botLevel(name); let h = 5; for (const c of String(name)) h = (h * 43 + c.charCodeAt(0)) % 9973;
     const ok = P.FRAMES.filter((f) => f.lv <= lv); return h % 3 ? ok[h % ok.length].id : 'sade'; };
+  // Botların ıstakası: seviyeye göre, adla sabit. Yüksek seviyeli botta pahalı ıstaka daha olası.
+  const botRack = (name) => { const P = prof(), lv = botLevel(name); let h = 11; for (const c of String(name)) h = (h * 31 + c.charCodeAt(0)) % 9973;
+    if (h % 5 < 2) return 'ceviz';
+    const top = lv >= 25 ? 4 : lv >= 15 ? 3 : lv >= 8 ? 2 : 1, ok = P.RACKS.filter((r) => r.tier >= 1 && r.tier <= top);
+    return ok[h % ok.length].id; };
 
   class Room {
     constructor({ code = '', options = {}, onChange = () => {}, rng, newToken, botDelay = 900, autoNext = 45000, botNames }) {
@@ -118,7 +123,7 @@
       const lv = info && Number(info.level), fc = info && String(info.fc || ''), pc = info ? Number(info.pic) : -1;
       this.seats[seat] = { name: clean(name), token: t, bot: false, connected: true,
         level: lv >= 1 && lv <= 999 ? Math.floor(lv) : 1, fc: /^[A-Z0-9]{4}-[A-Z0-9]{4}$/.test(fc) ? fc : '', pic: Number.isInteger(pc) && pc >= 0 && pc < 12 ? pc : -1,
-        fr: prof().cleanFrame(info && info.fr), bd: prof().cleanBadges(info && info.bd) };
+        fr: prof().cleanFrame(info && info.fr), rk: prof().cleanRack(info && info.rk), bd: prof().cleanBadges(info && info.bd) };
       this.turnKey = ''; // bot yerine oturana süre baştan başlar
       if (!this.humans().some((s) => s === this.seats[this.host])) this.host = seat;
       this.log(seat, `${this.seats[seat].name} masaya katıldı`);
@@ -362,7 +367,7 @@
         status: this.status,
         me: seat,
         host: this.host,
-        seats: this.seats.map((s) => s && { name: s.name, bot: s.bot, connected: s.connected, level: s.bot ? botLevel(s.name) : (s.level || 1), fc: s.bot ? '' : (s.fc || ''), pic: s.bot ? botPic(s.name) : (Number.isInteger(s.pic) ? s.pic : -1), fr: s.bot ? botFrame(s.name) : (s.fr || 'sade'), bd: s.bot ? botBadges(s.name) : (s.bd || []) }),
+        seats: this.seats.map((s) => s && { name: s.name, bot: s.bot, connected: s.connected, level: s.bot ? botLevel(s.name) : (s.level || 1), fc: s.bot ? '' : (s.fc || ''), pic: s.bot ? botPic(s.name) : (Number.isInteger(s.pic) ? s.pic : -1), fr: s.bot ? botFrame(s.name) : (s.fr || 'sade'), rk: s.bot ? botRack(s.name) : (s.rk || 'ceviz'), bd: s.bot ? botBadges(s.name) : (s.bd || []) }),
         options: this.options,
         round: this.round,
         totals: this.totals,
