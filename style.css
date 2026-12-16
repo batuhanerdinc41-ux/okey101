@@ -2265,3 +2265,6 @@ html[data-felt] #table { background:
 .lite :is(.player, #roundInfo)[data-pk], .lite .pkfx::after, .lite [data-pk] .pkem { animation: none !important; }
 .lite .pkfx::after { display: none; }
 @media (prefers-reduced-motion: reduce) { :is(.player, #roundInfo)[data-pk], .pkfx::after, [data-pk] .pkem { animation: none !important; } }
+/* üstteki plakalarda rozet sol kenarda: ekranın üstünden taşmaz, ada binmez */
+:is(#pTop, #roundInfo) .pkem { top: 50%; left: -10px; transform: translateY(-50%); }
+.compact :is(#pTop, #roundInfo) .pkem, .tiny :is(#pTop, #roundInfo) .pkem { top: 50%; left: -8px; }
