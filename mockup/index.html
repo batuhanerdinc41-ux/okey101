@@ -1,0 +1,91 @@
+<!doctype html><html><head><meta charset="utf-8">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@600;700;800&family=Sora:wght@700&display=swap">
+<style>
+:root { --c0:#cf2a31; --c1:#c88500; --c2:#1664c4; --c3:#1b1d1f; --body:'Barlow Semi Condensed',sans-serif;
+  --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='900' height='220'%3E%3Cfilter id='a' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.0035 0.11' numOctaves='5' seed='21' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .22 0 0 0 0 .09 0 0 0 0 .01 2.2 0 0 0 -.95'/%3E%3C/filter%3E%3Cfilter id='b' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.02 0.6' numOctaves='3' seed='5' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 .88 0 0 0 0 .66 1.5 0 0 0 -.72'/%3E%3C/filter%3E%3Crect width='900' height='220' filter='url(%23a)'/%3E%3Crect width='900' height='220' filter='url(%23b)' opacity='.6'/%3E%3C/svg%3E"); }
+* { box-sizing: border-box; }
+body { margin:0; font-family: var(--body); }
+.scene { width:1000px; height:760px; padding:34px 40px; display:flex; flex-direction:column; gap:46px; align-items:center;
+  background: radial-gradient(120% 90% at 50% 30%, #1f6b47, #0f3d27 70%, #0a2a1b); }
+.cap { color:#e9dcb8; font:700 20px/1 var(--body); letter-spacing:.04em; margin-bottom:12px; text-align:center; opacity:.9 }
+
+/* ---------- taş ---------- */
+.tile { --tw:40px; width: calc(var(--tw) - 2px); height: calc(var(--tw) * 1.36); position:relative; display:flex; flex-direction:column; align-items:center; justify-content:center;
+  border-radius: calc(var(--tw) * .13); line-height:1;
+  background: radial-gradient(120% 55% at 30% 4%, rgba(255,255,255,.95), rgba(255,255,255,0) 60%), linear-gradient(180deg, #fffefb 0%, #f6f3ea 55%, #e6e1d3 100%);
+  box-shadow: inset 0 1px 0 #fff, inset 1px 0 0 rgba(255,255,255,.8), inset -1px 0 0 rgba(140,128,100,.25), inset 0 -2px 2px rgba(130,115,85,.22),
+    0 3px 0 #cfc8b4, 0 4px 0 #9c9480, 2px 5px 6px rgba(0,0,0,.45), 0 1px 1px rgba(0,0,0,.25); }
+.tile b { font: 800 calc(var(--tw) * .74)/.95 var(--body); letter-spacing:-.05em; text-shadow: 0 1px 0 rgba(255,255,255,.8), 0 -.5px 0 rgba(0,0,0,.25); }
+.tile i { width: calc(var(--tw)*.22); height: calc(var(--tw)*.22); margin-top: calc(var(--tw)*.1); border-radius:50%;
+  border: 1.4px solid #c3c0b8; background: radial-gradient(circle at 40% 35%, #fbfaf6, #d9d5cb 75%); box-shadow: inset 0 1px 1px rgba(0,0,0,.15), 0 1px 0 #fff; }
+.c0{color:var(--c0)} .c1{color:var(--c1)} .c2{color:var(--c2)} .c3{color:var(--c3)}
+.tile.wild { background: radial-gradient(120% 55% at 30% 4%, rgba(255,255,240,.9), transparent 60%), linear-gradient(180deg,#fffaea,#f8e6ae 60%,#ecd187); }
+.tile.wild::after { content:'★'; position:absolute; top:0; right:2px; font-size:13px; color:#c98a06; }
+
+/* ---------- ıstaka ---------- */
+.wrap { position:relative; }
+.wrap .shadow { position:absolute; left:2%; right:2%; top:22%; bottom:-14px; border-radius:30% 30% 14px 14px / 20% 20% 14px 14px; background: rgba(0,0,0,.55); filter: blur(12px); }
+.rack {
+  --tw:40px; --pt:11px; --row: calc(var(--tw) * 1.36 + 8px); --lip: 20px; --u: 11px; --l: 4px;
+  --R1: calc(var(--pt) + var(--row)); --R2: calc(var(--pt) + var(--row) * 2);
+  position:relative; display:grid; grid-template-columns: repeat(16, var(--tw)); grid-auto-rows: var(--row);
+  padding: var(--pt) 16px var(--lip);
+  clip-path: polygon(var(--u) 0, calc(100% - var(--u)) 0, calc(100% - var(--u)) var(--R1), calc(100% - var(--l)) calc(var(--R1) + 5px),
+    calc(100% - var(--l)) calc(var(--R2) - 7px), 100% calc(var(--R2) - 3px), 100% 100%, 0 100%, 0 calc(var(--R2) - 3px),
+    var(--l) calc(var(--R2) - 7px), var(--l) calc(var(--R1) + 5px), var(--u) var(--R1));
+  background:
+    /* üst ray: yuvarlak tahta çubuk */
+    linear-gradient(180deg, var(--hi) 0, var(--f1) 3px, var(--f2) calc(var(--pt) - 2px), var(--dk) var(--pt), transparent var(--pt)),
+    /* ÜST KAT: içeride, gölgede */
+    linear-gradient(180deg, rgba(0,0,0,.55) var(--pt), rgba(0,0,0,.30) calc(var(--pt) + 10px), rgba(0,0,0,.16) calc(var(--pt) + 30px), rgba(0,0,0,.22) calc(var(--R1) - 8px), transparent calc(var(--R1) - 8px)),
+    /* ALT KAT: önde; tepesine üst katın çıkıntısının gölgesi düşer */
+    linear-gradient(180deg, transparent var(--R1), rgba(0,0,0,.62) var(--R1), rgba(0,0,0,.28) calc(var(--R1) + 6px), rgba(0,0,0,.06) calc(var(--R1) + 18px), rgba(255,236,200,.08) calc(var(--R1) + 36px), rgba(0,0,0,.08) calc(var(--R2) - 8px), transparent calc(var(--R2) - 8px)),
+    /* yan duvarlar: üst katta koyu (içeride), alt katta ışık alan */
+    linear-gradient(90deg, rgba(0,0,0,.55) var(--u), rgba(0,0,0,.25) calc(var(--u) + 4px), transparent calc(var(--u) + 10px), transparent calc(100% - var(--u) - 10px), rgba(0,0,0,.3) calc(100% - var(--u) - 4px), rgba(0,0,0,.6) calc(100% - var(--u))) 0 0 / 100% var(--R1) no-repeat,
+    linear-gradient(90deg, rgba(255,235,200,.22) var(--l), rgba(0,0,0,.18) calc(var(--l) + 2px), transparent calc(var(--l) + 9px), transparent calc(100% - var(--l) - 9px), rgba(0,0,0,.28) calc(100% - var(--l) - 2px), rgba(0,0,0,.45) calc(100% - var(--l))) 0 var(--R1) / 100% var(--row) no-repeat,
+    var(--skin);
+}
+.rack > .slot { display:flex; justify-content:center; align-items:flex-start; position:relative; z-index:1; }
+/* üst kat uzakta: biraz küçük, biraz geride */
+.rack > .slot:nth-child(-n+16) { transform: scale(.93); transform-origin: 50% calc(100% - 8px); }
+/* önde çizilenler: üst katın ince çıtası (girinti), ön katın kalın çıkıntılı dudağı */
+.rack::after { content:''; position:absolute; inset:0; z-index:2; pointer-events:none;
+  background:
+    /* üst katta taşların üstüne düşen hafif gölge: geride dursun */
+    linear-gradient(180deg, transparent var(--pt), rgba(18,8,0,.34) var(--pt), rgba(18,8,0,.14) calc(var(--pt) + 16px), rgba(18,8,0,.10) calc(var(--R1) - 8px), transparent calc(var(--R1) - 8px)),
+    /* üst katın çıtası: ince, geride */
+    linear-gradient(180deg, transparent calc(var(--R1) - 8px), var(--hi2) calc(var(--R1) - 8px), var(--f1) calc(var(--R1) - 6px), var(--f2) calc(var(--R1) - 1px), var(--dk) calc(var(--R1) - 1px), var(--dk) var(--R1), transparent var(--R1)),
+    /* ön kat dudağı: üst yüzü ışık alır, ön yüzü kalın, en önde */
+    linear-gradient(180deg, transparent calc(var(--R2) - 9px), rgba(0,0,0,.35) calc(var(--R2) - 9px), var(--hi) calc(var(--R2) - 8px), var(--hi) calc(var(--R2) - 6px),
+      var(--f1) calc(var(--R2) - 3px), var(--f1) var(--R2), var(--f2) calc(100% - 4px), var(--dk) calc(100% - 1px), #000 100%),
+    /* ön dudağın üst yüzünde parlak çizgi */
+    linear-gradient(90deg, transparent 0, rgba(255,255,255,.35) 30%, rgba(255,255,255,.5) 50%, rgba(255,255,255,.35) 70%, transparent 100%) 0 calc(var(--R2) - 8px) / 100% 1px no-repeat,
+    var(--grain) 0 calc(var(--R2) - 3px) / 900px 220px;
+  background-repeat: no-repeat, no-repeat, no-repeat, no-repeat, no-repeat;
+  background-size: auto, auto, auto, 100% 1px, 100% calc(var(--lip) + 3px);
+}
+.rack .brand { position:absolute; left:0; right:0; bottom:4px; z-index:3; text-align:center; font:700 10px/1 'Sora',sans-serif; letter-spacing:.6em; padding-left:.6em; color: var(--eng); text-shadow: 0 1px 0 var(--engl); }
+/* ön dudak yanlarda metal başlık */
+.rack .cap-l, .rack .cap-r { position:absolute; z-index:3; bottom:0; height: calc(var(--lip) + 9px); width: 14px; pointer-events:none;
+  background: linear-gradient(180deg, #f2f4f6, #b9bec4 40%, #7c8188 80%, #4c5056); border-radius: 0 0 0 5px; box-shadow: inset -1px 0 0 rgba(255,255,255,.4), 1px 0 2px rgba(0,0,0,.4); }
+.rack .cap-r { right:0; border-radius: 0 0 5px 0; box-shadow: inset 1px 0 0 rgba(255,255,255,.4), -1px 0 2px rgba(0,0,0,.4); }
+.rack .cap-l::after, .rack .cap-r::after { content:''; position:absolute; left:5px; top:12px; width:4px; height:4px; border-radius:50%; background: radial-gradient(circle at 35% 35%, #fff, #8d9399 60%, #3c4045); }
+
+/* modeller */
+[data-th="ceviz"] .rack { --hi:#f4c98c; --hi2:#c99358; --f1:#b8742f; --f2:#7d4719; --dk:#2e1405; --eng: rgba(52,24,4,.75); --engl: rgba(255,214,160,.35);
+  --skin: var(--grain), radial-gradient(70% 120% at 35% 120%, rgba(255,200,130,.18), transparent 60%), linear-gradient(180deg, #a8662a 0%, #bf7a35 45%, #b06c2c 75%, #95561f 100%); }
+[data-th="gold"] .rack { --hi:#fff6cf; --hi2:#e9c86a; --f1:#e2b13e; --f2:#9a6b0e; --dk:#3d2700; --eng: rgba(90,55,0,.7); --engl: rgba(255,250,220,.5);
+  --skin: repeating-linear-gradient(0deg, rgba(255,255,255,.08) 0 1px, transparent 1px 3px), radial-gradient(60% 120% at 30% 0%, rgba(255,255,230,.45), transparent 60%), linear-gradient(180deg, #f3cf6a 0%, #e0aa35 45%, #c68d1e 80%, #a97314 100%); }
+</style></head><body>
+<div class="scene">
+  <div><div class="cap">Ceviz (ücretsiz)</div><div class="wrap" id="r1" data-th="ceviz"><div class="shadow"></div><div class="rack" id="k1"></div></div></div>
+  <div><div class="cap">Gold (ücretli)</div><div class="wrap" id="r2" data-th="gold"><div class="shadow"></div><div class="rack" id="k2"></div></div></div>
+</div>
+<script>
+const up = ['5c0','5c1','5c3',null,'2c1','2c3',null,null,'11c1',null,'W',null,'12c1','12c0','12c3',null];
+const dn = ['4c1','5c1',null,'10c2','10c1',null,'8c2','8c1',null,'3c0',null,'13c1','13c3','13c0',null,null];
+function tile(t){ if(!t) return ''; if(t==='W') return '<span class="tile wild c2"><b>7</b><i></i></span>';
+  const m=t.match(/(\d+)(c\d)/); return `<span class="tile ${m[2]}"><b>${m[1]}</b><i></i></span>`; }
+for (const k of ['k1','k2']) { const el=document.getElementById(k);
+  el.innerHTML = [...up, ...dn].map(t=>`<div class="slot">${tile(t)}</div>`).join('') + '<span class="brand">ALAZ</span><span class="cap-l"></span><span class="cap-r"></span>'; }
+</script></body></html>
