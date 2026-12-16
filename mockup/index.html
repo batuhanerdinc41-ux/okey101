@@ -32,9 +32,9 @@ body { margin:0; font-family: var(--body); }
   padding: var(--pt) 22px var(--lip);
   background:
     /* üst ray: yuvarlak tahta çubuk */
-    linear-gradient(180deg, var(--f2) 0, var(--f1) 1px, var(--hi) 3.5px, var(--f1) 6px, var(--f2) calc(var(--pt) - 1px), var(--dk) var(--pt), transparent var(--pt)),
+    linear-gradient(180deg, var(--hi) 0, var(--f1) 1.5px, var(--dk) 2.5px, transparent 2.5px),
     /* ÜST KAT: içeride, gölgede */
-    linear-gradient(180deg, rgba(0,0,0,.55) var(--pt), rgba(0,0,0,.30) calc(var(--pt) + 10px), rgba(0,0,0,.16) calc(var(--pt) + 30px), rgba(0,0,0,.22) calc(var(--R1) - 8px), transparent calc(var(--R1) - 8px)),
+    linear-gradient(180deg, rgba(0,0,0,.55) 2.5px, rgba(0,0,0,.30) calc(var(--pt) + 10px), rgba(0,0,0,.16) calc(var(--pt) + 30px), rgba(0,0,0,.22) calc(var(--R1) - 8px), transparent calc(var(--R1) - 8px)),
     /* ALT KAT: önde; tepesine üst katın çıkıntısının gölgesi düşer */
     linear-gradient(180deg, transparent var(--R1), rgba(0,0,0,.62) var(--R1), rgba(0,0,0,.28) calc(var(--R1) + 6px), rgba(0,0,0,.06) calc(var(--R1) + 18px), rgba(255,236,200,.08) calc(var(--R1) + 36px), rgba(0,0,0,.08) calc(var(--R2) - 8px), transparent calc(var(--R2) - 8px)),
     /* yan duvarlar: üst katta koyu (içeride), alt katta ışık alan */
