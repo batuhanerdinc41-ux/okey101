@@ -10,7 +10,7 @@ body { margin:0; font-family: var(--body); }
 .cap { color:#e9dcb8; font:700 20px/1 var(--body); letter-spacing:.04em; margin-bottom:12px; text-align:center; opacity:.9 }
 
 /* ---------- taş ---------- */
-.tile { --tw:40px; width: calc(var(--tw) - 2px); height: calc(var(--tw) * 1.36); position:relative; display:flex; flex-direction:column; align-items:center; justify-content:center;
+.tile { --tw:44px; width: calc(var(--tw) - 2px); height: calc(var(--tw) * 1.36); position:relative; display:flex; flex-direction:column; align-items:center; justify-content:center;
   border-radius: calc(var(--tw) * .13); line-height:1;
   background: radial-gradient(120% 55% at 30% 4%, rgba(255,255,255,.95), rgba(255,255,255,0) 60%), linear-gradient(180deg, #fffefb 0%, #f6f3ea 55%, #e6e1d3 100%);
   box-shadow: inset 0 1px 0 #fff, inset 1px 0 0 rgba(255,255,255,.8), inset -1px 0 0 rgba(140,128,100,.25), inset 0 -2px 2px rgba(130,115,85,.22),
@@ -26,7 +26,7 @@ body { margin:0; font-family: var(--body); }
 .wrap { position:relative; }
 .wrap .shadow { position:absolute; left:-2%; right:-2%; top:22%; bottom:-14px; border-radius:30% 30% 14px 14px / 20% 20% 14px 14px; background: rgba(0,0,0,.55); filter: blur(12px); }
 .rack {
-  --tw:40px; --pt:11px; --row: calc(var(--tw) * 1.36 + 8px); --lip: 17px; --u: 11px; --l: 4px;
+  --tw:44px; --pt:11px; --row: calc(var(--tw) * 1.36 + 8px); --lip: 13px; --u: 11px; --l: 4px;
   --R1: calc(var(--pt) + var(--row)); --R2: calc(var(--pt) + var(--row) * 2);
   position:relative; display:grid; grid-template-columns: repeat(16, var(--tw)); grid-auto-rows: var(--row);
   padding: var(--pt) 22px var(--lip);
@@ -34,7 +34,7 @@ body { margin:0; font-family: var(--body); }
     /* üst ray: yuvarlak tahta çubuk */
     linear-gradient(180deg, var(--hi) 0, var(--f1) 1.5px, var(--dk) 2.5px, transparent 2.5px),
     /* ÜST KAT: içeride, gölgede */
-    linear-gradient(180deg, rgba(0,0,0,.55) 2.5px, rgba(0,0,0,.30) calc(var(--pt) + 10px), rgba(0,0,0,.16) calc(var(--pt) + 30px), rgba(0,0,0,.22) calc(var(--R1) - 8px), transparent calc(var(--R1) - 8px)),
+    linear-gradient(180deg, rgba(0,0,0,.55) 2.5px, rgba(0,0,0,.30) calc(var(--pt) + 10px), rgba(0,0,0,.16) calc(var(--pt) + 30px), rgba(0,0,0,.22) calc(var(--R1) - 6px), transparent calc(var(--R1) - 6px)),
     /* ALT KAT: önde; tepesine üst katın çıkıntısının gölgesi düşer */
     linear-gradient(180deg, transparent var(--R1), rgba(0,0,0,.62) var(--R1), rgba(0,0,0,.28) calc(var(--R1) + 6px), rgba(0,0,0,.06) calc(var(--R1) + 18px), rgba(255,236,200,.08) calc(var(--R1) + 36px), rgba(0,0,0,.08) calc(var(--R2) - 8px), transparent calc(var(--R2) - 8px)),
     /* yan duvarlar: üst katta koyu (içeride), alt katta ışık alan */
@@ -49,10 +49,10 @@ body { margin:0; font-family: var(--body); }
 .rack::after { content:''; position:absolute; inset:0; z-index:2; pointer-events:none;
   background:
     /* üst katta taşların üstüne düşen hafif gölge: geride dursun */
-    linear-gradient(180deg, transparent var(--pt), rgba(18,8,0,.34) var(--pt), rgba(18,8,0,.14) calc(var(--pt) + 16px), rgba(18,8,0,.10) calc(var(--R1) - 8px), transparent calc(var(--R1) - 8px)),
+    linear-gradient(180deg, transparent var(--pt), rgba(18,8,0,.34) var(--pt), rgba(18,8,0,.14) calc(var(--pt) + 16px), rgba(18,8,0,.10) calc(var(--R1) - 6px), transparent calc(var(--R1) - 6px)),
     /* üst katın çıtası: ince, yuvarlak, geride; taşların dibini 1px örter */
-    linear-gradient(180deg, transparent calc(var(--R1) - 9px), rgba(0,0,0,.4) calc(var(--R1) - 9px), var(--hi2) calc(var(--R1) - 8px), var(--hi) calc(var(--R1) - 6.5px),
-      var(--f1) calc(var(--R1) - 4px), var(--f2) calc(var(--R1) - 1px), var(--dk) calc(var(--R1) - 1px), var(--dk) var(--R1), transparent var(--R1)),
+    linear-gradient(180deg, transparent calc(var(--R1) - 7px), rgba(0,0,0,.4) calc(var(--R1) - 7px), var(--hi2) calc(var(--R1) - 6.2px), var(--hi) calc(var(--R1) - 5px),
+      var(--f1) calc(var(--R1) - 3px), var(--f2) calc(var(--R1) - 1px), var(--dk) calc(var(--R1) - 1px), var(--dk) var(--R1), transparent var(--R1)),
     /* ön kat dudağı: kalın, yuvarlak üst kenar ışık alır, taşların dibini örter, en önde */
     linear-gradient(180deg, transparent calc(var(--R2) - 12px), rgba(0,0,0,.45) calc(var(--R2) - 12px), var(--f1) calc(var(--R2) - 11px), var(--hi) calc(var(--R2) - 8.5px),
       var(--hi) calc(var(--R2) - 7.5px), var(--f1) calc(var(--R2) - 4px), var(--f1) var(--R2), var(--f2) calc(100% - 3px), var(--dk) calc(100% - 1px), #000 100%),
@@ -63,7 +63,7 @@ body { margin:0; font-family: var(--body); }
   background-repeat: no-repeat, no-repeat, no-repeat, no-repeat, no-repeat;
   background-size: auto, auto, auto, 100% 1.5px, 100% calc(var(--lip) + 4px);
 }
-.rack .brand { position:absolute; left:0; right:0; bottom:4px; z-index:3; text-align:center; font:700 10px/1 'Sora',sans-serif; letter-spacing:.6em; padding-left:.6em; color: var(--eng); text-shadow: 0 1px 0 var(--engl); }
+.rack .brand { position:absolute; left:0; right:0; bottom:2px; z-index:3; text-align:center; font:700 13px/1 'Sora',sans-serif; letter-spacing:.55em; padding-left:.55em; color: var(--eng); text-shadow: 0 1px 0 var(--engl); }
 /* ön dudak yanlarda metal başlık */
 .rack .cap-l, .rack .cap-r { position:absolute; z-index:3; bottom:0; height: calc(var(--lip) + 12px); width: 13px; pointer-events:none;
   background: linear-gradient(180deg, #f2f4f6, #b9bec4 40%, #7c8188 80%, #4c5056); border-radius: 0 0 0 5px; box-shadow: inset -1px 0 0 rgba(255,255,255,.4), 1px 0 2px rgba(0,0,0,.4); }
