@@ -2430,3 +2430,5 @@ footer.mine #rack#rack { box-shadow: 0 0 0 2px var(--gold), 0 9px 16px -4px rgba
 .tile.back { background: linear-gradient(160deg, #f1e7cd, #d6c59b); }
 .tile.okeyback { background: linear-gradient(160deg, #f6e2a6, #d9b45e); }
 .tile.back::before { content: ''; position: absolute; inset: 18%; border-radius: 4px; border: 1px solid rgba(120,90,40,.35); }
+/* rakip plakası sık yeniden çizilir (düşünme noktaları, süre çubuğu): minyatürde ağır doku kullanma */
+.player .minirack.minirack.minirack { --grain: linear-gradient(transparent, transparent); }
