@@ -98,6 +98,10 @@ const GAME = ['header .hbtns', '#ticker', '#pTop', '#roundInfo', '#pLeft', '#pRi
       ['05-turnuva', () => document.querySelector('#modeTourney').click()], ['06-siralama', () => document.querySelector('#modeRank').click()]]) {
       await ev(page, fn); await shot(tag); await closeSheet(page); await sleep(300);
     }
+    // mağazadaki ıstaka önizlemeleri (3B)
+    await ev(page, () => document.querySelector('#gemsBtn').click()); await sleep(300);
+    await ev(page, () => { const b = document.querySelector('.mk-tabs [data-tab="rack"]'); b && b.click(); }); await sleep(400);
+    await shot('04b-market-istaka'); await closeSheet(page); await sleep(300);
     await ev(page, () => document.querySelector('#modeClassic').click());
     await shot('07-masa-sec');
     // masa bekleme ekranı (online lobi) örnek verilerle
