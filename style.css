@@ -2280,3 +2280,5 @@ html[data-felt] #table { background:
 .compact .player .think i, .tiny .player .think i { width: 4px; height: 4px; }
 .lite .player .think i { animation: none; opacity: .8; }
 @media (prefers-reduced-motion: reduce) { .player .think i { animation: none; opacity: .8; } }
+#pTop .think, .compact #pTop .think, .tiny #pTop .think { top: auto; bottom: -8px; }
+#pTop .think::after { bottom: auto; top: -4px; }
