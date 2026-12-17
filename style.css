@@ -2443,7 +2443,8 @@ footer.mine #rack#rack, footer.mine #rack#rack[data-th] { box-shadow: 0 9px 16px
 #stage #game #myTimer > b { position: absolute; right: 0; top: 50%; transform: translateY(-50%); min-width: 30px; height: 16px; padding: 0 5px; border-radius: 8px; display: grid; place-items: center;
   font: 800 11px/1 var(--body); color: #2a1a05; background: linear-gradient(#f6d58f, #dba24a); }
 #stage #game #myTimer > b:empty { background: rgba(255,255,255,.06); }
-#stage #game #myTimer.low > b { color: #fff; background: linear-gradient(#ff7a68, #d23a2e); }
+#stage #game #myTimer.low > b:not(:empty) { color: #fff; background: linear-gradient(#ff7a68, #d23a2e); }
 #stage #game #myTimer.low > i { box-shadow: 0 0 10px rgba(255,80,60,.6); }
 /* v46: yan tahtalar ıstakanın uçları olsun; tahtanın dışında kalan ahşap kesilir, tahta ıstakanın üstüne binmiş görünmez */
 #rack#rack { clip-path: polygon(calc(var(--sd) - 6px) -6px, calc(100% - var(--sd) + 6px) -6px, 100% 100%, 100% calc(100% + 26px), 0 calc(100% + 26px), 0 100%); }
+#stage #game #myTimer.none { visibility: hidden; }

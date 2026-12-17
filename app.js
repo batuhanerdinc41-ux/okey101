@@ -1152,6 +1152,8 @@
   function tickTimer() {
     const on = snap && snap.game && turnEnds && snap.game.phase === 'playing';
     const frac = on ? Math.max(0, Math.min(1, (turnEnds - Date.now()) / (snap.options.turnTime * 1000))) : 0;
+    const mt = $('#myTimer'), noTime = !(snap && snap.options && snap.options.turnTime > 0);
+    if (mt && mt.classList.contains('none') !== noTime) mt.classList.toggle('none', noTime);
     if (!on && tickTimer.off) return;
     tickTimer.off = !on;
     const paint = (el, show) => {
