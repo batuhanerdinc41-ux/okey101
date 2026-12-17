@@ -1690,6 +1690,7 @@
     r.disabled = !host || r.max === r.min;
     $('#oFeeVal').textContent = `${fmt(o.stake)} çip · kazanana ${o.hazard ? '× ortalık' : fmt(o.stake * 4)}`;
   }
+  slideRange($('#oFee'));
   $('#oFee').addEventListener('input', () => { $('#oFeeVal').textContent = `${fmt(Number($('#oFee').value))} çip · kazanana ${$('#oHaz') && $('#oHaz').checked ? '× ortalık' : fmt(Number($('#oFee').value) * 4)}`; });
   $('#opts').onchange = () => {
     const ti = Number($('#oStake').value) - 1, T = P.STAKES[ti];
@@ -2100,7 +2101,7 @@
     $('#stakes').innerHTML = free + P.STAKES.map((s, i) => {
       const st = P.stakeStatus(prof, s.entry, i);
       const tag = st.ok ? (best === s ? 'Sana uygun' : 'Açık')
-        : st.kind === 'level' ? `🔒 ${s.minLevel}. seviye` : st.kind === 'low' ? 'Çipin yetersiz' : 'Fazla iyisin';
+        : st.kind === 'level' ? `🔒 ${s.minLevel}. seviye` : 'Çipin yetersiz';
       const range = s.max === null ? `${fmt(s.entry)} ve üzeri` : `${fmt(s.entry)} – ${fmt(s.max)}`;
       const shown = sel.t === i ? sel.amt : s.entry;
       return `<button type="button" class="stake t${i + 1}${sel.t === i ? ' on' : ''}${st.ok ? '' : ' locked ' + st.kind}" data-stake="${i}">${emb(i + 1)}<b>${s.name}</b><span class="fee"><i class="coin sm" aria-hidden="true"></i>${fmt(shown)}</span><small class="rng">${range}</small><small class="lv">Seviye ${s.levels}</small><span class="tag ${st.ok ? 'ok' : st.kind}">${tag}</span></button>`;
@@ -2126,6 +2127,24 @@
     store.set('okey.stake', T ? { t: i, amt: cur.t === i ? cur.amt : T.entry } : { t: -1, amt: 0 });
     renderSetup();
   });
+  // Kaydırıcıyı parmağın yerine göre kendimiz sürüyoruz: döndürülmüş/ölçeklenmiş ekranda yerleşik kaydırıcı yalnız uçlara atlıyordu
+  function slideRange(r) {
+    const at = (e) => {
+      const b = r.getBoundingClientRect(), rot = document.body.classList.contains('rot');
+      const f = Math.max(0, Math.min(1, rot ? (e.clientY - b.top) / b.height : (e.clientX - b.left) / b.width));
+      const min = Number(r.min), max = Number(r.max), step = Number(r.step) || 1;
+      const v = Math.min(max, min + Math.round((f * (max - min)) / step) * step);
+      if (String(v) !== r.value) { r.value = String(v); r.dispatchEvent(new Event('input')); }
+    };
+    let on = false;
+    r.style.touchAction = 'none';
+    r.addEventListener('pointerdown', (e) => { if (r.disabled) return; e.preventDefault(); on = true; try { r.setPointerCapture(e.pointerId); } catch {} at(e); });
+    r.addEventListener('pointermove', (e) => { if (on) { e.preventDefault(); at(e); } });
+    const end = () => { if (!on) return; on = false; r.dispatchEvent(new Event('change')); };
+    r.addEventListener('pointerup', end); r.addEventListener('pointercancel', end);
+    for (const t of ['mousedown', 'touchstart']) r.addEventListener(t, (e) => e.preventDefault(), { passive: false });
+  }
+  slideRange($('#feeRange'));
   $('#feeRange').addEventListener('input', () => {
     const v = Number($('#feeRange').value);
     $('#feeVal').textContent = fmt(v);

@@ -17,7 +17,7 @@
   const MAX_BLOCK = 100, FC_RE = /^[A-Z0-9]{4}-[A-Z0-9]{4}$/;
   const ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 
-  // Masalar: giriş ücreti = aralığın alt sınırı. max: bu çipin üstündekiler "fazla iyi" sayılır (null = sınırsız).
+  // Masalar: giriş ücreti = aralığın alt sınırı. max: giriş ücretinin üst sınırı (null = sınırsız).
   const STAKES = [
     { entry: 2500, max: 5000, step: 500, name: 'Çaylak Masa', minLevel: 1, levels: '1-5' },
     { entry: 3500, max: 23000, step: 500, name: 'Usta Masa', minLevel: 6, levels: '6-10' },
@@ -305,15 +305,10 @@
     return ups;
   }
 
-  // Bu masa bu oyuncuya uygun mu? kind: ok | level | low | high
-  function effMax(s) { const nx = STAKES[STAKES.indexOf(s) + 1]; return s.max === null ? null : (nx ? Math.max(s.max, nx.entry - 1) : s.max); }
+  // Bu masa bu oyuncuya uygun mu? kind: ok | low
+  // Çipi yeten herkes girer; üst masadaki oyuncu alt masalarda da oynayabilir.
   function check(p, s, amount) {
-    // Seviye girişi engellemez; çipin hangi aralıktaysa o masaya girilir.
-    // Masalar arasındaki boşluk, alttaki masaya dahildir (yoksa oyuncu hiçbir masaya giremezdi).
-    const i = STAKES.indexOf(s), nx = STAKES[i + 1];
-    const top = s.max === null ? null : (nx ? Math.max(s.max, nx.entry - 1) : s.max);
     if (p.chips < (amount || s.entry)) return 'low';
-    if (top !== null && p.chips > top) return 'high';
     return 'ok';
   }
   // Seviyesi ve çipi tutan en yüksek masa
@@ -328,8 +323,7 @@
     const b = bestStake(p);
     const hint = b ? ` Sana uygun masa: ${b.name}.` : ' Şimdilik Serbest masada oyna.';
     const msg = kind === 'level' ? `${s.name} ${s.minLevel}. seviyede açılır.`
-      : kind === 'low' ? `Çipin yetersiz. ${s.name} için en az ${fmt(entry)} çip gerekir.` + hint
-      : kind === 'high' ? `Burası için fazla iyisin. ${s.name} ${fmt(effMax(s))} çipe kadar.` + hint : '';
+      : kind === 'low' ? `Çipin yetersiz. ${s.name} için en az ${fmt(entry)} çip gerekir.` + hint : '';
     return { ok: kind === 'ok', kind, msg };
   }
   const stakeError = (p, entry, table) => stakeStatus(p, entry, table).msg;

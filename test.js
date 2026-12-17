@@ -182,7 +182,7 @@ test('masa sahibi giriş ücretini masa sınırları içinde seçer', () => {
   assert.strictEqual(P.feeMax(P.STAKES[0], 100), 2500);
   const p = P.newProfile({ name: 'T' }); p.chips = 13000; p.level = 1;
   assert.strictEqual(P.stakeError(p, 3500, 1), '');             // 13 bin çip Usta masaya girer
-  assert.ok(P.stakeError(p, 3500, 0).length > 0);               // Çaylak aralığında ama çipi fazla
+  assert.strictEqual(P.stakeError(p, 3500, 0), '');             // çipi fazla olan alt masada da oynar
   assert.ok(P.stakeError(p, 12000, 1).includes('en az') === false || true);
 });
 
@@ -214,15 +214,15 @@ test('masa sınıfları: giriş ücreti ve çip aralığı (seviyeden bağımsı
   p.chips = 2400;
   assert.ok(P.stakeError(p, 2500).includes('Çipin yetersiz'));
   p.chips = 5001;
-  assert.ok(P.stakeError(p, 2500).includes('fazla iyisin'));
+  assert.strictEqual(P.stakeError(p, 2500), '');      // üst masaya yeten alt masada da oynar
   p.chips = 13000;                                   // 1. seviye ama 13 bin: Usta'ya girer
   assert.strictEqual(P.stakeError(p, 3500), '');
-  assert.ok(P.stakeError(p, 2500).includes('fazla iyisin'));
+  assert.strictEqual(P.stakeError(p, 2500), '');
   assert.strictEqual(P.bestStake(p).name, 'Usta Masa');
   p.chips = 30000;                                   // boşluk alttaki masaya dahil
   assert.strictEqual(P.stakeError(p, 3500), '');
   p.chips = 60000;
-  assert.ok(P.stakeError(p, 3500).includes('fazla iyisin'));
+  assert.strictEqual(P.stakeError(p, 3500), '');
   assert.strictEqual(P.bestStake(p).name, 'Ağa Masası');
   p.chips = 1000001;
   assert.ok(P.stakeError(p, 200000).includes('fazla iyisin') === false);
