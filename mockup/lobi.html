@@ -105,8 +105,8 @@ const T=[
  {n:'Çaylak Masa',ic:'sprout',acc:'#6fcf97',s:'2.500',r:'2.500 – 5.000',l:'Seviye 1-5',tag:['t-gold','Fazla iyisin']},
  {n:'Usta Masa',ic:'star',acc:'#e9b85c',s:'3.500',r:'3.500 – 23.000',l:'Seviye 6-10',sel:1,tag:['t-ok','Sana uygun']},
  {n:'Ağa Masası',ic:'bag',acc:'#c9a06a',s:'50.000',r:'50.000 – 150.000',l:'Seviye 11-19',lock:1},
- {n:'Kral Masası',ic:'crown',acc:'#e07a5f',s:'200.000',r:'200.000 – 1M',l:'Seviye 20-29',lock:1},
- {n:'Padişah Masası',ic:'gem',acc:'#a685ff',s:'1.500.000',r:'1,5M ve üzeri',l:'Seviye 30+',lock:1}];
+ {n:'Kral Masası',ic:'crown',acc:'#e07a5f',s:'200.000',r:'200.000 – 1.000.000',l:'Seviye 20-29',lock:1},
+ {n:'Padişah Masası',ic:'gem',acc:'#a685ff',s:'1.500.000',r:'1.500.000 ve üzeri',l:'Seviye 30+',lock:1}];
 function card(t){
  const cls=['card',t.sel?'sel':'',t.lock?'lock':'',t.free?'free':''].join(' ');
  const tag=t.lock?`<span class="tag">${lockI}Çipin yetersiz</span>`:`<span class="tag ${t.tag[0]}">${t.tag[1]}</span>`;
