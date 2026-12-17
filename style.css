@@ -2445,3 +2445,5 @@ footer.mine #rack#rack, footer.mine #rack#rack[data-th] { box-shadow: 0 9px 16px
 #stage #game #myTimer > b:empty { background: rgba(255,255,255,.06); }
 #stage #game #myTimer.low > b { color: #fff; background: linear-gradient(#ff7a68, #d23a2e); }
 #stage #game #myTimer.low > i { box-shadow: 0 0 10px rgba(255,80,60,.6); }
+/* v46: yan tahtalar ıstakanın uçları olsun; tahtanın dışında kalan ahşap kesilir, tahta ıstakanın üstüne binmiş görünmez */
+#rack#rack { clip-path: polygon(calc(var(--sd) - 6px) -6px, calc(100% - var(--sd) + 6px) -6px, 100% 100%, 100% calc(100% + 26px), 0 calc(100% + 26px), 0 100%); }
