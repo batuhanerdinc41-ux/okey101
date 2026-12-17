@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="tr"><head><meta charset="utf-8">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sora:wght@600;700;800&family=Barlow+Semi+Condensed:wght@500;600;700;800&display=swap">
+<style>
+:root{--ink:#eef2ee;--muted:#8fa49c;--gold:#e9b85c;--gold-hi:#f6d58f;--green:#3cc489;--red:#e0564b;
+ --display:'Sora',system-ui,sans-serif;--body:'Barlow Semi Condensed',system-ui,sans-serif}
+*{box-sizing:border-box;margin:0}
+body{background:#05100c;font-family:var(--body);color:var(--ink);padding:24px;display:flex;flex-direction:column;gap:28px;align-items:center}
+.cap{font:600 15px var(--body);color:#9fb5ad;align-self:flex-start;margin-left:6px}
+.screen{position:relative;overflow:hidden;border-radius:22px;box-shadow:0 0 0 6px #1b1f1e,0 20px 50px rgba(0,0,0,.6);
+ background:radial-gradient(120% 90% at 30% 0%,#14402f 0%,#0b2a1f 45%,#06150f 100%);
+ display:grid;grid-template-columns:1fr var(--side);gap:12px;padding:12px 16px 12px 44px}
+.screen::before{content:'';position:absolute;inset:0;pointer-events:none;opacity:.35;
+ background:repeating-linear-gradient(135deg,rgba(255,255,255,.018) 0 2px,transparent 2px 14px)}
+.ip{width:852px;height:393px;--side:286px}
+.a54{width:800px;height:360px;--side:270px;padding-left:16px;padding-top:10px;padding-bottom:10px}
+.a54 .card{padding:9px 11px}
+/* ---- sol ---- */
+.left{display:flex;flex-direction:column;min-height:0;position:relative}
+.top{display:flex;align-items:center;gap:10px;height:40px;margin-bottom:8px}
+.back{width:36px;height:36px;border-radius:11px;display:grid;place-items:center;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.1);font:700 20px var(--display);color:#cfe0d9}
+.title{display:flex;flex-direction:column;line-height:1}
+.title h1{font:800 22px var(--display);letter-spacing:-.02em}
+.title h1.hz{background:linear-gradient(90deg,#ff8fb0,#ff5f7e 60%,#ffb36b);-webkit-background-clip:text;color:transparent}
+.title small{font:600 11px var(--body);color:var(--muted);letter-spacing:.06em;text-transform:uppercase;margin-top:3px}
+.pills{margin-left:auto;display:flex;gap:6px}
+.pill{display:flex;align-items:center;gap:6px;height:28px;padding:0 10px 0 6px;border-radius:99px;background:rgba(0,0,0,.35);border:1px solid rgba(255,255,255,.08);font:700 14px var(--body)}
+.coin{width:17px;height:17px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff3c4,#e9b85c 45%,#9b6a1d);box-shadow:inset 0 0 0 1.5px rgba(120,75,10,.5)}
+.lvl{width:18px;height:18px;border-radius:6px;display:grid;place-items:center;background:linear-gradient(#5fd3a0,#279467);font:800 11px var(--display);color:#06301d}
+.grid{flex:1;display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:1fr 1fr;gap:9px;min-height:0}
+.card{position:relative;border-radius:14px;padding:10px 12px;display:flex;flex-direction:column;overflow:hidden;
+ background:linear-gradient(160deg,rgba(255,255,255,.07),rgba(255,255,255,.015) 55%),rgba(5,16,12,.55);
+ border:1px solid rgba(255,255,255,.09);box-shadow:0 6px 16px rgba(0,0,0,.25)}
+.card::after{content:'';position:absolute;left:0;right:0;top:0;height:3px;background:var(--acc)}
+.card .hd{display:flex;align-items:center;gap:8px}
+.ic{width:28px;height:28px;border-radius:9px;display:grid;place-items:center;background:color-mix(in srgb,var(--acc) 18%,transparent);border:1px solid color-mix(in srgb,var(--acc) 40%,transparent)}
+.ic svg{width:16px;height:16px;stroke:var(--acc);fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.name{font:700 14px var(--display);letter-spacing:-.01em}
+.stake{display:flex;align-items:center;gap:6px;margin-top:auto;font:800 23px var(--body);letter-spacing:.01em;color:var(--gold-hi)}
+.stake .coin{width:19px;height:19px}
+.meta{display:flex;justify-content:space-between;font:600 12px var(--body);color:var(--muted);margin-top:2px}
+.tag{position:absolute;top:10px;right:10px;font:700 11px var(--body);padding:2px 8px;border-radius:99px;letter-spacing:.02em}
+.t-ok{background:rgba(60,196,137,.18);color:#6be3ad;border:1px solid rgba(60,196,137,.4)}
+.t-gold{background:rgba(233,184,92,.16);color:var(--gold-hi);border:1px solid rgba(233,184,92,.4)}
+.lock{opacity:.62}
+.lock .stake{color:#d9cdb5}
+.lock .tag{background:rgba(0,0,0,.4);color:#c8b9b2;border:1px solid rgba(255,255,255,.12);display:flex;gap:4px;align-items:center}
+.lock .tag svg{width:10px;height:10px;stroke:#c8b9b2;fill:none;stroke-width:2.4}
+.sel{border:1.5px solid var(--gold);box-shadow:0 0 0 3px rgba(233,184,92,.18),0 10px 24px rgba(0,0,0,.35);
+ background:linear-gradient(160deg,rgba(233,184,92,.16),rgba(233,184,92,.03) 60%),rgba(5,16,12,.6)}
+.sel .chk{position:absolute;top:9px;right:9px;width:20px;height:20px;border-radius:50%;background:var(--gold);display:grid;place-items:center}
+.sel .chk svg{width:12px;height:12px;stroke:#3a2606;stroke-width:3;fill:none}
+.sel .tag{right:36px}
+.free .stake{color:#f2e6c9;font-size:19px}
+/* ---- sağ panel ---- */
+.side{display:flex;flex-direction:column;gap:7px;min-height:0;position:relative}
+.panel{border-radius:16px;padding:10px 12px;background:linear-gradient(180deg,rgba(255,255,255,.06),rgba(255,255,255,.02)),rgba(4,12,9,.7);
+ border:1px solid rgba(255,255,255,.09);display:flex;flex-direction:column;gap:8px}
+.lbl{font:700 10.5px var(--body);letter-spacing:.09em;text-transform:uppercase;color:var(--muted)}
+.fee{display:flex;align-items:baseline;justify-content:space-between}
+.fee b{font:800 22px var(--body);color:var(--gold-hi);display:flex;align-items:center;gap:6px}
+.range{position:relative;height:6px;border-radius:9px;background:rgba(255,255,255,.1);margin:2px 2px 0}
+.range i{position:absolute;left:0;top:0;bottom:0;width:6%;border-radius:9px;background:linear-gradient(90deg,#c8923a,#f2cd84)}
+.range u{position:absolute;left:6%;top:50%;width:16px;height:16px;margin:-8px 0 0 -8px;border-radius:50%;background:#fff;box-shadow:0 2px 6px rgba(0,0,0,.5),0 0 0 3px rgba(233,184,92,.35)}
+.win{font:600 12px var(--body);color:#b9cbc4;display:flex;justify-content:space-between}
+.win em{font-style:normal;color:#e9dcc0;font-weight:700}
+.hzline{display:flex;align-items:center;gap:7px;font:600 12px/1.2 var(--body);color:#ffd0da;padding:6px 9px;border-radius:10px;background:linear-gradient(90deg,rgba(255,95,126,.16),rgba(255,95,126,.05));border:1px solid rgba(255,95,126,.3)}
+.hzline .i{flex:none;width:16px;height:16px;border-radius:50%;display:grid;place-items:center;background:#ff5f7e;color:#2b0710;font:800 11px var(--display)}
+.hzline span{flex:1}
+.hzline a{color:#ff9fb5;font-weight:700;text-decoration:none;white-space:nowrap}
+.seg{display:grid;grid-template-columns:52px 1fr;align-items:center;gap:6px}
+.sw{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;padding:3px;border-radius:10px;background:rgba(0,0,0,.35);border:1px solid rgba(255,255,255,.07)}
+.sw span{text-align:center;font:700 13px var(--body);color:#9fb3ab;padding:4px 0;border-radius:7px}
+.sw span.on{background:linear-gradient(#f3cf86,#d9a14a);color:#3a2606;box-shadow:0 1px 4px rgba(0,0,0,.35)}
+.cta{height:42px;border-radius:13px;display:flex;align-items:center;justify-content:center;gap:8px;font:800 16px var(--body);letter-spacing:.01em;color:#3a2606;
+ background:linear-gradient(#f8dc9a,#e2a94f);box-shadow:0 1px 0 rgba(255,255,255,.5) inset,0 -2px 0 rgba(120,70,10,.35) inset,0 8px 18px rgba(226,169,79,.25)}
+.cta svg{width:16px;height:16px;stroke:#3a2606;stroke-width:2.4;fill:none}
+.row{display:grid;grid-template-columns:1fr 74px;gap:7px}
+.inp{height:36px;border-radius:11px;background:rgba(0,0,0,.4);border:1px solid rgba(255,255,255,.12);display:flex;align-items:center;padding:0 12px;font:600 14px var(--body);color:#6f857d;letter-spacing:.04em}
+.btn2{height:36px;border-radius:11px;display:grid;place-items:center;font:700 14px var(--body);color:var(--ink);background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.16)}
+.bot{height:36px;border-radius:11px;display:flex;align-items:center;justify-content:center;gap:8px;font:700 14px var(--body);color:#d9ece4;background:rgba(60,196,137,.1);border:1px solid rgba(60,196,137,.35)}
+.bot svg{width:16px;height:16px;stroke:#6be3ad;stroke-width:2;fill:none}
+.a54 .cta{height:38px}.a54 .inp,.a54 .btn2,.a54 .bot{height:32px}.a54 .panel{padding:8px 11px;gap:6px}.a54 .side{gap:6px}
+.a54 .stake{font-size:21px}.a54 .top{height:36px;margin-bottom:6px}
+</style></head><body>
+
+<div class="cap">iPhone (yatay) · Hazard 101</div>
+<div class="screen ip" id="r1"></div>
+<div class="cap">Oppo A54 · Klasik 101</div>
+<div class="screen a54" id="r2"></div>
+
+<script>
+const I={
+ target:'<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.5"/>',
+ sprout:'<path d="M12 21v-9"/><path d="M12 12c0-4 3-7 8-7 0 5-3 7-8 7z"/><path d="M12 14c0-3-2-5-7-5 0 4 2 5 7 5z"/>',
+ star:'<path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.5 2.9 1-6.1L3.2 9.5l6.1-.9z"/>',
+ bag:'<path d="M9 4h6l-2 3h-2z"/><path d="M7 9c-2 2-3 5-3 7a4 4 0 0 0 4 4h8a4 4 0 0 0 4-4c0-2-1-5-3-7z"/>',
+ crown:'<path d="M3 8l4.5 4L12 5l4.5 7L21 8l-2 11H5z"/>',
+ gem:'<path d="M6 3h12l3 6-9 12L3 9z"/><path d="M3 9h18"/><path d="M12 21L8 9l4-6 4 6z"/>'};
+const svg=k=>`<svg viewBox="0 0 24 24">${I[k]}</svg>`;
+const lockI='<svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>';
+const T=[
+ {n:'Serbest masa',ic:'target',acc:'#3cc489',free:1,tag:['t-ok','Antrenman']},
+ {n:'Çaylak Masa',ic:'sprout',acc:'#6fcf97',s:'2.500',r:'2.500 – 5.000',l:'Seviye 1-5',tag:['t-gold','Fazla iyisin']},
+ {n:'Usta Masa',ic:'star',acc:'#e9b85c',s:'3.500',r:'3.500 – 23.000',l:'Seviye 6-10',sel:1,tag:['t-ok','Sana uygun']},
+ {n:'Ağa Masası',ic:'bag',acc:'#c9a06a',s:'50.000',r:'50.000 – 150.000',l:'Seviye 11-19',lock:1},
+ {n:'Kral Masası',ic:'crown',acc:'#e07a5f',s:'200.000',r:'200.000 – 1M',l:'Seviye 20-29',lock:1},
+ {n:'Padişah Masası',ic:'gem',acc:'#a685ff',s:'1.500.000',r:'1,5M ve üzeri',l:'Seviye 30+',lock:1}];
+function card(t){
+ const cls=['card',t.sel?'sel':'',t.lock?'lock':'',t.free?'free':''].join(' ');
+ const tag=t.lock?`<span class="tag">${lockI}Çipin yetersiz</span>`:`<span class="tag ${t.tag[0]}">${t.tag[1]}</span>`;
+ const body=t.free?`<div class="stake">Çipsiz</div><div class="meta"><span>Çip kazanılmaz, kaybedilmez</span></div>`
+  :`<div class="stake"><i class="coin"></i>${t.s}</div><div class="meta"><span>${t.r}</span><span>${t.l}</span></div>`;
+ return `<div class="${cls}" style="--acc:${t.acc}">${t.sel?'<span class="chk"><svg viewBox="0 0 24 24"><path d="M5 12l5 5 9-10"/></svg></span>':''}${tag}
+  <div class="hd"><span class="ic">${svg(t.ic)}</span><span class="name">${t.n}</span></div>${body}</div>`;}
+function screen(hz){
+ return `<div class="left">
+  <div class="top"><span class="back">‹</span><div class="title"><h1 class="${hz?'hz':''}">${hz?'Hazard 101':'Klasik 101'}</h1><small>Masa seç</small></div>
+   <div class="pills"><span class="pill"><i class="coin"></i>7.450</span><span class="pill"><i class="lvl">4</i>Seviye</span></div></div>
+  <div class="grid">${T.map(card).join('')}</div></div>
+ <div class="side">
+  <div class="panel">
+   <div class="fee"><span class="lbl">Giriş ücreti</span><b><i class="coin"></i>3.500</b></div>
+   <div class="range"><i></i><u></u></div>
+   <div class="win"><span>${hz?'Kazanan':'Kazanan alır'}</span><em>${hz?'3.500 × ortalık çarpanı':'14.000 çip'}</em></div>
+   ${hz?'<div class="hzline"><span class="i">i</span><span>3 renkli hazard taşı, çarpan büyür</span><a>Kurallar</a></div>':''}
+   <div class="seg"><span class="lbl">Mod</span><div class="sw"><span class="on">Yardımlı</span><span>Yardımsız</span></div></div>
+   <div class="seg"><span class="lbl">Botlar</span><div class="sw"><span>Kolay</span><span>Orta</span><span class="on">Zor</span></div></div>
+  </div>
+  <div class="cta"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/></svg>Online masa kur</div>
+  <div class="row"><div class="inp">Masa kodu</div><div class="btn2">Katıl</div></div>
+  <div class="bot"><svg viewBox="0 0 24 24"><rect x="5" y="8" width="14" height="11" rx="3"/><path d="M12 4v4M9 13h.01M15 13h.01"/></svg>Botlara karşı oyna</div>
+ </div>`;}
+document.getElementById('r1').innerHTML=screen(1);
+document.getElementById('r2').innerHTML=screen(0);
+</script></body></html>
