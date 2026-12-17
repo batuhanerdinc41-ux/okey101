@@ -1770,37 +1770,84 @@
   }
 
   /* ---------- günlük çark ---------- */
-  // 12 dilim: çipler düşükten yükseğe, 4. ve 9. dilim nadir Elmas (mavi)
-  const WHEEL_COL = ['#6b8794', '#2f9e9a', '#38b56a', '#1f7fd6', '#9bc53d', '#f2c230', '#f08a24', '#e0493e', '#1747b8', '#c23a86', '#7c4dd6', '#ffcf4a'];
-  const WHEEL_TXT = ['#fff', '#fff', '#07261a', '#fff', '#1b2706', '#2a1b04', '#2a1200', '#fff', '#fff', '#fff', '#fff', '#3a2300'];
+  // Görünüm: siyah-altın casino çarkı. 12 dilim aynı: çipler düşükten yükseğe, 4. ve 9. dilim nadir Elmas (safir mavi).
+  // Dilimler sırayla altın ve siyah; Elmas dilimleri safir; en büyük ödülde taç ikonu.
+  const WHEEL_KIND = P.WHEEL.map((v, i) => (P.WHEEL_GEM[i] ? 's' : i % 2 ? 'k' : 'g'));    // g altın, k siyah, s safir
+  const WHEEL_COL = WHEEL_KIND.map((k) => ({ g: '#e9b949', k: '#16110a', s: '#1f5fd0' })[k]); // gösterge renkleri
   const gemGlyph = (x, y, rot, s) => `<g transform="translate(${x} ${y}) rotate(${rot}) scale(${s})"><path d="M-6 -5h12l4 5-10 11-10-11z" fill="#bff1ff" stroke="#0b2a4a" stroke-width="1.2"/><path d="M-10 0h20M-6 -5l2 5 4-5 4 5 2-5M-4 0l4 11 4-11" fill="none" stroke="#3aa6e0" stroke-width="1"/></g>`;
+  // Çip yığını (dilim ikonu): üst üste üç çip
+  const chipGlyph = (x, y, rot, s, dark) => {
+    const f = dark ? '#ffd76e' : '#2a1804', e = dark ? '#7a5110' : '#a8761e', t = dark ? '#fff1c2' : '#5a3a08';
+    let g = '';
+    for (let j = 0; j < 3; j++) g += `<ellipse cx="0" cy="${4 - j * 3.6}" rx="7" ry="2.6" fill="${e}"/><ellipse cx="0" cy="${3 - j * 3.6}" rx="7" ry="2.6" fill="${f}" stroke="${e}" stroke-width=".7"/>`;
+    return `<g transform="translate(${x} ${y}) rotate(${rot}) scale(${s})">${g}<ellipse cx="0" cy="-4.2" rx="3.4" ry="1.2" fill="none" stroke="${t}" stroke-width=".8"/></g>`;
+  };
+  const crownPath = 'M-10 5L-12 -6L-5.5 -0.5L0 -9L5.5 -0.5L12 -6L10 5Z';
+  const crownGlyph = (x, y, rot, s) => `<g transform="translate(${x} ${y}) rotate(${rot}) scale(${s})"><path d="${crownPath}" fill="url(#wgg)" stroke="#5a3a08" stroke-width="1"/><rect x="-10" y="5" width="20" height="3.2" rx="1" fill="url(#wgg)" stroke="#5a3a08" stroke-width=".8"/><circle cx="0" cy="-9" r="1.8" fill="#e0493e"/><circle cx="-12" cy="-6" r="1.4" fill="#bff1ff"/><circle cx="12" cy="-6" r="1.4" fill="#bff1ff"/></g>`;
   const kfmt = (n) => (n >= 1000 ? String(n / 1000).replace('.', ',') + 'K' : String(n));
   const pol = (deg, r) => { const a = (deg * Math.PI) / 180; return [(r * Math.cos(a)).toFixed(2), (r * Math.sin(a)).toFixed(2)]; };
+  // Dilim boyaları (p: kimlik öneki; büyük çark '' , menüdeki küçük çark 'm')
+  const wheelDefs = (p, r = 96) => `<radialGradient id="wg${p}" cx="0" cy="0" r="${r}" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#7a4c0c"/><stop offset=".38" stop-color="#c9902c"/><stop offset=".72" stop-color="#ffe08a"/><stop offset=".9" stop-color="#f3c656"/><stop offset="1" stop-color="#b07a1c"/></radialGradient>
+    <radialGradient id="wk${p}" cx="0" cy="0" r="${r}" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#000"/><stop offset=".6" stop-color="#15110b"/><stop offset=".92" stop-color="#2c2416"/><stop offset="1" stop-color="#0c0905"/></radialGradient>
+    <radialGradient id="ws${p}" cx="0" cy="0" r="${r}" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#050f2a"/><stop offset=".55" stop-color="#133a8a"/><stop offset=".9" stop-color="#3f8ef0"/><stop offset="1" stop-color="#0d2a66"/></radialGradient>
+    <linearGradient id="wgg${p}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff4c4"/><stop offset=".5" stop-color="#f2c450"/><stop offset="1" stop-color="#b37a18"/></linearGradient>`;
   // Dilimler: üstten saat yönünde, düşükten yükseğe
-  function wheelSlices(R, labels) {
+  function wheelSlices(R, labels, p = '') {
     const n = P.WHEEL.length, step = 360 / n;
     let out = '';
     for (let i = 0; i < n; i++) {
-      const a0 = -90 + step * i, a1 = a0 + step, mid = a0 + step / 2;
+      const a0 = -90 + step * i, a1 = a0 + step, mid = a0 + step / 2, k = WHEEL_KIND[i];
       const [x0, y0] = pol(a0, R), [x1, y1] = pol(a1, R);
-      out += `<path d="M0 0L${x0} ${y0}A${R} ${R} 0 0 1 ${x1} ${y1}Z" fill="${i === n - 1 ? (labels ? 'url(#wgold)' : 'url(#wgoldm)') : WHEEL_COL[i]}" stroke="rgba(8,20,16,.85)" stroke-width="${labels ? 1.4 : 1}"/>`;
-      if (labels) {
-        const [tx, ty] = pol(mid, R * 0.70), flip = Math.cos((mid * Math.PI) / 180) < 0;
-        if (P.WHEEL_GEM[i]) {
-          const [gx, gy] = pol(mid, R * 0.84), rot = flip ? mid + 180 : mid;
-          out += gemGlyph(gx, gy, mid + 90, 0.62);
-          out += `<text transform="translate(${tx} ${ty}) rotate(${rot})" fill="#fff" text-anchor="middle" dominant-baseline="central" font-size="12.5" font-weight="700" font-family="Sora, system-ui, sans-serif">${P.WHEEL[i]}</text>`;
-        } else out += `<text transform="translate(${tx} ${ty}) rotate(${flip ? mid + 180 : mid})" fill="${WHEEL_TXT[i]}" text-anchor="middle" dominant-baseline="central" font-size="12" font-weight="700" font-family="Sora, system-ui, sans-serif">${kfmt(P.WHEEL[i])}</text>`;
-      }
+      out += `<path data-s="${i}" class="wsl" d="M0 0L${x0} ${y0}A${R} ${R} 0 0 1 ${x1} ${y1}Z" fill="url(#w${k}${p})" stroke="#f5d27a" stroke-width="${labels ? 1.1 : 0.9}"/>`;
+      if (!labels) continue;
+      const flip = Math.cos((mid * Math.PI) / 180) < 0, rot = flip ? mid + 180 : mid;
+      const [tx, ty] = pol(mid, R * 0.555), [ix, iy] = pol(mid, R * 0.865);
+      const ink = k === 'g' ? '#2a1604' : k === 's' ? '#e6f7ff' : 'url(#wgg)';
+      const top = i === n - 1;                                   // en büyük ödül
+      if (k === 's') out += gemGlyph(ix, iy, mid + 90, 0.7);
+      else if (top) out += crownGlyph(ix, iy, mid + 90, 0.62);
+      else out += chipGlyph(ix, iy, mid + 90, 0.78, k === 'k');
+      const lbl = k === 's' ? `<tspan x="0" dy="-3.6">${P.WHEEL[i]}</tspan><tspan x="0" dy="10" font-size="6.4" letter-spacing="1">ELMAS</tspan>` : fmt(P.WHEEL[i]);
+      out += `<text transform="translate(${tx} ${ty}) rotate(${rot})" fill="${ink}" text-anchor="middle" dominant-baseline="central" font-size="${k === 's' ? 13 : 9.4}" font-weight="800" letter-spacing=".2" font-family="Sora, system-ui, sans-serif"${k === 'g' ? ' stroke="rgba(255,240,190,.55)" stroke-width=".5" paint-order="stroke"' : ''}>${lbl}</text>`;
+    }
+    if (labels) {                                                // dilim aralarındaki altın çiviler: ibre bunlara çarpar
+      for (let i = 0; i < n; i++) { const [x, y] = pol(-90 + step * i, R - 3.2); out += `<circle cx="${x}" cy="${y}" r="2.3" fill="url(#wgg)" stroke="#5a3a08" stroke-width=".6"/>`; }
+      out += `<circle r="${R}" fill="none" stroke="#3a2606" stroke-width="1.4"/>`;
     }
     return out;
   }
-  function wheelSvg() {
+  // Sabit çerçeve: metalik altın halka ve yanıp sönen ampuller (çarkla dönmez)
+  function wheelFrame() {
     let bulbs = '';
-    for (let i = 0; i < 20; i++) { const [x, y] = pol(i * 18, 99.5); bulbs += `<circle cx="${x}" cy="${y}" r="2.1" fill="#ffe9b0"/>`; }
-    return `<svg id="wheelSvg" class="wheel" viewBox="-106 -106 212 212" aria-hidden="true"><defs><linearGradient id="wgold" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff2b8"/><stop offset=".5" stop-color="#ffcf4a"/><stop offset="1" stop-color="#d9962a"/></linearGradient></defs>
-      <circle r="105" fill="#2a1b04"/><circle r="103" fill="none" stroke="#e3b25a" stroke-width="5"/>${wheelSlices(96, true)}${bulbs}</svg>`;
+    for (let i = 0; i < 24; i++) {
+      const [x, y] = pol(i * 15 - 90, 102);
+      bulbs += `<g class="wb ${i % 2 ? 'b' : 'a'}" transform="translate(${x} ${y})"><circle r="3.6" fill="#5a3b0c"/><circle class="on" r="7" fill="url(#wbh)"/><circle class="on" r="3.1" fill="url(#wbl)"/></g>`;
+    }
+    return `<svg class="wframe" viewBox="-112 -112 224 224" aria-hidden="true"><defs>
+      <linearGradient id="wfr" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff3c0"/><stop offset=".22" stop-color="#e2ac3c"/><stop offset=".45" stop-color="#8a5a12"/><stop offset=".62" stop-color="#f6d27a"/><stop offset=".82" stop-color="#a8701a"/><stop offset="1" stop-color="#ffe7a0"/></linearGradient>
+      <linearGradient id="wfr2" x1="1" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff0b0"/><stop offset=".5" stop-color="#9a6514"/><stop offset="1" stop-color="#f3cc6a"/></linearGradient>
+      <radialGradient id="wbl"><stop offset="0" stop-color="#fff"/><stop offset=".5" stop-color="#fff3b0"/><stop offset="1" stop-color="#ffb52e"/></radialGradient>
+      <radialGradient id="wbh"><stop offset="0" stop-color="rgba(255,230,140,.85)"/><stop offset=".5" stop-color="rgba(255,200,80,.3)"/><stop offset="1" stop-color="rgba(255,190,60,0)"/></radialGradient></defs>
+      <circle r="111" fill="#0b0804"/><circle r="109" fill="none" stroke="url(#wfr)" stroke-width="3"/>
+      <circle r="102" fill="none" stroke="url(#wfr)" stroke-width="13"/><circle r="102" fill="none" stroke="rgba(0,0,0,.28)" stroke-width="5"/>
+      <circle r="95.2" fill="none" stroke="url(#wfr2)" stroke-width="2.4"/><circle r="93.6" fill="#050403"/>${bulbs}</svg>`;
   }
+  function wheelSvg() {
+    return `<svg id="wheelSvg" class="wheel" viewBox="-112 -112 224 224" aria-hidden="true"><defs>${wheelDefs('')}</defs>${wheelSlices(93, true)}</svg>`;
+  }
+  // Ortadaki taçlı ALAZ OKEY göbeği ve ışık parlaması (dönmez)
+  function wheelHub() {
+    return `<svg class="whub" viewBox="-112 -112 224 224" aria-hidden="true"><defs>
+      <radialGradient id="wgl" cx="-30" cy="-60" r="120" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="rgba(255,255,255,.22)"/><stop offset=".55" stop-color="rgba(255,255,255,.04)"/><stop offset="1" stop-color="rgba(255,255,255,0)"/></radialGradient>
+      <radialGradient id="whb" cx="-6" cy="-10" r="34" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#2a2218"/><stop offset="1" stop-color="#030201"/></radialGradient></defs>
+      <circle r="93" fill="url(#wgl)"/>
+      <circle r="29" fill="#000" opacity=".45" cy="2.5"/><circle r="28" fill="url(#wfr)"/><circle r="24.5" fill="url(#whb)" stroke="#3a2606" stroke-width="1"/>
+      <g transform="translate(0 -11.5) scale(.62)"><path d="${crownPath}" fill="url(#wfr)" stroke="#3a2606" stroke-width="1"/><rect x="-10" y="5" width="20" height="3.2" rx="1" fill="url(#wfr)"/><circle cx="0" cy="-9" r="1.9" fill="#e0493e"/></g>
+      <text y="2" fill="url(#wfr)" text-anchor="middle" dominant-baseline="central" font-size="11.5" font-weight="800" letter-spacing=".8" font-family="Sora, system-ui, sans-serif">ALAZ</text>
+      <text y="12.5" fill="#f2cd84" text-anchor="middle" dominant-baseline="central" font-size="5.6" font-weight="700" letter-spacing="2.4" font-family="Sora, system-ui, sans-serif">OKEY</text></svg>`;
+  }
+  // Üstteki altın ibre: ucu aşağıda, tepesinde yakut; tık anında geri esner
+  const wheelPointer = () => `<svg class="wpointer" viewBox="-20 -12 40 50" aria-hidden="true"><path d="M-15 -4Q0 -12 15 -4L2.4 34Q0 38 -2.4 34Z" fill="url(#wfr)" stroke="#3a2606" stroke-width="1.4"/><path d="M-9 -2L0 28L3 -3Z" fill="rgba(255,255,255,.35)"/><circle cy="-2" r="5.2" fill="#3a2606"/><circle cy="-2" r="4" fill="#d8352b"/><circle cx="-1.3" cy="-3.3" r="1.3" fill="#ffb3a8"/></svg>`;
   const hms = (ms) => { const t = Math.ceil(ms / 1000); return [Math.floor(t / 3600), Math.floor((t % 3600) / 60), t % 60].map((n) => String(n).padStart(2, '0')).join(':'); };
   let spinning = false, wheelDone = false;
   function tickWheel() {
@@ -1812,22 +1859,22 @@
     setText($('#wheelState'), st.ready ? 'Hazır!' : hms(st.wait));
     const cd = $('#wheelCd'), sb = $('#spinBtn');
     setText(cd, st.ready || spinning ? '' : `Sonraki çark ${hms(st.wait)} sonra`);
-    if (sb && !spinning && !wheelDone) { sb.disabled = !st.ready; sb.textContent = st.ready ? 'ÇEVİR' : 'Bekle'; }
+    if (sb && !spinning && !wheelDone) { sb.disabled = !st.ready; sb.textContent = st.ready ? 'ÇARKI ÇEVİR' : 'Bekle'; }
   }
   function wheelSheet() {
     if (!prof) return;
     spinning = false; wheelDone = false;
-    const legend = P.WHEEL.map((v, i) => `<span class="${P.WHEEL_GEM[i] ? 'gm' : ''}" style="--c:${i === P.WHEEL.length - 1 ? '#ffcf4a' : WHEEL_COL[i]}"><i></i>${P.WHEEL_GEM[i] ? `${v} Elmas` : fmt(v)}</span>`).join('');
+    const legend = P.WHEEL.map((v, i) => `<span class="${P.WHEEL_GEM[i] ? 'gm' : ''} k-${WHEEL_KIND[i]}" style="--c:${WHEEL_COL[i]}"><i></i>${P.WHEEL_GEM[i] ? `${v} Elmas` : fmt(v)}</span>`).join('');
     sheet(`<button type="button" class="x wclose" data-act="close" aria-label="Kapat">✕</button>
       <div class="wheelbox">
-        <div class="wheelwrap">${wheelSvg()}<i class="wpointer"></i><i class="whub"></i></div>
+        <div class="wheelwrap"><i class="wswirl"></i><i class="wspark s1"></i><i class="wspark s2"></i><i class="wspark s3"></i><i class="wspark s4"></i><i class="wspark s5"></i>${wheelFrame()}${wheelSvg()}${wheelHub()}${wheelPointer()}</div>
         <div class="wside">
           <h2>Günlük çark</h2>
           <p class="note">24 saatte bir çevir, ${fmt(P.WHEEL_CHIPS[0])} ile ${fmt(P.WHEEL_CHIPS[P.WHEEL_CHIPS.length - 1])} çip arası hediye kazan. Mavi dilimler nadir çıkar ve Elmas verir.</p>
           <div class="wlegend">${legend}</div>
           <div id="wheelMsg" class="wmsg" aria-live="polite"></div>
           <div id="wheelCd" class="note"></div>
-          <button id="spinBtn" type="button" class="btn gold big">ÇEVİR</button>
+          <button id="spinBtn" type="button" class="btn gold big wspin">ÇARKI ÇEVİR</button>
         </div>
       </div>`, [], 'wheelsheet');
     $('#spinBtn').onclick = doSpin;
@@ -1839,14 +1886,17 @@
   let wheelTickN = 0;
   function wheelTicks(el, step) {
     const ang = () => { const m = getComputedStyle(el).transform; if (!m || m === 'none') return 0; const v = m.slice(m.indexOf('(') + 1, -1).split(',').map(Number); return (Math.atan2(v[1], v[0]) * 180 / Math.PI + 360) % 360; };
-    let prev = ang(), total = 0, count = 0, last = performance.now();
-    const t0 = last;
+    let prev = ang(), total = 0, count = 0, last = performance.now(), hitAt = -1e9;
+    const t0 = last, ptr = document.querySelector('.wpointer');
     (function frame() {
       const now = performance.now();
-      if (!spinning || now - t0 > 5600) return;
+      if (!spinning || now - t0 > 6800) { if (ptr) ptr.style.transform = ''; return; }
       const a = ang(); total += (a - prev + 360) % 360; prev = a;
       const c = Math.floor(total / step), k = Math.min(c - count, 6), dt = Math.min((now - last) / 1000, 0.12);
       for (let j = 0; j < k; j++) { const at = (dt * j) / k; tone(1900, at, 0.03, 0.05, 'square'); tone(900, at, 0.04, 0.04, 'triangle'); }
+      if (c > count) hitAt = now;
+      // ibre çiviye çarpınca geri esner, sonra yerine döner; hızlıyken titrer, yavaşlayınca her çivide belirgin sekme
+      if (ptr) { const kick = Math.max(0, 1 - (now - hitAt) / 140); ptr.style.transform = `translateX(-50%) rotate(${(-22 * kick).toFixed(1)}deg)`; }
       wheelTickN += c - count; count = c; last = now;
       requestAnimationFrame(frame);
     })();
@@ -1869,7 +1919,7 @@
       const res = await serverCall('api/wheel');
       spinning = false;
       if (!res.result) {
-        $('#spinBtn').disabled = false; $('#spinBtn').textContent = 'ÇEVİR';
+        $('#spinBtn').disabled = false; $('#spinBtn').textContent = 'ÇARKI ÇEVİR';
         const msg = $('#wheelMsg'); if (msg) msg.textContent = res.error || 'Çark şu an çevrilemedi.';
         return tickWheel();
       }
@@ -1879,14 +1929,21 @@
     unlockAudio();
     const reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const step = 360 / P.WHEEL.length, jitter = (Math.random() - 0.5) * step * 0.6;
-    const deg = 360 * 6 + (360 - (step * r.index + step / 2)) + jitter;
-    const el = $('#wheelSvg');
+    const deg = 360 * 7 + (360 - (step * r.index + step / 2)) + jitter;
+    const el = $('#wheelSvg'), wrap = $('.wheelwrap');
     $('#spinBtn').disabled = true; $('#spinBtn').textContent = 'Dönüyor…';
     $('#wheelMsg').textContent = '';
-    if (el) { el.style.transition = reduce ? 'none' : 'transform 5.2s cubic-bezier(.13,.62,.12,1)'; el.style.transform = `rotate(${deg}deg)`; }
-    if (el && !reduce) wheelTicks(el, step);
+    if (wrap) wrap.classList.add('spin');
+    const PULL = reduce ? 0 : 320;                 // elle çekilmiş gibi önce biraz geri gelir
+    if (el && !reduce) { el.style.transition = 'transform .32s cubic-bezier(.3,0,.4,1)'; el.style.transform = 'rotate(-9deg)'; }
+    setTimeout(() => {
+      if (el) { el.style.transition = reduce ? 'none' : 'transform 6s cubic-bezier(.1,.68,.14,1)'; el.style.transform = `rotate(${deg}deg)`; }
+      if (el && !reduce) wheelTicks(el, step);
+    }, PULL);
     setTimeout(() => {
       spinning = false; wheelDone = true;
+      if (wrap) { wrap.classList.remove('spin'); wrap.classList.add('win'); }
+      const sl = document.querySelector(`#wheelSvg [data-s="${r.index}"]`); if (sl) sl.classList.add('hit');
       renderMenu();
       if (navigator.vibrate) try { navigator.vibrate(60); } catch {}
       if (!r.gem) winChime();
@@ -1899,7 +1956,7 @@
         $('#spinBtn').hidden = true;
         tickWheel();
       } else toast(r.gem ? `Çarktan +${r.prize} Elmas çıktı` : `Çarktan +${fmt(r.prize)} çip kazandın`);
-    }, reduce ? 60 : 5350);
+    }, reduce ? 60 : PULL + 6100);
   }
   $('#wheelBtn').onclick = wheelSheet;
   if (window.__fx) window.__fx.wheel = async () => {   // test: çarkı ödülsüz döndürüp tık sayısını ölç
@@ -1912,7 +1969,7 @@
   };
   if (window.__fx) window.__fx.friends = () => { if (!prof) return 'profil yok'; prof.friends = [{ uid: 'tst1', name: 'Ayşe', pic: 2 }, { uid: 'tst2', name: 'Mert', pic: 5 }]; friendsSheet(true); return prof.friends.length; };
   if (window.__fx) window.__fx.friendN = () => prof ? prof.friends.length : -1;
-  $('#miniWheel').innerHTML = wheelSlices(46, false);
+  $('#miniWheel').innerHTML = `<defs>${wheelDefs('m', 48)}</defs>${wheelSlices(46, false, 'm')}<circle r="47.5" fill="none" stroke="url(#wggm)" stroke-width="3"/><circle r="9" fill="#0b0804" stroke="url(#wggm)" stroke-width="2.4"/>`;
   setInterval(tickWheel, 1000);
 
   /* giriş */
