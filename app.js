@@ -1163,6 +1163,8 @@
     };
     document.querySelectorAll('.player').forEach((p) => paint(p.querySelector('.timer'), on && Number(p.dataset.seat) === snap.game.turn));
     paint($('#myTimer'), on && snap.game.turn === snap.game.me);
+    const ms = $('#mySec'), mine = on && snap.game.turn === snap.game.me;
+    if (ms) { const t = mine ? String(Math.max(0, Math.ceil((turnEnds - Date.now()) / 1000))) : ''; if (ms.textContent !== t) ms.textContent = t; }
     // süre azalınca: ıstaka kırmızı yanar, son 10 saniyede tik, son 5 saniyede sert tik ve titreşim
     const hurry = on && snap.game.turn === snap.game.me && frac < 0.25;
     const rk = $('#rack');
