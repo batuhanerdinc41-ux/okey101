@@ -61,8 +61,8 @@ body{background:#05100c;font-family:var(--body);color:var(--ink);padding:24px;di
 .fee{display:flex;align-items:baseline;justify-content:space-between}
 .fee b{font:800 22px var(--body);color:var(--gold-hi);display:flex;align-items:center;gap:6px}
 .range{position:relative;height:6px;border-radius:9px;background:rgba(255,255,255,.1);margin:2px 2px 0}
-.range i{position:absolute;left:0;top:0;bottom:0;width:6%;border-radius:9px;background:linear-gradient(90deg,#c8923a,#f2cd84)}
-.range u{position:absolute;left:6%;top:50%;width:16px;height:16px;margin:-8px 0 0 -8px;border-radius:50%;background:#fff;box-shadow:0 2px 6px rgba(0,0,0,.5),0 0 0 3px rgba(233,184,92,.35)}
+.range i{position:absolute;left:0;top:0;bottom:0;width:51%;border-radius:9px;background:linear-gradient(90deg,#c8923a,#f2cd84)}
+.range u{position:absolute;left:51%;top:50%;width:16px;height:16px;margin:-8px 0 0 -8px;border-radius:50%;background:#fff;box-shadow:0 2px 6px rgba(0,0,0,.5),0 0 0 3px rgba(233,184,92,.35)}
 .win{font:600 12px var(--body);color:#b9cbc4;display:flex;justify-content:space-between}
 .win em{font-style:normal;color:#e9dcc0;font-weight:700}
 .hzline{display:flex;align-items:center;gap:7px;font:600 12px/1.2 var(--body);color:#ffd0da;padding:6px 9px;border-radius:10px;background:linear-gradient(90deg,rgba(255,95,126,.16),rgba(255,95,126,.05));border:1px solid rgba(255,95,126,.3)}
@@ -102,9 +102,9 @@ const svg=k=>`<svg viewBox="0 0 24 24">${I[k]}</svg>`;
 const lockI='<svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>';
 const T=[
  {n:'Serbest masa',ic:'target',acc:'#3cc489',free:1,tag:['t-ok','Antrenman']},
- {n:'Çaylak Masa',ic:'sprout',acc:'#6fcf97',s:'2.500',r:'2.500 – 5.000',l:'Seviye 1-5',tag:['t-gold','Fazla iyisin']},
- {n:'Usta Masa',ic:'star',acc:'#e9b85c',s:'3.500',r:'3.500 – 23.000',l:'Seviye 6-10',sel:1,tag:['t-ok','Sana uygun']},
- {n:'Ağa Masası',ic:'bag',acc:'#c9a06a',s:'50.000',r:'50.000 – 150.000',l:'Seviye 11-19',lock:1},
+ {n:'Çaylak Masa',ic:'sprout',acc:'#6fcf97',s:'2.500',r:'2.500 – 5.000',l:'Seviye 1-5',tag:['t-ok','Açık']},
+ {n:'Usta Masa',ic:'star',acc:'#e9b85c',s:'3.500',r:'3.500 – 23.000',l:'Seviye 6-10',sel:1,tag:['t-ok','Açık']},
+ {n:'Ağa Masası',ic:'bag',acc:'#c9a06a',s:'50.000',r:'50.000 – 150.000',l:'Seviye 11-19',tag:['t-gold','Sana uygun']},
  {n:'Kral Masası',ic:'crown',acc:'#e07a5f',s:'200.000',r:'200.000 – 1.000.000',l:'Seviye 20-29',lock:1},
  {n:'Padişah Masası',ic:'gem',acc:'#a685ff',s:'1.500.000',r:'1.500.000 ve üzeri',l:'Seviye 30+',lock:1}];
 function card(t){
@@ -117,13 +117,13 @@ function card(t){
 function screen(hz){
  return `<div class="left">
   <div class="top"><span class="back">‹</span><div class="title"><h1 class="${hz?'hz':''}">${hz?'Hazard 101':'Klasik 101'}</h1><small>Masa seç</small></div>
-   <div class="pills"><span class="pill"><i class="coin"></i>7.450</span><span class="pill"><i class="lvl">4</i>Seviye</span></div></div>
+   <div class="pills"><span class="pill"><i class="coin"></i>60.000</span><span class="pill"><i class="lvl">12</i>Seviye</span></div></div>
   <div class="grid">${T.map(card).join('')}</div></div>
  <div class="side">
   <div class="panel">
-   <div class="fee"><span class="lbl">Giriş ücreti</span><b><i class="coin"></i>3.500</b></div>
+   <div class="fee"><span class="lbl">Giriş ücreti</span><b><i class="coin"></i>13.500</b></div>
    <div class="range"><i></i><u></u></div>
-   <div class="win"><span>${hz?'Kazanan':'Kazanan alır'}</span><em>${hz?'3.500 × ortalık çarpanı':'14.000 çip'}</em></div>
+   <div class="win"><span>${hz?'Kazanan':'Kazanan alır'}</span><em>${hz?'13.500 × ortalık çarpanı':'54.000 çip'}</em></div>
    ${hz?'<div class="hzline"><span class="i">i</span><span>3 renkli hazard taşı, çarpan büyür</span><a>Kurallar</a></div>':''}
    <div class="seg"><span class="lbl">Mod</span><div class="sw"><span class="on">Yardımlı</span><span>Yardımsız</span></div></div>
    <div class="seg"><span class="lbl">Botlar</span><div class="sw"><span>Kolay</span><span>Orta</span><span class="on">Zor</span></div></div>
