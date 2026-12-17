@@ -1,0 +1,804 @@
+[
+  {
+    "name": "a54-800x360",
+    "giris": {
+      "W": 800,
+      "H": 360,
+      "kutular": [
+        "#login .panel 353,32,693,329",
+        "#googleBtn 372,80,674,112",
+        "#appleBtn 372,119,674,151",
+        "#guestName 372,185,674,223",
+        "#guestBtn 372,230,674,270",
+        "#login .gift 372,278,674,295",
+        "#logoImg 107,85,297,275"
+      ],
+      "kaydir": [
+        360,
+        360
+      ]
+    },
+    "menuScroll": [
+      360,
+      360,
+      360,
+      360
+    ],
+    "ayarlar": {
+      "top": 67,
+      "bottom": 353,
+      "h": 286,
+      "scrollH": 339,
+      "clientH": 284,
+      "ih": 360,
+      "ow": "auto"
+    },
+    "lobiKutular": {
+      "W": 800,
+      "H": 360,
+      "kutular": [
+        "#lobbyCode 29,24,253,83",
+        "#share 263,31,358,67",
+        "#seats .s0 132,308,249,354",
+        "#seats .s1 271,185,367,269",
+        "#seats .s2 132,99,249,145",
+        "#seats .s3 14,185,110,269",
+        "#seats .felt 78,139,303,314",
+        "#opts 392,35,785,222",
+        "#startBtn 391,229,786,275",
+        "#lobbyChat 391,305,584,339",
+        "#lobbyLeave 592,304,786,338",
+        ".checks 404,179,773,213"
+      ],
+      "lobiKaydir": [
+        360,
+        360
+      ]
+    },
+    "lobiSecim": {
+      "sent": [
+        "zor/60",
+        "zor/90"
+      ],
+      "bot": "zor",
+      "sure": "90 sn"
+    },
+    "muzik": [
+      {
+        "on": false,
+        "playing": false,
+        "ctx": false,
+        "state": ""
+      },
+      {
+        "on": true,
+        "playing": true,
+        "ctx": true,
+        "state": "running"
+      },
+      {
+        "on": false,
+        "playing": false,
+        "ctx": true,
+        "state": "running"
+      }
+    ],
+    "cark": [
+      7,
+      18,
+      41,
+      48,
+      51,
+      55,
+      58,
+      59,
+      60,
+      61,
+      61
+    ],
+    "arkadas": 2,
+    "arkadasSil": [
+      "soru:true kalan:2",
+      "vazgeç kalan:2 soru:false",
+      "sil kalan:1"
+    ],
+    "08e-cerceve1": [
+      "pTop:alev 286,4-514,50 em:19/visible",
+      "roundInfo:gold 701,9-794,45 em:18/visible",
+      "pLeft:elmas 6,100-114,172 em:93/visible",
+      "pRight:buzul 686,99-794,171 em:93/visible"
+    ],
+    "08f-cerceve2": [
+      "pTop:zumrut 286,4-514,50 em:19/visible",
+      "roundInfo:galaksi 701,9-794,45 em:19/visible",
+      "pLeft:gold 6,100-114,172 em:93/visible",
+      "pRight:elektrik 686,99-794,171 em:93/visible"
+    ],
+    "istaka3b": {
+      "th": "ceviz",
+      "after": "linear-gradient(rgba(0, 0, 0, 0) 47.6399",
+      "tasAlt": 48,
+      "h": 114,
+      "bg": 9126
+    },
+    "08g-dusunuyor-ust": [
+      "pTop 490,46-516,56"
+    ],
+    "08h-dusunuyor-sag": [
+      "pRight 770,94-796,104"
+    ],
+    "dagitim": {
+      "kalanUcan": 0,
+      "gizliTas": 0,
+      "tas": 21
+    },
+    "oyunBasi": {
+      "out": [
+        "#ticker ∩ #table (92x18)",
+        "#pLeft ∩ #dTop (61x8)",
+        "#pLeft ∩ #dLeft (61x8)",
+        "#pRight ∩ #dRight (61x10)",
+        "#pRight ∩ #dMe (108x10)",
+        "#table ∩ #indicator (31x44)",
+        "#table ∩ #deck (37x47)"
+      ],
+      "boxes": {
+        "header .hbtns": [
+          6,
+          11,
+          190,
+          32
+        ],
+        "#ticker": [
+          354,
+          199,
+          92,
+          21
+        ],
+        "#pTop": [
+          286,
+          4,
+          228,
+          46
+        ],
+        "#roundInfo": [
+          703,
+          10,
+          91,
+          34
+        ],
+        "#pLeft": [
+          6,
+          101,
+          108,
+          70
+        ],
+        "#pRight": [
+          686,
+          99,
+          108,
+          72
+        ],
+        "#dTop": [
+          30,
+          55,
+          61,
+          54
+        ],
+        "#dLeft": [
+          30,
+          163,
+          61,
+          54
+        ],
+        "#dRight": [
+          710,
+          55,
+          61,
+          54
+        ],
+        "#dMe": [
+          686,
+          161,
+          108,
+          56
+        ],
+        "#table": [
+          120,
+          55,
+          560,
+          162
+        ],
+        "#rackWrap": [
+          97,
+          222,
+          606,
+          134
+        ],
+        "footer .tools:first-child": [
+          27,
+          231,
+          64,
+          116
+        ],
+        "footer .tools:last-child": [
+          709,
+          246,
+          64,
+          86
+        ],
+        "#indicator": [
+          362,
+          144,
+          31,
+          44
+        ],
+        "#deck": [
+          401,
+          141,
+          37,
+          47
+        ]
+      }
+    },
+    "rot": false,
+    "dokunma": {
+      "secildi": true,
+      "suruklendi": true
+    },
+    "fx": {
+      "open": 7,
+      "spark": 0,
+      "fly": 23,
+      "glow": 4
+    },
+    "moves": 8,
+    "hurry": true,
+    "gamePop": {
+      "inView": true,
+      "rect": [
+        6,
+        49,
+        220,
+        349
+      ],
+      "vw": 800,
+      "vh": 360,
+      "covered": [],
+      "sheet": false,
+      "expanded": "true"
+    },
+    "feltFromMenu": [
+      "lacivert",
+      "açık"
+    ],
+    "gamePopClosed": true,
+    "oyunOrtasi": {
+      "out": [
+        "#ticker ∩ #table (204x18)",
+        "#pLeft ∩ #dTop (61x8)",
+        "#pLeft ∩ #dLeft (61x8)",
+        "#pRight ∩ #dRight (61x10)",
+        "#pRight ∩ #dMe (108x10)",
+        "#table ∩ #indicator (31x44)",
+        "#table ∩ #deck (37x47)"
+      ],
+      "boxes": {
+        "header .hbtns": [
+          6,
+          11,
+          190,
+          32
+        ],
+        "#ticker": [
+          298,
+          199,
+          204,
+          21
+        ],
+        "#pTop": [
+          286,
+          4,
+          228,
+          46
+        ],
+        "#roundInfo": [
+          703,
+          10,
+          91,
+          34
+        ],
+        "#pLeft": [
+          6,
+          101,
+          108,
+          70
+        ],
+        "#pRight": [
+          686,
+          99,
+          108,
+          72
+        ],
+        "#dTop": [
+          30,
+          55,
+          61,
+          54
+        ],
+        "#dLeft": [
+          30,
+          163,
+          61,
+          54
+        ],
+        "#dRight": [
+          710,
+          55,
+          61,
+          54
+        ],
+        "#dMe": [
+          686,
+          161,
+          108,
+          56
+        ],
+        "#table": [
+          120,
+          55,
+          560,
+          162
+        ],
+        "#rackWrap": [
+          97,
+          222,
+          606,
+          134
+        ],
+        "footer .tools:first-child": [
+          27,
+          231,
+          64,
+          116
+        ],
+        "footer .tools:last-child": [
+          709,
+          246,
+          64,
+          86
+        ],
+        "#indicator": [
+          362,
+          144,
+          31,
+          44
+        ],
+        "#deck": [
+          401,
+          141,
+          37,
+          47
+        ]
+      }
+    },
+    "melds": 10,
+    "vars": "--W=800px --H=360px --Z=1 --tw=36px --tw0=36px",
+    "elSonu": {
+      "sheetBottom": 343,
+      "buttonsBottom": 342,
+      "scroll": 0,
+      "ih": 360
+    },
+    "errs": []
+  },
+  {
+    "name": "iphone-tamyatay-844x390",
+    "giris": {
+      "W": 844,
+      "H": 390,
+      "kutular": [
+        "#login .panel 377,47,717,344",
+        "#googleBtn 396,95,698,127",
+        "#appleBtn 396,134,698,166",
+        "#guestName 396,200,698,238",
+        "#guestBtn 396,245,698,285",
+        "#login .gift 396,293,698,310",
+        "#logoImg 127,100,317,290"
+      ],
+      "kaydir": [
+        390,
+        390
+      ]
+    },
+    "ilkKare": {
+      "ios": true,
+      "rot": false
+    },
+    "kaplama": {
+      "stage": [
+        0,
+        0,
+        844,
+        390
+      ],
+      "ekran": [
+        844,
+        390
+      ],
+      "ic": [
+        844,
+        390
+      ],
+      "iosgap": false,
+      "belge": 390,
+      "kaydi": 0,
+      "disari": []
+    },
+    "menuScroll": [
+      390,
+      390,
+      390,
+      390
+    ],
+    "ayarlar": {
+      "top": 67,
+      "bottom": 383,
+      "h": 316,
+      "scrollH": 339,
+      "clientH": 314,
+      "ih": 390,
+      "ow": "auto"
+    },
+    "lobiKutular": {
+      "W": 844,
+      "H": 390,
+      "kutular": [
+        "#lobbyCode 29,24,273,83",
+        "#share 283,31,378,67",
+        "#seats .s0 142,338,259,384",
+        "#seats .s1 291,200,387,284",
+        "#seats .s2 142,99,259,145",
+        "#seats .s3 14,200,110,284",
+        "#seats .felt 78,139,323,344",
+        "#opts 413,50,829,237",
+        "#startBtn 412,244,830,290",
+        "#lobbyChat 412,320,617,354",
+        "#lobbyLeave 625,319,830,353",
+        ".checks 425,194,817,228"
+      ],
+      "lobiKaydir": [
+        390,
+        390
+      ]
+    },
+    "lobiSecim": {
+      "sent": [
+        "zor/60",
+        "zor/90"
+      ],
+      "bot": "zor",
+      "sure": "90 sn"
+    },
+    "muzik": [
+      {
+        "on": false,
+        "playing": false,
+        "ctx": false,
+        "state": ""
+      },
+      {
+        "on": true,
+        "playing": true,
+        "ctx": true,
+        "state": "running"
+      },
+      {
+        "on": false,
+        "playing": false,
+        "ctx": true,
+        "state": "running"
+      }
+    ],
+    "cark": [
+      0,
+      8,
+      11,
+      18,
+      22,
+      29,
+      32,
+      34,
+      36,
+      37,
+      37
+    ],
+    "arkadas": 2,
+    "arkadasSil": [
+      "soru:true kalan:2",
+      "vazgeç kalan:2 soru:false",
+      "sil kalan:1"
+    ],
+    "08e-cerceve1": [
+      "pTop:alev 308,4-536,50 em:19/visible",
+      "roundInfo:gold 745,9-838,45 em:18/visible",
+      "pLeft:elmas 6,110-114,182 em:103/visible",
+      "pRight:buzul 730,109-838,181 em:103/visible"
+    ],
+    "08f-cerceve2": [
+      "pTop:zumrut 308,4-536,50 em:19/visible",
+      "roundInfo:galaksi 745,9-838,45 em:19/visible",
+      "pLeft:gold 6,110-114,182 em:103/visible",
+      "pRight:elektrik 730,109-838,181 em:103/visible"
+    ],
+    "istaka3b": {
+      "th": "ceviz",
+      "after": "linear-gradient(rgba(0, 0, 0, 0) 52.5999",
+      "tasAlt": 53,
+      "h": 124,
+      "bg": 9126
+    },
+    "08g-dusunuyor-ust": [
+      "pTop 512,46-538,56"
+    ],
+    "08h-dusunuyor-sag": [
+      "pRight 814,104-840,114"
+    ],
+    "dagitim": {
+      "kalanUcan": 0,
+      "gizliTas": 0,
+      "tas": 21
+    },
+    "oyunBasi": {
+      "out": [
+        "#ticker ∩ #table (92x18)",
+        "#table ∩ #indicator (31x47)",
+        "#table ∩ #deck (40x52)"
+      ],
+      "boxes": {
+        "header .hbtns": [
+          6,
+          11,
+          190,
+          32
+        ],
+        "#ticker": [
+          376,
+          219,
+          92,
+          21
+        ],
+        "#pTop": [
+          308,
+          4,
+          228,
+          46
+        ],
+        "#roundInfo": [
+          747,
+          10,
+          91,
+          34
+        ],
+        "#pLeft": [
+          6,
+          111,
+          108,
+          70
+        ],
+        "#pRight": [
+          730,
+          109,
+          108,
+          72
+        ],
+        "#dTop": [
+          29,
+          55,
+          62,
+          56
+        ],
+        "#dLeft": [
+          29,
+          181,
+          62,
+          56
+        ],
+        "#dRight": [
+          753,
+          55,
+          62,
+          56
+        ],
+        "#dMe": [
+          730,
+          179,
+          108,
+          58
+        ],
+        "#table": [
+          120,
+          55,
+          604,
+          182
+        ],
+        "#rackWrap": [
+          87,
+          242,
+          670,
+          144
+        ],
+        "footer .tools:first-child": [
+          17,
+          256,
+          64,
+          116
+        ],
+        "footer .tools:last-child": [
+          763,
+          271,
+          64,
+          86
+        ],
+        "#indicator": [
+          382,
+          154,
+          31,
+          47
+        ],
+        "#deck": [
+          422,
+          149,
+          40,
+          52
+        ]
+      }
+    },
+    "rot": false,
+    "dokunma": {
+      "secildi": true,
+      "suruklendi": true
+    },
+    "fx": {
+      "open": 15,
+      "spark": 0,
+      "fly": 2,
+      "glow": 11
+    },
+    "moves": 0,
+    "hurry": true,
+    "gamePop": {
+      "inView": true,
+      "rect": [
+        6,
+        49,
+        220,
+        364
+      ],
+      "vw": 844,
+      "vh": 390,
+      "covered": [],
+      "sheet": false,
+      "expanded": "true"
+    },
+    "feltFromMenu": [
+      "lacivert",
+      "açık"
+    ],
+    "gamePopClosed": true,
+    "oyunOrtasi": {
+      "out": [
+        "#ticker ∩ #table (105x18)",
+        "#table ∩ #indicator (31x47)",
+        "#table ∩ #deck (40x52)"
+      ],
+      "boxes": {
+        "header .hbtns": [
+          6,
+          11,
+          190,
+          32
+        ],
+        "#ticker": [
+          369,
+          219,
+          105,
+          21
+        ],
+        "#pTop": [
+          308,
+          4,
+          228,
+          46
+        ],
+        "#roundInfo": [
+          747,
+          10,
+          91,
+          34
+        ],
+        "#pLeft": [
+          6,
+          111,
+          108,
+          70
+        ],
+        "#pRight": [
+          730,
+          109,
+          108,
+          72
+        ],
+        "#dTop": [
+          29,
+          55,
+          62,
+          56
+        ],
+        "#dLeft": [
+          29,
+          181,
+          62,
+          56
+        ],
+        "#dRight": [
+          753,
+          55,
+          62,
+          56
+        ],
+        "#dMe": [
+          730,
+          179,
+          108,
+          58
+        ],
+        "#table": [
+          120,
+          55,
+          604,
+          182
+        ],
+        "#rackWrap": [
+          87,
+          242,
+          670,
+          144
+        ],
+        "footer .tools:first-child": [
+          17,
+          256,
+          64,
+          116
+        ],
+        "footer .tools:last-child": [
+          763,
+          271,
+          64,
+          86
+        ],
+        "#indicator": [
+          382,
+          154,
+          31,
+          47
+        ],
+        "#deck": [
+          422,
+          149,
+          40,
+          52
+        ]
+      }
+    },
+    "melds": 7,
+    "vars": "--W=844px --H=390px --Z=1 --tw=40px --tw0=40px",
+    "elSonu": {
+      "sheetBottom": 357,
+      "buttonsBottom": 356,
+      "scroll": 0,
+      "ih": 390
+    },
+    "errs": []
+  }
+]
