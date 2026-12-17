@@ -1,0 +1,21 @@
+name: Kaydirici testi
+on:
+  push:
+    branches: [kaydirici-test]
+permissions:
+  contents: write
+jobs:
+  t:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --no-save playwright@1.49.1 && npx playwright install --with-deps chromium webkit
+      - run: mkdir -p out && (node t/kayd.js > out/sonuc.txt 2>&1 || true) && cat out/sonuc.txt
+      - run: |
+          cd out
+          git init -q && git checkout -q -b kaydirici-sonuc
+          git add . && git -c user.name="ci" -c user.email="ci@local" commit -q -m "sonuc ${GITHUB_SHA::7}"
+          git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" kaydirici-sonuc
