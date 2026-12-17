@@ -35,23 +35,24 @@ body{background:#05100c;font-family:var(--body);color:var(--ink);padding:24px;di
 .card .hd{display:flex;align-items:center;gap:8px}
 .ic{width:28px;height:28px;border-radius:9px;display:grid;place-items:center;background:color-mix(in srgb,var(--acc) 18%,transparent);border:1px solid color-mix(in srgb,var(--acc) 40%,transparent)}
 .ic svg{width:16px;height:16px;stroke:var(--acc);fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
-.name{font:700 14px var(--display);letter-spacing:-.01em}
+.name{font:700 14px/1.15 var(--display);letter-spacing:-.01em;padding-right:22px}
 .stake{display:flex;align-items:center;gap:6px;margin-top:auto;font:800 23px var(--body);letter-spacing:.01em;color:var(--gold-hi)}
 .stake .coin{width:19px;height:19px}
-.meta{display:flex;justify-content:space-between;font:600 12px var(--body);color:var(--muted);margin-top:2px}
-.tag{position:absolute;top:10px;right:10px;font:700 11px var(--body);padding:2px 8px;border-radius:99px;letter-spacing:.02em}
+.meta{display:flex;flex-direction:column;font:600 12px/1.25 var(--body);color:var(--muted);margin-top:2px}
+.meta span+span{color:#6f857d}
+.tag{align-self:flex-start;margin-top:7px;font:700 11px var(--body);padding:2px 8px;border-radius:99px;letter-spacing:.02em;display:inline-flex;gap:4px;align-items:center}
 .t-ok{background:rgba(60,196,137,.18);color:#6be3ad;border:1px solid rgba(60,196,137,.4)}
 .t-gold{background:rgba(233,184,92,.16);color:var(--gold-hi);border:1px solid rgba(233,184,92,.4)}
-.lock{opacity:.62}
+.lock{opacity:.78}.lock .hd,.lock .stake,.lock .meta{opacity:.75}
 .lock .stake{color:#d9cdb5}
-.lock .tag{background:rgba(0,0,0,.4);color:#c8b9b2;border:1px solid rgba(255,255,255,.12);display:flex;gap:4px;align-items:center}
-.lock .tag svg{width:10px;height:10px;stroke:#c8b9b2;fill:none;stroke-width:2.4}
+.lock .tag{background:rgba(224,86,75,.16);color:#f0a59c;border:1px solid rgba(224,86,75,.35)}
+.lock .tag svg{width:10px;height:10px;stroke:#f0a59c;fill:none;stroke-width:2.4}
 .sel{border:1.5px solid var(--gold);box-shadow:0 0 0 3px rgba(233,184,92,.18),0 10px 24px rgba(0,0,0,.35);
  background:linear-gradient(160deg,rgba(233,184,92,.16),rgba(233,184,92,.03) 60%),rgba(5,16,12,.6)}
 .sel .chk{position:absolute;top:9px;right:9px;width:20px;height:20px;border-radius:50%;background:var(--gold);display:grid;place-items:center}
 .sel .chk svg{width:12px;height:12px;stroke:#3a2606;stroke-width:3;fill:none}
-.sel .tag{right:36px}
-.free .stake{color:#f2e6c9;font-size:19px}
+
+.free .stake{color:#f2e6c9;font-size:21px}
 /* ---- sağ panel ---- */
 .side{display:flex;flex-direction:column;gap:7px;min-height:0;position:relative}
 .panel{border-radius:16px;padding:10px 12px;background:linear-gradient(180deg,rgba(255,255,255,.06),rgba(255,255,255,.02)),rgba(4,12,9,.7);
@@ -109,10 +110,10 @@ const T=[
 function card(t){
  const cls=['card',t.sel?'sel':'',t.lock?'lock':'',t.free?'free':''].join(' ');
  const tag=t.lock?`<span class="tag">${lockI}Çipin yetersiz</span>`:`<span class="tag ${t.tag[0]}">${t.tag[1]}</span>`;
- const body=t.free?`<div class="stake">Çipsiz</div><div class="meta"><span>Çip kazanılmaz, kaybedilmez</span></div>`
+ const body=t.free?`<div class="stake">Çipsiz</div><div class="meta"><span>Çip kazanılmaz,</span><span>kaybedilmez</span></div>`
   :`<div class="stake"><i class="coin"></i>${t.s}</div><div class="meta"><span>${t.r}</span><span>${t.l}</span></div>`;
- return `<div class="${cls}" style="--acc:${t.acc}">${t.sel?'<span class="chk"><svg viewBox="0 0 24 24"><path d="M5 12l5 5 9-10"/></svg></span>':''}${tag}
-  <div class="hd"><span class="ic">${svg(t.ic)}</span><span class="name">${t.n}</span></div>${body}</div>`;}
+ return `<div class="${cls}" style="--acc:${t.acc}">${t.sel?'<span class="chk"><svg viewBox="0 0 24 24"><path d="M5 12l5 5 9-10"/></svg></span>':''}
+  <div class="hd"><span class="ic">${svg(t.ic)}</span><span class="name">${t.n}</span></div>${tag}${body}</div>`;}
 function screen(hz){
  return `<div class="left">
   <div class="top"><span class="back">‹</span><div class="title"><h1 class="${hz?'hz':''}">${hz?'Hazard 101':'Klasik 101'}</h1><small>Masa seç</small></div>
