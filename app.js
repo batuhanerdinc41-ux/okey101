@@ -107,7 +107,7 @@
     extra = extra || {};
     const room = new Room({
       code: '',
-      options: saved ? saved.options : Object.assign({ turnTime: 0, rounds: 5, yardimli: homeMode(), bot: botLevel(), hazard: setupMode === 'hazard', stake: (sel && sel.amt) || 0, table: sel ? sel.t : -1 }, extra.options || {}),
+      options: saved ? saved.options : Object.assign({ turnTime: 30, rounds: 5, yardimli: homeMode(), bot: botLevel(), hazard: setupMode === 'hazard', stake: (sel && sel.amt) || 0, table: sel ? sel.t : -1 }, extra.options || {}),
       botNames: extra.botNames,
       autoNext: 0,
       onChange: (r) => {
