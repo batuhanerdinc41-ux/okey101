@@ -129,6 +129,20 @@ const test = async (name, fn) => { await fn(); passed++; };
     assert.deepStrictEqual(r.body.profile.tourney.table, mine.tourney.table);
     assert.strictEqual(r.body.profile.chips, mine.chips);
   });
+  await test('turnuva masası sunucuda: hamle süresi 60 sn, katlamalı/katlamasız ve yardımlı/yardımsız oyuncunun seçimi', async () => {
+    const def = P.TOURNEYS[0];
+    const local = P.newProfile({ name: 'Tur2', uid: 'uCCCCCCCCCC2' });
+    local.chips = 1e6;
+    const o = await A.open({ uid: local.uid, local });
+    const key = o.body.key;
+    const r = await A.act({ uid: local.uid, key, acts: [{ f: 'tourneyStart', a: [def.id, 778] }] });
+    const tk = `${r.body.profile.tourney.id}:${r.body.profile.tourney.key}:${r.body.profile.tourney.stage}`;
+    let s = await A.soloStart({ uid: local.uid, key, options: { tourney: tk, katlamali: true, yardimli: false } }, 'T1');
+    assert.strictEqual(s.status, 200);
+    assert.strictEqual(s.body.options.turnTime, 60); assert.strictEqual(s.body.options.katlamali, true); assert.strictEqual(s.body.options.yardimli, false);
+    s = await A.soloStart({ uid: local.uid, key, options: { tourney: tk } }, 'T2');
+    assert.strictEqual(s.body.options.turnTime, 60); assert.strictEqual(s.body.options.katlamali, false); assert.strictEqual(s.body.options.yardimli, true);
+  });
   await test('kayıt kalıcı depoya yazılır: sunucu yeniden başlasa da hesap durur (dosya deposu)', async () => {
     const os = require('os'), fs = require('fs'), path = require('path');
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'okey-acct-'));

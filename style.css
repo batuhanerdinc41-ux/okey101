@@ -1123,6 +1123,13 @@ input[type=range] { width: 100%; accent-color: var(--gold); height: 26px; margin
 .tprizes span { display: flex; flex-direction: column; align-items: center; padding: 4px 12px; border-radius: 10px; background: rgba(255,255,255,.05); }
 .tprizes span:first-of-type { background: rgba(227,178,90,.18); }
 .tprizes span small { font-size: 11px; color: var(--muted); } .tprizes span b { font: 700 14px/1.1 var(--display); color: var(--gold-hi); }
+.tset { display: flex; justify-content: center; gap: 10px 18px; flex-wrap: wrap; margin: 10px 0 2px; }
+.tset .trule { display: flex; align-items: center; gap: 8px; }
+.tset .trule > small { color: var(--muted); font-size: 12px; }
+.tset .seg { display: flex; padding: 3px; gap: 3px; border-radius: 12px; background: rgba(0,0,0,.32); border: 1px solid var(--line); }
+.tset .seg button { padding: 7px 14px; border: 0; border-radius: 9px; background: none; color: var(--muted); font: 700 13px/1.1 var(--body); cursor: pointer; transition: background .15s, color .15s; white-space: nowrap; }
+.tset .seg button.on { background: linear-gradient(180deg, rgba(242,205,132,.28), rgba(227,178,90,.16)); color: var(--gold-hi); box-shadow: inset 0 0 0 1px rgba(227,178,90,.5); }
+.tsetnow { color: var(--gold-hi); }
 .opps { display: flex; justify-content: center; gap: 8px; flex-wrap: wrap; }
 .opp { display: flex; align-items: center; gap: 6px; padding: 4px 10px 4px 4px; border-radius: 999px; background: rgba(255,255,255,.06); font-size: 14px; }
 .opp .av { width: 24px; height: 24px; font-size: 12px; }

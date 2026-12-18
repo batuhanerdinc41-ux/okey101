@@ -162,6 +162,7 @@
     { id: 'sampiyona', name: 'Haftalık Şampiyona', entry: 100000, rounds: 3, weekly: true, icon: '👑', desc: 'Haftada bir kez katılınır' },
   ];
   const T_STAGES = ['Çeyrek final', 'Yarı final', 'Final'];
+  const T_TURN = 60;                    // turnuvada hamle süresi (saniye), normal masanın varsayılanı
   const T_PRIZE = [6, 3, 1.5, 1];       // finaldeki sıraya göre giriş ücretinin katı
   const T_NAMES = ['Ayşe', 'Mehmet', 'Zeynep', 'Kemal', 'Elif', 'Murat', 'Selin', 'Burak', 'Derya', 'Cem', 'Gizem', 'Okan', 'Melis', 'Serkan', 'Ebru', 'Tolga',
     'Hande', 'Kaan', 'Pınar', 'Emre', 'Sibel', 'Volkan', 'Nur', 'Oğuz', 'Esra', 'Hakan', 'Tuba', 'Barış', 'İpek', 'Arda'];
@@ -744,6 +745,6 @@
     WHEEL_GEM, WHEEL_CHIPS, dayNo, dayLeft, loginGems, loginCheck, RACKS, FRAMES, GEM_PACKS, CHIP_PACKS, shopItem, owns, buyItem, equip, ownedCount,
     MISSIONS, MISSION_BONUS_GEMS, missionsFor, missionRoll, missionView, claimMission, track, BADGES, BADGE_IDS, badgeDef, checkBadges, showBadges, cleanBadges, cleanFrame, cleanRack,
     WEEK_POINTS, WEEK_REWARDS, WEEK_MAX, weekStart, weekKey, weekLeft, weekRoll, addWeekPoints, weeklyReward, claimWeekly, rankBoard,
-    TOURNEYS, T_STAGES, T_PRIZE, tourneyDef, tourneyPrize, tourneyStatus, tourneyStart, tourneyOpponents, tourneyFinish, tourneyAbandon, placeOf,
+    TOURNEYS, T_STAGES, T_PRIZE, T_TURN, tourneyDef, tourneyPrize, tourneyStatus, tourneyStart, tourneyOpponents, tourneyFinish, tourneyAbandon, placeOf,
   };
 });

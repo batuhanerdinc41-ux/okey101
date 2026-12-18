@@ -359,7 +359,8 @@ function create(opts = {}) {
         if (!p.tourney || String(o.tourney) !== tKey(p.tourney)) return fail(409, 'Turnuva masası bulunamadı. Turnuva menüsünden yeniden başlat.', { profile: view(a.rec) });
         const d = P.tourneyDef(p.tourney.id) || {};
         botNames = P.tourneyOpponents(p.tourney);
-        options = { rounds: d.rounds || 3, turnTime: 0, yardimli: o.yardimli !== false, hazard: !!d.hazard, stake: 0, table: -1, tourney: tKey(p.tourney), bot: 'orta' };
+        // turnuvada hamle süresi normal masadaki gibi işler; katlamalı/katlamasız ve yardımlı/yardımsız oyuncunun seçimi
+        options = { rounds: d.rounds || 3, turnTime: P.T_TURN || 60, katlamali: !!o.katlamali, yardimli: o.yardimli !== false, hazard: !!d.hazard, stake: 0, table: -1, tourney: tKey(p.tourney), bot: 'orta' };
       } else {
         stake = num(o.stake, 0, 1e9); table = num(o.table, -1, 20);
         options = { rounds: o.rounds || 5, turnTime: 0, yardimli: o.yardimli !== false, hazard: !!o.hazard, stake, table, bot: ['kolay', 'orta', 'zor'].includes(o.bot) ? o.bot : 'orta' };

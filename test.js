@@ -556,6 +556,26 @@ test('hazard: oda ayarı ve olay kaydı', () => {
   r2.destroy();
 });
 
+test('turnuva masası: hamle süresi sayar, süre dolunca hamle otomatik yapılır; katlamalı ve yardımsız seçilebilir', () => {
+  const P = require('./profile.js');
+  const r = new Room({ code: '', options: { rounds: 2, turnTime: P.T_TURN, katlamali: true, yardimli: false, tourney: 'gunluk:abc:0' }, rng: () => 0, autoNext: 0, botNames: ['Elif', 'Cem', 'Okan'] });
+  assert.strictEqual(P.T_TURN, 60);
+  assert.strictEqual(r.options.turnTime, 60); assert.strictEqual(r.options.katlamali, true); assert.strictEqual(r.options.yardimli, false);
+  r.join('Ben'); r.start(0);
+  assert.strictEqual(r.game.turn, 0);
+  const left = r.snapshot(0).timeLeft;
+  assert.ok(left > 55000 && left <= 60000, 'süre sayıyor: ' + left);
+  assert.ok(r.timer, 'süre dolunca çalışacak zamanlayıcı kurulu');
+  const before = r.game.turnNo;
+  r.timeout();
+  assert.ok(r.game.turn !== 0 || r.game.turnNo !== before, 'süre dolunca sıra geçti');
+  assert.ok(!r.autoAdd(0).ok, 'yardımsız masada otomatik işleme kapalı');
+  r.destroy();
+  const r2 = new Room({ code: '', options: { rounds: 2, turnTime: 60, tourney: 'gunluk:abc:0' }, autoNext: 0 });
+  assert.strictEqual(r2.options.katlamali, false); assert.strictEqual(r2.options.yardimli, true);
+  r2.destroy();
+});
+
 /* ---------- turnuva ---------- */
 test('turnuva: giriş, tur atlama, final ödülü', () => {
   const P = require('./profile.js');

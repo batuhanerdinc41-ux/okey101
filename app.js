@@ -3332,6 +3332,15 @@
 
   /* ---------- turnuva ---------- */
   const tourneyMatchKey = (t) => `${t.id}:${t.key}:${t.stage}`;
+  // turnuva kuralı katılırken seçilir (katlamalı/katlamasız, yardımlı/yardımsız) ve turnuva bitene kadar her turda aynı kalır
+  const T_TURN = P.T_TURN || 60;
+  const tSet = () => { const v = store.get('okey.tset') || {}; return { katlamali: !!v.katlamali, yardimli: v.yardimli === undefined ? homeMode() : !!v.yardimli }; };
+  const tSetText = (s) => `${s.katlamali ? 'Katlamalı' : 'Katlamasız'} · ${s.yardimli ? 'Yardımlı' : 'Yardımsız'} · hamle ${T_TURN} sn`;
+  const tSetBtn = (k, v, on, label) => `<button type="button" data-tset="${k}" data-v="${v}" class="${on ? 'on' : ''}" aria-pressed="${on}">${label}</button>`;
+  const tSetHtml = (s) => `<div class="tset">
+      <div class="trule"><small>Kural</small><div class="seg" role="group" aria-label="Kural">${tSetBtn('katlamali', 0, !s.katlamali, 'Katlamasız')}${tSetBtn('katlamali', 1, s.katlamali, 'Katlamalı')}</div></div>
+      <div class="trule"><small>Mod</small><div class="seg" role="group" aria-label="Mod">${tSetBtn('yardimli', 1, s.yardimli, 'Yardımlı')}${tSetBtn('yardimli', 0, !s.yardimli, 'Yardımsız')}</div></div>
+    </div>`;
   function tourneyLadder(stage, state) {
     const steps = [...P.T_STAGES, 'Şampiyon'];
     return `<div class="ladder ${state || ''}" style="--at:${stage}">${steps.map((n, i) => `<div class="lstep${i < stage ? ' done' : ''}${i === stage ? ' now' : ''}"><i>${i === 3 ? '🏆' : i + 1}</i><small>${n}</small></div>`).join('')}<span class="lbar"><i></i></span></div>`;
@@ -3345,6 +3354,7 @@
       const prizes = [1, 2, 3, 4].map((k) => `<span><small>${k}.</small><b>${fmt(P.tourneyPrize(def, k))}</b></span>`).join('');
       sheet(`<div class="th"><span class="ticon">${def.icon}</span><div><h2>${def.name}</h2><p class="note">${P.T_STAGES[t.stage]} · masandaki en az puanlı 2 oyuncu üst tura çıkar</p></div></div>
         ${tourneyLadder(t.stage)}
+        <p class="note sm tsetnow">${tSetText(tSet())}</p>
         <p class="note sm">Masandaki rakipler</p><div class="opps">${opp}</div>
         <div class="tprizes"><small>Final ödülleri</small>${prizes}</div>`,
       [['Kapat', '', null], ['Çekil', 'red', () => confirmSheet('Turnuvadan çekilirsen giriş ücretin iade edilmez.', 'Çekil', () => { P.tourneyAbandon(prof); const sv = store.get('okey.local'); if (sv && sv.options && sv.options.tourney) store.del('okey.local'); const ps = store.get('okey.solo'); if (ps && ps.options && ps.options.tourney) dropPausedSolo(); saveProfile(); toast('Turnuvadan çekildin'); })],
@@ -3371,8 +3381,10 @@
     if (!st.ok) return toast(st.msg);
     sheet(`<div class="th"><span class="ticon">${d.icon}</span><div><h2>${d.name}</h2><p class="note">${d.desc}</p></div></div>
       <div class="tprizes">${[1, 2, 3, 4].map((k) => `<span><small>${k}.</small><b>${fmt(P.tourneyPrize(d, k))}</b></span>`).join('')}</div>
-      <p class="note">Giriş ücreti <b>${fmt(d.entry)} çip</b>. Her turda ${d.rounds} el oynanır${d.hazard ? ', Hazard 101 kurallarıyla' : ''}. Çipin: ${fmt(prof.chips)}.</p>`,
+      ${tSetHtml(tSet())}
+      <p class="note">Giriş ücreti <b>${fmt(d.entry)} çip</b>. Her turda ${d.rounds} el oynanır${d.hazard ? ', Hazard 101 kurallarıyla' : ''}, her hamle için ${T_TURN} saniye. Çipin: ${fmt(prof.chips)}.</p>`,
     [['Vazgeç', '', tourneySheet], [`Katıl · ${fmt(d.entry)}`, 'gold', () => {
+      store.set('okey.tset', tSet());
       if (!P.tourneyStart(prof, d, Date.now())) return toast('Turnuvaya katılınamadı.');
       saveProfile();
       fanfare();
@@ -3388,11 +3400,12 @@
     store.del('okey.local'); store.del('okey.rack'); dropPausedSolo();
     if (prof.activeMatch) P.abandonMatch(prof);
     unlockAudio();
+    const ts = tSet();
     const local = () => localConn(myName(), null, null, {
-      options: { rounds: d.rounds, turnTime: 0, yardimli: homeMode(), hazard: !!d.hazard, stake: 0, table: -1, tourney: tourneyMatchKey(t) },
+      options: { rounds: d.rounds, turnTime: T_TURN, katlamali: ts.katlamali, yardimli: ts.yardimli, hazard: !!d.hazard, stake: 0, table: -1, tourney: tourneyMatchKey(t) },
       botNames: P.tourneyOpponents(t),
     });
-    startSolo({ yardimli: homeMode(), tourney: tourneyMatchKey(t) }, local).then((how) => { if (how) banner(`${d.name} · ${P.T_STAGES[t.stage]} başladı`, 'cup'); });
+    startSolo({ yardimli: ts.yardimli, katlamali: ts.katlamali, tourney: tourneyMatchKey(t) }, local).then((how) => { if (how) banner(`${d.name} · ${P.T_STAGES[t.stage]} başladı`, 'cup'); });
   }
   function resumeTourney() {
     const t = prof && prof.tourney;
@@ -3484,6 +3497,12 @@
   $('#sheet').addEventListener('click', (e) => {
     const b = e.target.closest('[data-act="tpick"]');
     if (b) tourneyConfirm(b.dataset.id);
+    const sb = e.target.closest('[data-tset]');
+    if (sb) {
+      const k = sb.dataset.tset, v = sb.dataset.v === '1';
+      store.set('okey.tset', Object.assign(tSet(), { [k]: v }));
+      for (const x of sb.parentNode.querySelectorAll('[data-tset]')) { const on = x === sb; x.classList.toggle('on', on); x.setAttribute('aria-pressed', on); }
+    }
   });
 
   /* ---------- açılış ---------- */
