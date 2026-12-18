@@ -3583,8 +3583,8 @@
     setTimeout(() => { $('#a2hsTip').hidden = false; }, 2500);
     $('#a2hsX').onclick = () => { $('#a2hsTip').hidden = true; store.set('okey.a2hsTip', 1); };
   }
-  // Tavla ekranı (tavla-ui.js) hesabı, çipleri, sesleri ve pencereleri buradan kullanır
-  window.AlazHost = { get prof() { return prof; }, P, P0, record, save: saveProfile, show, toast, sheet, closeSheet, tone, buzz, avatar, myPic, unlockAudio, OFFLINE };
+  // Tavla ekranı (tavla-ui.js) da aynı köprüyü kullanır; ona gereken ek parçalar
+  Object.assign(window.AlazHost, { P0, record, show, OFFLINE });
   layout();
   if (!prof) { store.del('okey.session'); show('login'); }
   else {
