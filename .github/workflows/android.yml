@@ -27,6 +27,8 @@ on:
       - "tavla.js"
       - "tavla-ui.js"
       - "tavla.css"
+      - "oyun-online.js"
+      - "oyun-online.css"
       - ".github/workflows/android.yml"
 
 jobs:

@@ -7,6 +7,7 @@ const crypto = require('crypto');
 const os = require('os');
 const https = require('https');
 const Room = require('./room.js');
+const { TavlaRoom, KartRoom } = require('./games-room.js');
 const Profile = require('./profile.js');
 const Accounts = require('./accounts.js');
 const accounts = Accounts.create();
@@ -31,6 +32,8 @@ const FILES = {
   '/tavla.js': ['tavla.js', 'text/javascript; charset=utf-8'],
   '/tavla-ui.js': ['tavla-ui.js', 'text/javascript; charset=utf-8'],
   '/tavla.css': ['tavla.css', 'text/css; charset=utf-8'],
+  '/oyun-online.js': ['oyun-online.js', 'text/javascript; charset=utf-8'],
+  '/oyun-online.css': ['oyun-online.css', 'text/css; charset=utf-8'],
   '/manifest.json': ['manifest.json', 'application/manifest+json'],
   '/logo.webp': ['logo.webp', 'image/webp'],
   '/icon-180.png': ['icon-180.png', 'image/png'],
@@ -71,6 +74,21 @@ function createRoom(options, extra) {
 
 /* Botlu masa sunucuda: taşları sunucu dağıtır, botları sunucu oynatır, el sonucunu hesaba sunucu yazar.
    Telefon yalnızca kendi hamlesini gönderir ve masayı gösterir. */
+// Online tavla ve Dört Renk masası
+function createGameRoom(kind, options) {
+  const R = kind === 'tavla' ? TavlaRoom : KartRoom;
+  const room = new R({
+    code: newCode(), options, rng,
+    ...(Number(process.env.BOT_DELAY) > 0 ? { botDelay: Number(process.env.BOT_DELAY) } : {}),
+    newToken: () => crypto.randomBytes(16).toString('hex'),
+    onChange: (r) => broadcast(r),
+  });
+  room.clients = new Map();
+  rooms.set(room.code, room);
+  return room;
+}
+const GAME_NAMES = { okey: 'okey', tavla: 'tavla', kart: 'Dört Renk' };
+
 function soloWatch(room) {
   const g = room.game, st = room.status;
   if (!g || !g.result || (st !== 'roundEnd' && st !== 'matchEnd')) return;
@@ -261,7 +279,7 @@ async function handle(req, res) {
         const f = users.get(fid);
         if (!f || !f.friends.has(u.uid)) continue; // karşılıklı arkadaşlık gerekir
         const room = f.code && rooms.get(f.code);
-        out[fid] = { on: Date.now() - f.seen < 45000, name: f.name, level: f.level, pic: f.pic === undefined ? -1 : f.pic, room: room && room.humans().length < 4 ? f.code : '' };
+        out[fid] = { on: Date.now() - f.seen < 45000, name: f.name, level: f.level, pic: f.pic === undefined ? -1 : f.pic, room: room && (room.kind ? room.hasSpace() : room.humans().length < 4) ? f.code : '', game: room ? room.kind || 'okey' : '' };
       }
       const got = accepted.get(u.uid) || [];
       accepted.delete(u.uid);
@@ -342,6 +360,11 @@ async function handle(req, res) {
     }
     if (url.pathname === '/api/create') {
       if (rooms.size >= 500) return json(res, 503, { error: 'Sunucu dolu, biraz sonra dene.' });
+      if (body.game === 'tavla' || body.game === 'kart') {
+        const gr = createGameRoom(body.game, body.options || {});
+        const j = gr.join(body.name, '', seatInfo(body));
+        return json(res, 200, { code: gr.code, token: j.token, game: gr.kind });
+      }
       const room = createRoom(body.options || {});
       const j = room.join(body.name, '', seatInfo(body));
       return json(res, 200, { code: room.code, token: j.token });
@@ -371,6 +394,8 @@ async function handle(req, res) {
     if (!room) return json(res, 404, { error: 'Masa bulunamadı. Kodu kontrol et.', gone: true });
     if (room.solo && room.seatOf(body.token) < 0) return json(res, 404, { error: 'Masa bulunamadı. Kodu kontrol et.', gone: true });
     if (url.pathname === '/api/join') {
+      const want = body.game === 'tavla' || body.game === 'kart' ? body.game : 'okey', kind = room.kind || 'okey';
+      if (want !== kind) return json(res, 409, { error: `Bu kod bir ${GAME_NAMES[kind]} masasının. ${kind === 'okey' ? 'Okey menüsünden' : kind === 'tavla' ? 'Tavla ekranından' : 'Dört Renk ekranından'} katıl.`, game: kind });
       const j = room.join(body.name, body.token, seatInfo(body));
       return j.error ? json(res, 409, j) : json(res, 200, { code: room.code, token: j.token });
     }
@@ -379,7 +404,7 @@ async function handle(req, res) {
       if (seat < 0) return json(res, 403, { error: 'Bu masada değilsin.', gone: true });
       if (room.solo && body.cmd === 'leave') { soloClose(room, false); return json(res, 200, { ok: true }); }
       if (room.solo && ['options', 'sit', 'start'].includes(body.cmd)) return json(res, 200, { ok: false, error: 'Bu masada yapılamaz.' });
-      return json(res, 200, command(room, seat, body));
+      return json(res, 200, room.kind ? room.command(seat, body) : command(room, seat, body));
     }
     return json(res, 404, { error: 'Yok.' });
   }

@@ -1,0 +1,133 @@
+/* Online tavla ve Dört Renk: bekleme odası, masa kurma, sohbet. Okeyin siyah-altın görünümüyle aynı. */
+
+/* masa seçiminde online kutusu */
+.net-entry { display: flex; flex-direction: column; gap: 7px; padding: 10px 12px; border-radius: 14px;
+  background: linear-gradient(170deg, rgba(40,24,8,.85), rgba(12,8,4,.9)) padding-box, linear-gradient(160deg, rgba(255,232,160,.5), rgba(120,80,20,.3) 50%, rgba(255,214,110,.45)) border-box; border: 1px solid transparent; }
+.net-entry > b { display: flex; align-items: center; gap: 8px; font: 700 14px/1 var(--display); color: #ffe08a; letter-spacing: .02em; }
+.net-entry.off small { color: var(--muted); font-size: 12px; }
+.nl-dot, .nl-live i { width: 8px; height: 8px; border-radius: 50%; background: #3fe08a; box-shadow: 0 0 0 3px rgba(63,224,138,.2), 0 0 10px #3fe08a; animation: nlpulse 1.6s ease-in-out infinite; display: inline-block; }
+@keyframes nlpulse { 50% { box-shadow: 0 0 0 6px rgba(63,224,138,0), 0 0 4px #3fe08a; } }
+.ne-row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.ne-row .btn { padding: 9px 14px; font-weight: 700; }
+.ne-create { border-color: rgba(227,178,90,.55) !important; color: #ffe08a; }
+.ne-join { display: flex; gap: 6px; flex: 1 1 150px; min-width: 0; }
+.ne-join input { flex: 1; min-width: 0; width: 7em; padding: 9px 10px; text-align: center; font: 700 16px/1 var(--display); letter-spacing: .18em; }
+.tv-setup .net-entry { flex-direction: row; align-items: center; justify-content: space-between; flex-wrap: wrap; padding: 8px 12px; }
+.tv-setup .net-entry .ne-row { flex: 1; justify-content: flex-end; }
+.tv-setup .ne-join { flex: 0 1 220px; }
+
+/* bekleme odası */
+.tv-lobby, .k-lobby { position: absolute; inset: 0; z-index: 8; }
+.net-lobby { position: absolute; inset: 0; display: flex; flex-direction: column; gap: 10px; color: var(--ink);
+  padding: max(10px, var(--sat)) max(16px, var(--sar)) max(10px, var(--sab)) max(16px, var(--sal));
+  background: radial-gradient(70% 90% at 50% 0%, rgba(227,178,90,.18), transparent 60%), radial-gradient(120% 120% at 50% 100%, #1a0f05, #070503 70%); }
+.net-lobby::before { content: ''; position: absolute; inset: 0; pointer-events: none; opacity: .35;
+  background: repeating-conic-gradient(from 0deg at 50% 120%, rgba(255,215,120,.06) 0 4deg, transparent 4deg 12deg); }
+.nl-head { position: relative; display: flex; align-items: center; gap: 12px; }
+.nl-head h2 { flex: 1; font: 800 24px/1 var(--display); letter-spacing: .02em; background: linear-gradient(180deg, #fff6d6, #ffd36a 55%, #c98a14); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.nl-live { display: inline-flex; align-items: center; gap: 7px; padding: 6px 12px; border-radius: 999px; font: 700 12px/1 var(--body); letter-spacing: .08em; text-transform: uppercase; color: #bff5d6; background: rgba(20,60,38,.55); border: 1px solid rgba(63,224,138,.4); }
+.nl-body { position: relative; flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(190px, 30%) minmax(0, 1fr); gap: 14px; align-items: stretch; }
+.nl-code { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 12px; border-radius: 18px; text-align: center;
+  background: linear-gradient(170deg, #2a1808, #0f0904) padding-box, linear-gradient(160deg, #fff1b8, #e3b25a 40%, #8a5a10 70%, #ffe08a) border-box; border: 1.5px solid transparent;
+  box-shadow: 0 0 30px -8px rgba(255,200,90,.5), inset 0 0 30px rgba(0,0,0,.5); }
+.nl-code > small { font-size: 12px; letter-spacing: .14em; text-transform: uppercase; color: var(--muted); }
+.nl-code > b { font: 800 40px/1 var(--display); letter-spacing: .16em; color: #ffe08a; text-shadow: 0 0 18px rgba(255,200,90,.55); font-variant-numeric: tabular-nums; -webkit-user-select: text; user-select: text; }
+.nl-share { display: inline-flex; align-items: center; gap: 7px; padding: 9px 16px; }
+.nl-share svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.nl-rows { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 14px; margin-top: 2px; }
+.nl-rows span { display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.nl-rows small { font-size: 11px; color: var(--muted); }
+.nl-rows b { font: 700 14px/1 var(--display); color: var(--ink); }
+.nl-seats { min-height: 0; display: grid; gap: 10px; align-content: center; }
+.nl-seats.s2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.nl-seats.s4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.nl-seat { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; padding: 12px 8px; border-radius: 16px; min-height: 0; text-align: center;
+  background: linear-gradient(180deg, rgba(255,255,255,.06), rgba(0,0,0,.35)); border: 1px solid rgba(227,178,90,.28); animation: nlin .45s cubic-bezier(.2,.9,.3,1.3) both; }
+.nl-seats.s2 .nl-seat { padding: 18px 10px; }
+@keyframes nlin { from { transform: scale(.85); opacity: 0; } }
+.nl-seat.me { border-color: rgba(255,215,110,.7); box-shadow: 0 0 22px -6px rgba(255,200,90,.6); }
+.nl-seat.off { opacity: .6; }
+.nl-seat b { font: 700 15px/1.15 var(--display); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nl-seat b em { font-style: normal; font-weight: 500; color: var(--muted); font-size: 12px; }
+.nl-seat small { font-size: 12px; color: var(--muted); }
+.nl-av .av { width: 46px; height: 46px; font-size: 20px; }
+.nl-seats.s2 .nl-av .av { width: 64px; height: 64px; font-size: 28px; }
+.nl-seat.empty { border-style: dashed; border-color: rgba(227,178,90,.3); background: rgba(0,0,0,.25); animation: none; }
+.nl-seat.empty .nl-av i { display: block; width: 46px; height: 46px; border-radius: 50%; border: 2px dashed rgba(227,178,90,.45); animation: nlwait 2.4s linear infinite; }
+.nl-seats.s2 .nl-seat.empty .nl-av i { width: 64px; height: 64px; }
+@keyframes nlwait { to { transform: rotate(360deg); } }
+.nl-crown { font-style: normal; color: #ffe08a; }
+.nl-foot { position: relative; display: flex; align-items: center; gap: 12px; }
+.nl-foot p { flex: 1; margin: 0; font-size: 13px; color: var(--muted); }
+.nl-start { padding: 12px 30px !important; font: 800 17px/1 var(--display) !important; letter-spacing: .05em; animation: playpulse 1.6s ease-in-out infinite; }
+.nl-start:disabled { animation: none; opacity: .5; }
+
+/* sohbet */
+.net-chat { position: absolute; z-index: 12; top: max(6px, var(--sat)); right: calc(max(8px, var(--sar)) + 42px); }
+#kart .net-chat { right: calc(max(10px, var(--sar)) + 42px); }
+.nc-btn svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linejoin: round; }
+.nc-dot { position: absolute; top: -3px; right: -3px; width: 10px; height: 10px; border-radius: 50%; background: #ff4a68; box-shadow: 0 0 0 2px #0a0806; }
+.nc-panel { position: absolute; top: calc(100% + 6px); right: 0; width: min(300px, 70vw); max-height: min(300px, 70vh); display: flex; flex-direction: column; gap: 6px; padding: 8px; border-radius: 14px;
+  background: rgba(14,10,6,.97); border: 1px solid rgba(227,178,90,.45); box-shadow: 0 18px 40px -10px rgba(0,0,0,.9); }
+.nc-list { flex: 1; min-height: 60px; overflow-y: auto; display: flex; flex-direction: column; gap: 4px; padding-right: 2px; }
+.nc-list p { margin: 0; align-self: flex-start; max-width: 88%; padding: 5px 9px; border-radius: 10px 10px 10px 3px; background: rgba(255,255,255,.07); font-size: 13px; line-height: 1.25; overflow-wrap: anywhere; }
+.nc-list p b { display: block; font-size: 11px; color: #ffe08a; }
+.nc-list p.mine { align-self: flex-end; border-radius: 10px 10px 3px 10px; background: rgba(227,178,90,.2); }
+.nc-list p.nc-empty { align-self: center; background: none; color: var(--muted); }
+.nc-emo { display: flex; justify-content: space-between; gap: 2px; }
+.nc-emo button { flex: 1; padding: 4px 0; border: 0; border-radius: 8px; background: rgba(255,255,255,.05); font-size: 19px; line-height: 1; }
+.nc-form { display: flex; gap: 6px; }
+.nc-form input { flex: 1; min-width: 0; padding: 7px 9px; font-size: 14px; }
+
+/* oyuncunun yanında konuşma ve tepki balonu */
+.tv-bubble, .kt-bubble { --bx: -50%; position: absolute; z-index: 9; left: 50%; bottom: calc(100% + 6px); transform: translateX(var(--bx)); width: max-content; max-width: 180px; padding: 6px 11px; border-radius: 12px; pointer-events: none;
+  background: #fff6dc; color: #241806; font: 600 13px/1.25 var(--body); box-shadow: 0 8px 20px -6px rgba(0,0,0,.7); animation: bubin .3s cubic-bezier(.2,.9,.3,1.4) both, bubout .4s ease-in 3.8s forwards; overflow-wrap: anywhere; }
+.tv-bubble::after, .kt-bubble::after { content: ''; position: absolute; left: 50%; top: 100%; margin-left: -6px; border: 6px solid transparent; border-top-color: #fff6dc; }
+.tv-bubble.emo, .kt-bubble.emo { background: none; box-shadow: none; font-size: 34px; padding: 0; animation: bubin .3s cubic-bezier(.2,.9,.3,1.4) both, emofloat 2.2s ease-out forwards; }
+.tv-bubble.emo::after, .kt-bubble.emo::after { display: none; }
+.kt-p.p-right .kt-bubble { --bx: 0; left: auto; right: 0; }
+.kt-p.p-right .kt-bubble::after { left: auto; right: 22px; }
+.kt-p.p-left .kt-bubble, #ktMe .kt-bubble { --bx: 0; left: 0; }
+.kt-p.p-left .kt-bubble::after, #ktMe .kt-bubble::after { left: 28px; }
+@keyframes bubin { from { transform: translateX(var(--bx)) scale(.4); opacity: 0; } }
+@keyframes bubout { to { opacity: 0; transform: translateX(var(--bx)) translateY(-6px); } }
+@keyframes emofloat { 70% { opacity: 1; } to { opacity: 0; transform: translateX(var(--bx)) translateY(-26px) scale(1.2); } }
+.tv-pl { position: relative; }
+.kt-p.p-top .kt-bubble { bottom: auto; top: calc(100% + 6px); }
+.kt-p.p-top .kt-bubble::after { top: auto; bottom: 100%; border-top-color: transparent; border-bottom-color: #fff6dc; }
+
+/* online masa işaretleri */
+.kt-live { font-style: normal; margin-left: 6px; padding: 3px 8px; border-radius: 999px; font: 700 11px/1 var(--body); letter-spacing: .06em; color: #bff5d6; background: rgba(20,60,38,.6); border: 1px solid rgba(63,224,138,.4); vertical-align: middle; }
+.ktp-who.off { opacity: .55; filter: grayscale(.7); }
+.kend-auto, .tv-wait { font-size: 12px; color: var(--muted); align-self: center; }
+
+.compact .nl-code > b { font-size: 32px; }
+.compact .nl-head h2 { font-size: 20px; }
+.tiny .nl-body { grid-template-columns: minmax(150px, 32%) minmax(0, 1fr); gap: 8px; }
+.tiny .nl-code > b { font-size: 26px; }
+.tiny .nl-seat { padding: 6px; gap: 3px; }
+.tiny .nl-av .av, .tiny .nl-seat.empty .nl-av i { width: 34px; height: 34px; font-size: 15px; }
+.tiny .nl-seats.s2 .nl-av .av, .tiny .nl-seats.s2 .nl-seat.empty .nl-av i { width: 46px; height: 46px; }
+.tiny .nl-start { padding: 9px 20px !important; font-size: 15px !important; }
+.nl-live { margin-right: 50px; }
+.tv-lobby:not([hidden]) ~ .net-chat, #kart .k-lobby ~ .net-chat { right: max(16px, var(--sar)); top: max(10px, var(--sat)); }
+/* online Dört Renk: başlık yerine canlı masa rozeti (üstteki oyuncuya yer kalsın) */
+.kt.online .kt-name { font-size: 0; }
+.kt.online .kt-name .kt-live { margin-left: 0; font-size: 12px; }
+.tv-pl .tv-bubble { --bx: 0; left: 6px; }
+.tv-pl .tv-bubble::after { left: 26px; }
+.tv-pl.foe .tv-bubble { bottom: auto; top: calc(100% + 6px); }
+.tv-pl.foe .tv-bubble::after { top: auto; bottom: 100%; border-top-color: transparent; border-bottom-color: #fff6dc; }
+/* Dört Renk masa seçimi: online kutusu küçük ekrana sığsın */
+.kset-side { max-height: 100%; overflow-y: auto; scrollbar-width: none; }
+.kset .net-entry { padding: 7px 10px; gap: 6px; flex-shrink: 0; }
+.kset .ne-row .btn { padding: 8px 10px; }
+.compact .kset-side { gap: 6px; }
+.compact .kset .ktier { padding: 5px 7px; }
+.tiny .kset .kprize { display: none; }
+.tiny .kset-side { gap: 4px; }
+.tiny .kset .ktier { padding: 4px 7px; }
+.kset .net-entry { padding: 6px 10px; gap: 5px; }
+.kset .net-entry > b { font-size: 12.5px; }
+.kset .kgo { padding: 9px 16px; }
+.kset .ne-row .btn, .kset .ne-join input { padding-top: 7px; padding-bottom: 7px; }

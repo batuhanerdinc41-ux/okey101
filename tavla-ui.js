@@ -35,6 +35,8 @@
   /* ---------- durum ---------- */
   let st = null;            // { s, len, score:[0,0], game, turn, dice:[], used:[], phase, lvl, stake, seqs, hist, played, starter }
   let sel = null, busy = false, lastMove = null, rolling = false;
+  let net = null;           // online masa: { conn, snap, lastN, chat, ... } (oyun-online.js, sunucuda games-room.js)
+  const N = () => window.AlazNet;
 
   function el() { return $('#tavla'); }
   function hostOk() { return H() && H().prof; }
@@ -208,9 +210,15 @@
       <aside class="tv-side r">
         <button type="button" class="tv-roll" disabled><span class="tv-dice" aria-hidden="true"><i></i><i></i></span><b>ZAR AT</b></button>
         <button type="button" class="tv-undo btn" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 7L4 12l5 5M4 12h11a5 5 0 0 1 0 10h-2"/></svg>Geri al</button>
-        <div class="tv-msg" aria-live="polite"></div></aside></div><div class="tv-over" hidden></div>`;
+        <div class="tv-msg" aria-live="polite"></div></aside></div><div class="tv-over" hidden></div><div class="tv-lobby" hidden></div>`;
     ($('#stage') || document.body).appendChild(m);
     m.addEventListener('click', onClick);
+    m.addEventListener('submit', (e) => {
+      const f = e.target.closest('[data-net-form]');
+      if (!f) return;
+      e.preventDefault();
+      netJoin(f.querySelector('input').value);
+    });
     return m;
   }
   function open() {
@@ -219,11 +227,14 @@
     for (const id of ['login', 'menu', 'setup', 'lobby', 'game']) { const x = document.getElementById(id); if (x) x.hidden = true; }
     el().hidden = false;
     document.body.dataset.screen = 'tavla';
+    const ns = N() && N().available() && N().session('tavla');
+    if (ns) return netStart(ns.code, ns.token);
     const saved = store.get(SAVE);
     if (saved && saved.prof === H().prof.uid && saved.s) { st = saved; st.seqs = null; resume(); }
     else setup();
   }
   function close() {
+    netDrop();
     if (el()) el().hidden = true;
     st = null; sel = null;
     H().show('menu');
@@ -237,6 +248,7 @@
     const P = H().P, prof = H().prof, lv = P.levelInfo(prof.xp).level;
     el().querySelector('.tv-play').hidden = true;
     el().querySelector('.tv-over').hidden = true;
+    el().querySelector('.tv-lobby').hidden = true;
     const box = el().querySelector('.tv-setup');
     box.hidden = false;
     const cards = T.STAKES.map((t, i) => {
@@ -252,8 +264,9 @@
       <div class="tv-opts">
         <div class="tv-seg" role="group" aria-label="Maç uzunluğu"><span>Maç</span>${T.LENGTHS.map((n) => `<button type="button" data-len="${n}" class="${pick.len === n ? 'on' : ''}">${n} sayı</button>`).join('')}</div>
         <div class="tv-seg" role="group" aria-label="Rakip"><span>Rakip</span>${Object.keys(BOTS).map((k) => `<button type="button" data-lvl="${k}" class="${pick.lvl === k ? 'on' : ''}">${BOTS[k][1]}</button>`).join('')}</div>
-        <button type="button" class="btn gold big tv-go">Masaya otur</button>
+        <button type="button" class="btn gold big tv-go">Bilgisayara karşı oyna</button>
       </div>
+      ${N() ? N().setupBlock('tavla') : ''}
       <p class="tv-rule">Türk tavlası: çift gelirse dört hamle, mars 2 sayı. ${pick.len > 1 ? `${pick.len} sayıya ulaşan maçı alır.` : 'Tek el: mars yaparsan masanın iki katını alırsın.'} Çipler yalnızca oyun içi puandır.</p>`;
   }
   function miniBoard(i) {
@@ -301,13 +314,16 @@
     if (!st || !el()) return;
     const prof = H().prof, P = H().P;
     el().querySelector('.tv-wrap').innerHTML = boardSvg();
-    const bot = BOTS[st.lvl] || BOTS.orta;
+    const bot = oppInfo();
     const pipMe = T.pips(st.s, 0), pipBot = T.pips(st.s, 1);
     const av = (H().avatar ? H().avatar(prof.name, 0, H().myPic ? H().myPic() : -1) : '');
     el().querySelector('.tv-pl.me').className = `tv-pl me${st.turn === 0 && st.phase !== 'start' ? ' turn' : ''}`;
     el().querySelector('.tv-pl.foe').className = `tv-pl foe${st.turn === 1 && st.phase !== 'start' ? ' turn' : ''}`;
+    const keepB = [...el().querySelectorAll('.tv-pl .tv-bubble')].map((b) => [b.parentNode.classList.contains('me'), b]);
     el().querySelector('.tv-pl.me').innerHTML = `<span class="tv-av">${av}</span><span class="tv-nm"><b>${esc(prof.name)}</b><small><i class="tv-pc w"></i>${pipMe} pip</small></span>`;
-    el().querySelector('.tv-pl.foe').innerHTML = `<span class="tv-av bot"><svg viewBox="0 0 24 24"><circle cx="12" cy="9" r="4"/><path d="M4 21c1-4.5 4-7 8-7s7 2.5 8 7"/></svg></span><span class="tv-nm"><b>${esc(bot[0])}</b><small><i class="tv-pc b"></i>${bot[1]} · ${pipBot}</small></span>`;
+    el().querySelector('.tv-pl.foe').innerHTML = (bot.av ? `<span class="tv-av">${bot.av}</span>` : `<span class="tv-av bot"><svg viewBox="0 0 24 24"><circle cx="12" cy="9" r="4"/><path d="M4 21c1-4.5 4-7 8-7s7 2.5 8 7"/></svg></span>`)
+      + `<span class="tv-nm"><b>${esc(bot[0])}</b><small><i class="tv-pc b"></i>${esc(bot[1])} · ${pipBot}</small></span>`;
+    for (const [me, b] of keepB) el().querySelector(me ? '.tv-pl.me' : '.tv-pl.foe').appendChild(b);
     const t = T.STAKES.find((x) => x.id === st.stake);
     el().querySelector('.tv-score').innerHTML = `<div class="sc"><b>${st.score[1]}</b><span>${st.len > 1 ? st.len + ' sayı' : 'Tek el'}</span><b>${st.score[0]}</b></div><small>${t && t.entry ? `<i class="coin"></i>${fmt(t.entry)}` : 'Çipsiz'}</small>`;
     const roll = el().querySelector('.tv-roll');
@@ -315,8 +331,11 @@
     roll.classList.toggle('ready', !roll.disabled);
     el().querySelector('.tv-undo').disabled = !(st.phase === 'move' && st.turn === 0 && st.hist.length);
     const msg = rolling ? 'Zarlar yuvarlanıyor…' : st.phase === 'start' ? (st.open ? (st.open[0] === st.open[1] ? 'Eşit! Yeniden atılıyor…' : st.open[0] > st.open[1] ? 'Sen başlıyorsun' : `${bot[0]} başlıyor`) : 'Kim başlayacak? Zar at')
-      : st.phase === 'roll' ? 'Sıra sende, zar at' : st.phase === 'move' ? (sel === null ? 'Oynayacağın taşı seç' : 'Gideceği haneyi seç') : st.phase === 'bot' ? `${bot[0]} oynuyor…` : '';
-    el().querySelector('.tv-msg').textContent = msg;
+      : st.phase === 'roll' ? 'Sıra sende, zar at' : st.phase === 'move' ? (sel === null ? 'Oynayacağın taşı seç' : 'Gideceği haneyi seç') : st.phase === 'bot' ? (net && net.snap && st.dice.length === 0 ? `${bot[0]} zar atacak…` : `${bot[0]} oynuyor…`) : st.phase === 'wait' ? 'Zarlar geliyor…' : '';
+    const me = el().querySelector('.tv-msg');
+    me.dataset.base = msg;
+    me.textContent = msg + netClock();
+    el().querySelector('.tv-play').classList.toggle('online', !!net);
   }
 
   /* ---------- ses ---------- */
@@ -600,6 +619,7 @@
   }
 
   function quit() {
+    if (net) return netQuit();
     if (!st || st.phase === 'matchover') return close();
     const t = T.STAKES.find((x) => x.id === st.stake);
     const warn = t && t.entry ? ` ${fmt(t.entry)} çip giriş ücretin yanar.` : '';
@@ -618,6 +638,281 @@
       <p><b>Mars:</b> Rakip hiç taş toplamadan sen bitirirsen 2 sayı alırsın. Maç seçtiğin sayıya ulaşınca biter.</p></div>`, [['Tamam', 'gold', null]]);
   }
 
+
+  /* ---------- online masa (arkadaşla) ----------
+     Zarı ve hamlelerin doğruluğunu sunucu tutar. Telefon kendi gözünden tahtayı görür (kendi taşları beyaz, altta),
+     sunucudan gelen olayları (zar, hamle) sırayla canlandırır, sonra sunucudaki durumu aynen alır. */
+  function oppInfo() {
+    const x = net && net.snap && net.snap.seats[1];
+    if (!x) return BOTS[st && st.lvl] || BOTS.orta;
+    const sub = x.bot ? 'Bilgisayar' : x.connected ? `${x.level}. seviye` : 'Bağlantı yok';
+    return Object.assign([x.name, sub], { av: H().avatar ? H().avatar(x.name, 1, x.pic) : '' });
+  }
+  function netClock() {
+    if (!net || !net.snap || !st || st.turn !== 0 || !net.deadline || !(st.phase === 'roll' || st.phase === 'move')) return '';
+    const sec = Math.max(0, Math.ceil((net.deadline - Date.now()) / 1000));
+    return ` · ${sec} sn`;
+  }
+  function stakeOk(t) {
+    const P = H().P, prof = H().prof, lv = P.levelInfo(prof.xp).level;
+    if (lv < t.minLevel) { H().toast(`${t.name} masası ${t.minLevel}. seviyede açılır.`); return false; }
+    if (t.entry > prof.chips) { H().toast(`Çipin yetersiz. ${t.name} için ${fmt(t.entry)} çip gerekir.`); return false; }
+    return true;
+  }
+  async function netCreate() {
+    if (!N() || !N().available()) return H().toast('Online masalar internet sürümünde açılır.');
+    const t = T.STAKES.find((x) => x.id === pick.stake) || T.STAKES[0];
+    if (!stakeOk(t)) return;
+    store.set('alaz.tavla.pick', pick);
+    const r = await N().create('tavla', { len: pick.len, stake: t.id });
+    if (r.error) return H().toast(r.error);
+    netStart(r.code, r.token);
+  }
+  async function netJoin(code) {
+    if (!N() || !N().available()) return H().toast('Online masalar internet sürümünde açılır.');
+    if (!hostOk()) return;
+    const r = await N().join('tavla', code);
+    if (r.error) return H().toast(r.error);
+    netStart(r.code, r.token);
+  }
+  function netStart(code, token) {
+    netDrop();
+    ensureDom();
+    for (const id of ['login', 'menu', 'setup', 'lobby', 'game']) { const x = document.getElementById(id); if (x) x.hidden = true; }
+    el().hidden = false;
+    document.body.dataset.screen = 'tavla';
+    el().querySelector('.tv-setup').hidden = true;
+    st = null; sel = null;
+    net = { code, lastN: -1, snap: null, pending: null, running: false, began: '', settled: '', shown: '', deadline: 0 };
+    net.conn = N().connect('tavla', code, token, { snap: (x) => { if (net && net.code === code) { net.pending = x; drain(); } }, gone: netGone });
+    net.chat = N().chat(el(), net.conn);
+    net.tick = setInterval(() => { const m = el() && el().querySelector('.tv-msg'); if (m && net) m.textContent = (m.dataset.base || '') + netClock(); }, 1000);
+  }
+  function netDrop() {
+    if (!net) return;
+    clearInterval(net.tick);
+    if (net.chat) net.chat.remove();
+    net.conn.close();
+    net = null;
+  }
+  function netGone() {
+    if (!net) return;
+    const prof = H().prof;
+    // masa sunucuda yoksa (sunucu yeniden başladı) giriş ücreti iade edilir
+    if (prof.activeMatch && String(prof.activeMatch.key || '').startsWith('tavla:on:' + net.code)) { H().P.refundMatch(prof); H().save(); }
+    H().toast('Masa kapandı.');
+    netDrop();
+    st = null;
+    setup();
+  }
+  async function drain() {
+    if (!net || net.running) return;
+    net.running = true;
+    try {
+      while (net && net.pending) {
+        const snap = net.pending;
+        net.pending = null;
+        await applySnap(snap);
+      }
+    } catch (e) { console.error(e); }
+    if (net) net.running = false;
+  }
+  const phaseOf = (snap) => {
+    if (snap.status === 'roundEnd') return 'over';
+    if (snap.status === 'matchEnd') return 'matchover';
+    if (snap.turn !== 0) return 'bot';
+    return snap.phase === 'move' ? 'move' : 'roll';
+  };
+  function fromSnap(snap) {
+    return { s: snap.s, len: snap.options.len, score: snap.score.slice(), game: snap.game, turn: snap.turn, dice: snap.dice.slice(), used: snap.used.slice(),
+      phase: phaseOf(snap), lvl: 'orta', stake: snap.options.stake, entry: snap.options.entry, hist: snap.canUndo ? [0] : [], open: null, online: true, match: snap.match };
+  }
+  async function applySnap(snap) {
+    net.snap = snap;
+    net.deadline = snap.timeLeft ? Date.now() + snap.timeLeft : 0;
+    net.chat.update(snap, (seat, text) => bubble(seat, text));
+    const box = el().querySelector('.tv-lobby');
+    const maxN = snap.log.length ? snap.log[snap.log.length - 1].n : 0;
+    if (snap.status === 'lobby') {
+      st = null;
+      el().querySelector('.tv-play').hidden = true;
+      el().querySelector('.tv-over').hidden = true;
+      box.hidden = false;
+      const t = T.STAKES.find((x) => x.id === snap.options.stake) || T.STAKES[0];
+      N().lobby(box, snap, { title: 'Online Tavla', rows: [['Masa', t.name], ['Giriş', t.entry ? fmt(t.entry) + ' çip' : 'Çipsiz'], ['Maç', snap.options.len > 1 ? snap.options.len + ' sayı' : 'Tek el']],
+        botNote: 'Arkadaşın katılınca maçı başlat. İstersen bilgisayarla da başlatabilirsin.', soloOk: true }, { start: () => net.conn.send('start'), leave: netLeave });
+      net.lastN = maxN;
+      return;
+    }
+    box.hidden = true;
+    if (!netEconomy(snap)) return;
+    const fresh = !st || st.match !== snap.match;
+    const gap = snap.log.length && snap.log[0].n > net.lastN + 1;
+    if (fresh || gap || net.lastN < 0) {
+      st = fromSnap(snap);
+      el().querySelector('.tv-play').hidden = false;
+      el().querySelector('.tv-over').hidden = true;
+      // maçın ilk anı: açılış zarı gösterilir
+      const op = fresh ? snap.log.find((e) => e.t === 'open' && e.game === 1 && e.n > net.lastN) : null;
+      net.lastN = maxN;
+      if (op && snap.game === 1 && snap.status === 'playing' && !snap.dice.length && snap.score[0] + snap.score[1] === 0) { await replay(op); st = fromSnap(snap); }
+    } else {
+      for (const e of snap.log) {
+        if (e.n <= net.lastN) continue;
+        net.lastN = e.n;
+        await replay(e);
+        if (!net) return;
+      }
+      Object.assign(st, fromSnap(snap));
+    }
+    sel = null;
+    st.seqs = null;
+    if (st.phase === 'move') prepareMoves();
+    busy = false;
+    paint();
+    if (st.phase === 'move') autoSelect();
+    if ((snap.status === 'roundEnd' || snap.status === 'matchEnd') && net.shown !== snap.match + ':' + snap.game) {
+      net.shown = snap.match + ':' + snap.game;
+      showNetOver(snap);
+    }
+    if (snap.status === 'playing') el().querySelector('.tv-over').hidden = true;
+  }
+  async function replay(e) {
+    const opp = oppInfo()[0];
+    busy = true;
+    if (e.t === 'open') {
+      st.phase = 'start'; st.turn = 0;
+      await animRoll(() => { st.open = e.d.slice(); });
+      paint();
+      await sleep(900);
+      el().querySelector('.tv-msg').textContent = e.starter === 0 ? 'Sen başlıyorsun' : `${opp} başlıyor`;
+      await sleep(700);
+      st.open = null;
+    } else if (e.t === 'roll') {
+      st.turn = e.p; st.phase = e.p === 0 ? 'move' : 'bot'; st.used = [];
+      await animRoll(() => { st.dice = e.d.slice(); });
+      st.dice = e.d[0] === e.d[1] ? [e.d[0], e.d[0], e.d[0], e.d[0]] : e.d.slice();
+      paint();
+      if (e.p === 0 && H().buzz) H().buzz(30);
+    } else if (e.t === 'nomove') {
+      H().toast(e.p === 0 ? 'Oynanacak hamle yok' : `${opp} oynayamıyor`);
+      await sleep(1200);
+    } else if (e.t === 'move') {
+      st.turn = e.p;
+      if (st.dice.length === 4) st.used.push(st.used.length);
+      else { const j = st.dice.findIndex((d, k) => d === e.m.die && !st.used.includes(k)); if (j >= 0) st.used.push(j); }
+      await playMove(e.m);
+      await sleep(e.p === 0 ? 60 : 320);
+    } else if (e.t === 'game') {
+      el().querySelector('.tv-over').hidden = true;
+      st.s = T.newGame(); st.dice = []; st.used = []; st.turn = e.starter;
+      paint();
+    } else if (e.t === 'over') {
+      if (e.w === 0) chime();
+    } else if (e.t === 'react') {
+      bubble(e.seat, e.emoji, true);
+    } else if (e.t === 'info' && e.seat !== 0 && net && net.snap) {
+      H().toast(e.text);
+    }
+  }
+  // oyuncunun yanında kısa mesaj ya da tepki balonu
+  function bubble(seat, text, emoji) {
+    const box = el().querySelector(seat === 0 ? '.tv-pl.me' : '.tv-pl.foe');
+    if (!box) return;
+    const b = document.createElement('span');
+    b.className = 'tv-bubble' + (emoji ? ' emo' : '');
+    b.textContent = text;
+    box.appendChild(b);
+    setTimeout(() => b.remove(), emoji ? 2200 : 4200);
+  }
+  // giriş ücreti maç başlarken düşer, sonuç maç bitince yazılır (okeyin online masası gibi)
+  function netEconomy(snap) {
+    const prof = H().prof, P = H().P, key = `tavla:on:${snap.code}:${snap.match}`;
+    const entry = snap.options.entry || 0;
+    if ((snap.status === 'playing' || snap.status === 'roundEnd') && net.began !== key) {
+      net.began = key;
+      if (entry && !(prof.activeMatch && prof.activeMatch.key === key)) {
+        const t = T.STAKES.find((x) => x.id === snap.options.stake) || T.STAKES[0];
+        if (!stakeOk(t)) { net.conn.send('leave'); N().forget('tavla'); netDrop(); st = null; setup(); return false; }
+        if (prof.activeMatch) P.abandonMatch(prof);
+        P.beginMatch(prof, entry, key);
+        net.startedAt = Date.now();
+        H().save();
+        H().toast(`Giriş ücreti: ${fmt(entry)} çip`);
+      }
+    }
+    if (snap.status === 'matchEnd' && snap.result && net.settled !== key) {
+      net.settled = key;
+      const won = snap.result.winner === 0, mult = snap.result.mult === 2 ? 2 : 1;
+      net.res = null;
+      if (prof.activeMatch && prof.activeMatch.key === key) {
+        if (snap.result.reason === 'left' && won && Date.now() - (net.startedAt || 0) < 25000) { P.refundMatch(prof); net.res = { refund: true }; }
+        else {
+          net.res = T.settle(prof, H().P0, won, mult);
+          if (net.res) H().record('tavlaSettle', [won, mult]);
+        }
+        H().save();
+      } else if (!entry) {
+        const pts = P.WEEK_POINTS.match + (won ? P.WEEK_POINTS.matchWin : 0);
+        P.addWeekPoints(prof, pts); H().save();
+      }
+    }
+    return true;
+  }
+  async function showNetOver(snap) {
+    await sleep(600);
+    if (!net) return;
+    const w = snap.win ? snap.win.w : snap.result ? snap.result.winner : 0, pts = snap.win ? snap.win.pts : 0;
+    const matchDone = snap.status === 'matchEnd', left = snap.result && snap.result.reason === 'left';
+    const opp = oppInfo()[0], mars = pts === 2, res = net.res;
+    const title = left ? (w === 0 ? 'Rakip masadan kalktı' : 'Masadan kalktın') : matchDone ? (w === 0 ? 'Maçı kazandın!' : 'Maçı kaybettin') : (w === 0 ? (mars ? 'Mars yaptın!' : 'Eli aldın') : (mars ? 'Mars oldun' : `${opp} eli aldı`));
+    const chips = res && res.refund ? '<small>Maç hemen bittiği için giriş ücretin iade edildi.</small>'
+      : res ? `<div class="tv-net ${res.net >= 0 ? 'up' : 'down'}"><i class="coin"></i><b>${res.net >= 0 ? '+' : '−'}${fmt(Math.abs(res.net))}</b></div><small>+${res.xp} XP · +${res.points} haftalık puan</small>` : '';
+    const again = matchDone ? (snap.isHost ? '<button type="button" class="btn gold tv-again">Rövanş</button>' : '<small class="tv-wait">Rövanşı masa sahibi başlatır</small>') : '';
+    const ov = el().querySelector('.tv-over');
+    ov.innerHTML = `<div class="tv-card ${w === 0 ? 'win' : 'lose'}">
+      <div class="tv-burst" aria-hidden="true"></div>
+      <div class="tv-trophy" aria-hidden="true">${w === 0 ? trophySvg() : logoSvg()}</div>
+      <h2>${esc(title)}</h2>
+      <p>${left ? (w === 0 ? 'Maçı sen kazandın. ' : '') : `${mars ? '<span class="mars">MARS</span> ' : ''}${pts} sayı · `}Skor <b>${snap.score[0]}</b> – <b>${snap.score[1]}</b>${snap.options.len > 1 ? ` (${snap.options.len} sayılık maç)` : ''}</p>
+      ${chips}
+      <div class="tv-btns">${matchDone ? `<button type="button" class="btn tv-home">Masadan kalk</button>${again}` : '<button type="button" class="btn gold tv-next">Sonraki el</button>'}</div></div>`;
+    ov.hidden = false;
+  }
+  async function netRoll() {
+    if (!net || busy || !st || st.phase !== 'roll' || st.turn !== 0) return;
+    st.phase = 'wait'; paint();
+    const r = await net.conn.send('roll');
+    if (r && !r.ok && r.error) { H().toast(r.error); if (st && st.phase === 'wait') { st.phase = 'roll'; paint(); } }
+  }
+  async function netTarget(to) {
+    const path = paths().find((x) => x.to === to);
+    if (!path || !net) return;
+    busy = true; sel = null; paint();
+    for (const m of path.moves) {
+      const r = await net.conn.send('move', { move: { from: m.from, to: m.to, die: m.die } });
+      if (!r || !r.ok) { if (r && r.error) H().toast(r.error); break; }
+    }
+    if (net && !net.running && !net.pending) busy = false;
+  }
+  function netUndo() { if (net && !busy && st && st.hist.length) { busy = true; net.conn.send('undo'); } }
+  function netAgain() { if (net) { el().querySelector('.tv-over').hidden = true; net.conn.send('start'); } }
+  function netQuit() {
+    const snap = net.snap, live = snap && (snap.status === 'playing' || snap.status === 'roundEnd');
+    const entry = snap ? snap.options.entry : 0;
+    const warn = live ? `Maçı bırakırsan yenilmiş sayılırsın.${entry ? ` ${fmt(entry)} çip giriş ücretin yanar.` : ''}` : 'Masadan kalkmak istiyor musun?';
+    H().sheet(`<h3>Masadan kalk</h3><p>${esc(warn)}</p>`, [['Vazgeç', '', null], ['Masadan kalk', 'red', netLeave]]);
+  }
+  function netLeave() {
+    if (!net) return close();
+    const prof = H().prof, snap = net.snap;
+    const live = snap && (snap.status === 'playing' || snap.status === 'roundEnd');
+    if (live && prof.activeMatch && String(prof.activeMatch.key || '').startsWith('tavla:on:')) { H().P.abandonMatch(prof); H().save(); }
+    net.conn.send('leave');
+    N().forget('tavla');
+    close();
+  }
+
   /* ---------- dokunma ---------- */
   function onClick(e) {
     const b = e.target.closest('button');
@@ -627,12 +922,13 @@
       if (b.dataset.len) { pick.len = Number(b.dataset.len); return setup(); }
       if (b.dataset.lvl) { pick.lvl = b.dataset.lvl; return setup(); }
       if (b.classList.contains('tv-go')) return startMatch();
-      if (b.classList.contains('tv-roll')) { if (st && st.phase === 'start') return doOpening(); return myRoll(); }
-      if (b.classList.contains('tv-undo')) return undo();
+      if (b.dataset.net === 'create') return netCreate();
+      if (b.classList.contains('tv-roll')) { if (net) return netRoll(); if (st && st.phase === 'start') return doOpening(); return myRoll(); }
+      if (b.classList.contains('tv-undo')) return net ? netUndo() : undo();
       if (b.classList.contains('tv-menu')) return H().sheet('<h3>Tavla</h3>', [['Kurallar', '', rules], ['Masadan kalk', 'red', quit], ['Oyuna dön', 'gold', null]]);
-      if (b.classList.contains('tv-next')) return nextGame();
-      if (b.classList.contains('tv-again')) { el().querySelector('.tv-over').hidden = true; return startMatch(); }
-      if (b.classList.contains('tv-home')) return close();
+      if (b.classList.contains('tv-next')) return net ? net.conn.send('next') : nextGame();
+      if (b.classList.contains('tv-again')) { if (net) return netAgain(); el().querySelector('.tv-over').hidden = true; return startMatch(); }
+      if (b.classList.contains('tv-home')) { if (net) return netLeave(); return close(); }
       return;
     }
     const h = e.target.closest('[data-hit]');
@@ -640,10 +936,10 @@
     const v = h.dataset.hit;
     const pt = v === 'bar' ? T.BAR : v === 'off' ? T.OFF : Number(v);
     const tg = targets();
-    if (sel !== null && tg.includes(pt)) return onTarget(pt);
+    if (sel !== null && tg.includes(pt)) return net ? netTarget(pt) : onTarget(pt);
     if (pt !== T.OFF && isSource(pt)) {
       // aynı taşa ikinci dokunuş: tek hedef varsa oraya oynar
-      if (sel === pt && tg.length === 1) return onTarget(tg[0]);
+      if (sel === pt && tg.length === 1) return net ? netTarget(tg[0]) : onTarget(tg[0]);
       sel = pt; paint(); return;
     }
     if (st.s.bar[0] && isSource(T.BAR)) { sel = T.BAR; paint(); H().toast('Önce kırılan pulunu oyuna sok'); return; }
@@ -652,7 +948,7 @@
     sel = null; paint();
   }
 
-  window.AlazTavlaUI = { open, close, isOpen: () => !!(el() && !el().hidden), state: () => st, busy: () => busy, sel: () => sel };
+  window.AlazTavlaUI = { open, close, joinCode: netJoin, isOpen: () => !!(el() && !el().hidden), state: () => st, busy: () => busy, sel: () => sel, net: () => net };
   document.addEventListener('click', (e) => {
     if (e.target.closest('#modeTavla, [data-open-tavla]')) { e.preventDefault(); open(); }
   });

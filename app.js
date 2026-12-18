@@ -1726,7 +1726,8 @@
 
   /* ---------- hesap, menü, çip ekonomisi ---------- */
   const fmt = P.fmt;
-  const invite = OFFLINE ? null : new URLSearchParams(location.search).get('oda');
+  // ?oyun=tavla ya da ?oyun=kart ile gelen davetler o oyunun ekranında açılır (oyun-online.js)
+  const invite = OFFLINE || /^(tavla|kart)$/.test(new URLSearchParams(location.search).get('oyun') || '') ? null : new URLSearchParams(location.search).get('oda');
   const myName = () => (prof ? prof.name : 'Oyuncu');
   const saveProfile = () => { if (prof) store.set('okey.profile', prof); renderMenu(); };
   const myLevel = () => P.levelInfo(prof.xp).level;
@@ -3584,7 +3585,7 @@
     $('#a2hsX').onclick = () => { $('#a2hsTip').hidden = true; store.set('okey.a2hsTip', 1); };
   }
   // Tavla ekranı (tavla-ui.js) da aynı köprüyü kullanır; ona gereken ek parçalar
-  Object.assign(window.AlazHost, { P0, record, show, OFFLINE });
+  Object.assign(window.AlazHost, { P0, record, show, OFFLINE, post, API, SITE, myLevel, myLook });
   layout();
   if (!prof) { store.del('okey.session'); show('login'); }
   else {

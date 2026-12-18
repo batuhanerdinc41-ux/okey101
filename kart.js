@@ -23,6 +23,8 @@
   $('#stage').insertBefore(root, $('#overlay'));
 
   let G = null;          // açık maç
+  let net = null;        // online masa (sunucuya bağlı)
+  const N = () => window.AlazNet;
   let busy = 0, botTimer = 0, tickTimer = 0, turnEnds = 0, fxEv = null, pickFor = null, lastSeq = -1, ended = false;
 
   /* ---------- kart çizimi ---------- */
@@ -69,19 +71,24 @@
   // Yarım kalmış kayıt yoksa ama hesapta Dört Renk maçı açık görünüyorsa (uygulama kapanmış), maç terk sayılır
   (function tidy() {
     const pr = H.prof, s = store.get(SAVE);
-    if (pr && pr.activeMatch && String(pr.activeMatch.key || '').startsWith('kart:') && (!s || s.key !== pr.activeMatch.key)) { P.abandonMatch(pr); H.save(); }
+    const onKey = pr && pr.activeMatch && String(pr.activeMatch.key || '').startsWith('kart:on:');
+    const onLive = onKey && N() && N().session('kart') && String(pr.activeMatch.key).startsWith('kart:on:' + N().session('kart').code + ':');
+    if (pr && pr.activeMatch && String(pr.activeMatch.key || '').startsWith('kart:') && !onLive && (!s || s.key !== pr.activeMatch.key)) { P.abandonMatch(pr); H.save(); }
     if (s && s.stake && !(pr && pr.activeMatch && pr.activeMatch.key === s.key)) store.del(SAVE);
     paintMenuCard();
   })();
 
   function open() {
     if (!H.prof) return;
+    const ns = N() && N().available() && N().session('kart');
+    if (ns) { root.hidden = false; return netStart(ns.code, ns.token); }
     const s = store.get(SAVE);
     if (s && s.st && s.st.winner !== undefined) { G = s; root.hidden = false; showTable(); return; }
     root.hidden = false;
     showSetup();
   }
   function close() {
+    netDrop();
     stopTimers();
     G = null;
     root.hidden = true;
@@ -116,7 +123,8 @@
         <div class="kgrp row"><span>El sayısı</span><div class="kseg" data-k="rounds">${[1, 3, 5].map((n) => `<button type="button" class="${o.rounds === n ? 'on' : ''}" data-v="${n}">${n}</button>`).join('')}</div></div>
         <div class="kgrp row"><span>Botlar</span><div class="kseg" data-k="bot">${[['kolay', 'Kolay'], ['orta', 'Orta'], ['zor', 'Zor']].map(([v, n]) => `<button type="button" class="${o.bot === v ? 'on' : ''}" data-v="${v}">${n}</button>`).join('')}</div></div>
         <p class="kprize" id="kPrize"></p>
-        <button type="button" class="btn gold kgo" id="kGo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5l11 7-11 7z"/></svg>Masaya otur</button>
+        <button type="button" class="btn gold kgo" id="kGo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5l11 7-11 7z"/></svg>Bilgisayarla oyna</button>
+        ${N() ? N().setupBlock('kart') : ''}
       </div>
     </div>`;
     const paint = () => {
@@ -128,6 +136,10 @@
     root.querySelectorAll('.kseg button').forEach((b) => { b.onclick = () => { const k = b.parentNode.dataset.k; o[k] = k === 'rounds' ? Number(b.dataset.v) : b.dataset.v; b.parentNode.querySelectorAll('button').forEach((x) => x.classList.toggle('on', x === b)); }; });
     $('.kback', root).onclick = close;
     $('#kGo').onclick = () => { store.set(OPTS, o); start(o); };
+    const nc = root.querySelector('[data-net=create]');
+    if (nc) nc.onclick = () => { store.set(OPTS, o); netCreate(o); };
+    const nf = root.querySelector('[data-net-form]');
+    if (nf) nf.onsubmit = (e) => { e.preventDefault(); netJoin(nf.querySelector('input').value); };
   }
 
   function start(o) {
@@ -191,12 +203,14 @@
   }
 
   const relOf = (seat) => seat;   // koltuk = ekrandaki yer (ben 0)
+  const picOf = (seat) => (seat === 0 ? H.myPic() : G.pics ? G.pics[seat] : H.namePic(G.names[seat]));
   function seatHtml(seat) {
     const st = G.st, n = st.hands[seat].length, r = relOf(seat);
     const turn = st.turn === seat && st.winner < 0;
     const shown = Math.min(n, 9);
     const backs = Array.from({ length: shown }, (_, i) => `<i style="--i:${i - (shown - 1) / 2}"></i>`).join('');
-    return `<div class="ktp-who ${turn ? 'turn' : ''}">${H.avatar(G.names[seat], seat, H.namePic(G.names[seat]))}<span><b>${esc(G.names[seat])}</b><small>${fmt(G.totals[seat])} puan</small></span></div>`
+    const off = G.online && G.away && G.away[seat];
+    return `<div class="ktp-who ${turn ? 'turn' : ''}${off ? ' off' : ''}">${H.avatar(G.names[seat], seat, picOf(seat))}<span><b>${esc(G.names[seat])}</b><small>${off ? 'Bağlantı yok' : fmt(G.totals[seat]) + ' puan'}</small></span></div>`
       + `<div class="ktp-fan ${POS[r]}">${backs}<em class="${n === 1 ? 'one' : ''}">${n}</em></div>`
       + (st.called[seat] && n <= 2 ? '<span class="ktp-alaz">ALAZ!</span>' : '');
   }
@@ -208,7 +222,9 @@
     $('#ktStake').innerHTML = G.stake ? `<span class="coin" aria-hidden="true"></span>${fmt(G.stake)}` : 'Serbest';
     for (const s of [1, 2, 3]) {
       const el = $('#ktP' + s);
+      const keep = el.querySelectorAll('.kt-bubble');
       el.innerHTML = seatHtml(s);
+      keep.forEach((b) => el.appendChild(b));
       el.classList.toggle('turn', st.turn === s && st.winner < 0);
     }
     // orta: yön, deste, yerdeki kart, renk
@@ -240,8 +256,10 @@
       const cls = `${can.has(c.id) ? 'ok' : myTurn ? 'no' : ''} ${c.id === fresh ? 'fresh' : ''}`;
       return cardHtml(c, cls, `style="left:${(startX + i * gap).toFixed(1)}px;--rot:${(mid * Math.min(2.2, 18 / n)).toFixed(2)}deg;--dy:${(Math.abs(mid) * Math.abs(mid) * Math.min(1.1, 9 / n)).toFixed(1)}px;z-index:${i + 1}"`);
     }).join('');
+    const keepMe = $('#ktMe').querySelectorAll('.kt-bubble');
     $('#ktMe').innerHTML = `<div class="ktp-who ${myTurn ? 'turn' : ''}">${H.avatar(G.names[0], 0, H.myPic())}<span><b>${esc(G.names[0])}</b><small>${fmt(G.totals[0])} puan</small></span></div>`
       + `<div class="kt-timer" id="ktTimer" ${myTurn ? '' : 'hidden'}><i></i><b id="ktSec"></b></div>`;
+    keepMe.forEach((b) => $('#ktMe').appendChild(b));
     $('#ktDeck').disabled = !myTurn || st.drawn !== null;
     $('#ktDeck').classList.toggle('hint', myTurn && st.drawn === null && !can.size);
     $('#ktPass').hidden = !(myTurn && st.drawn !== null);
@@ -282,6 +300,7 @@
   function loop(wait = 750) {
     stopTimers();
     if (!G || G.phase !== 'play' || root.hidden) return;
+    if (net) return netTurn();
     const st = G.st;
     if (st.winner >= 0) return roundOver();
     if (st.turn === 0) {
@@ -307,10 +326,11 @@
   }
   function tick() {
     const left = Math.max(0, turnEnds - Date.now()), sec = Math.ceil(left / 1000);
+    const full = (net && G.turnTime ? G.turnTime : TURN_SEC) * 1000;
     const tm = $('#ktTimer');
-    if (tm) { tm.style.setProperty('--p', (left / (TURN_SEC * 1000)).toFixed(3)); $('#ktSec').textContent = sec; tm.classList.toggle('low', sec <= 8); }
+    if (tm) { tm.style.setProperty('--p', Math.min(1, left / full).toFixed(3)); $('#ktSec').textContent = sec; tm.classList.toggle('low', sec <= 8); }
     if (sec <= 5 && sec > 0 && tick.last !== sec) { tick.last = sec; H.tone(sec <= 3 ? 1180 : 880, 0, 0.06, 0.04, 'square'); }
-    if (left > 0) return;
+    if (left > 0 || net) return;   // online masada süreyi sunucu tutar
     // süre doldu: kart çekilir ya da sıra geçer
     stopTimers();
     const st = G.st;
@@ -351,6 +371,7 @@
     doPlay(id, null);
   }
   function doPlay(id, color) {
+    if (net) return netSend('play', { id, color, call: !!G.callNext });
     const st = G.st;
     const ev = K.play(st, 0, id, color);
     if (!ev) return;
@@ -377,6 +398,7 @@
   function myDraw() {
     const st = G && G.st;
     if (!st || st.turn !== 0 || st.drawn !== null || st.winner >= 0) return;
+    if (net) return netSend('draw');
     const ev = K.draw(st, 0);
     if (!ev) return;
     announce(ev);
@@ -388,6 +410,7 @@
   }
   function myPass() {
     const st = G && G.st;
+    if (net) { if (st && st.turn === 0 && st.drawn !== null) netSend('pass'); return; }
     if (!st || !K.pass(st, 0)) return;
     stopTimers();
     persist();
@@ -396,6 +419,12 @@
   }
   function myCall() {
     const st = G && G.st;
+    if (net) {
+      // sıra bendeyse ALAZ bir sonraki atışla birlikte gider, değilse hemen
+      if (!st || st.hands[0].length !== 2 || st.called[0]) return;
+      if (st.turn === 0) { G.callNext = true; st.called[0] = true; snd.alaz(); floater($('#ktMe'), 'ALAZ!'); render(); return; }
+      return netSend('call');
+    }
     if (!st || !K.call(st, 0)) return;
     announce({ t: 'call', seat: 0 });
     persist();
@@ -435,7 +464,7 @@
     if (!el || !G) return;
     const w = G.lastWinner, last = G.hist[G.hist.length - 1] || [0, 0, 0, 0];
     const order = [0, 1, 2, 3].sort((a, b) => G.totals[a] - G.totals[b]);
-    const rows = order.map((s, i) => `<tr class="${s === 0 ? 'me' : ''}"><td>${i + 1}</td><td>${H.avatar(G.names[s], s, s === 0 ? H.myPic() : H.namePic(G.names[s]))}${esc(G.names[s])}</td><td>${s === w ? '<span class="kwin">Bitirdi</span>' : '+' + last[s]}</td><td><b>${fmt(G.totals[s])}</b></td></tr>`).join('');
+    const rows = order.map((s, i) => `<tr class="${s === 0 ? 'me' : ''}"><td>${i + 1}</td><td>${H.avatar(G.names[s], s, picOf(s))}${esc(G.names[s])}</td><td>${s === w ? '<span class="kwin">Bitirdi</span>' : '+' + last[s]}</td><td><b>${fmt(G.totals[s])}</b></td></tr>`).join('');
     const matchEnd = G.phase === 'matchEnd';
     let head, reward = '';
     if (matchEnd) {
@@ -451,12 +480,18 @@
       <h3>${head}</h3><small>${matchEnd ? `${G.rounds} el bitti · en az puan kazanır` : `El ${G.round}/${G.rounds} · elde kalan kartlar puan yazar`}</small>
       <table class="kscore"><thead><tr><th></th><th>Oyuncu</th><th>Bu el</th><th>Toplam</th></tr></thead><tbody>${rows}</tbody></table>
       ${reward}
-      <div class="kend-btns">${matchEnd ? '<button type="button" class="btn" data-a="home">Menüye dön</button><button type="button" class="btn gold" data-a="again">Yeni maç</button>' : '<button type="button" class="btn gold" data-a="next">Sonraki el</button>'}</div>
+      <div class="kend-btns">${endButtons(matchEnd)}</div>
     </div>`;
     el.hidden = false;
     el.onclick = (e) => {
       const b = e.target.closest('button[data-a]');
       if (!b) return;
+      if (net) {
+        if (b.dataset.a === 'next') { el.hidden = true; netSend('next'); }
+        if (b.dataset.a === 'home') netLeave();
+        if (b.dataset.a === 'again') { el.hidden = true; netSend('start'); }
+        return;
+      }
       if (b.dataset.a === 'next') nextRound();
       if (b.dataset.a === 'home') { store.del(SAVE); close(); }
       if (b.dataset.a === 'again') { store.del(SAVE); G = null; showSetup(); }
@@ -471,7 +506,13 @@
     showTable(true);
   }
 
+  function endButtons(matchEnd) {
+    if (!net) return matchEnd ? '<button type="button" class="btn" data-a="home">Menüye dön</button><button type="button" class="btn gold" data-a="again">Yeni maç</button>' : '<button type="button" class="btn gold" data-a="next">Sonraki el</button>';
+    if (!matchEnd) return '<button type="button" class="btn gold" data-a="next">Sonraki el</button><small class="kend-auto">Birkaç saniye içinde kendiliğinden başlar</small>';
+    return '<button type="button" class="btn" data-a="home">Masadan kalk</button>' + (net.snap && net.snap.isHost ? '<button type="button" class="btn gold" data-a="again">Rövanş</button>' : '<small class="kend-auto">Rövanşı masa sahibi başlatır</small>');
+  }
   function leaveAsk() {
+    if (net) return netQuit();
     const text = G.stake && G.phase === 'play' ? `Masadan kalkarsan ${fmt(G.stake)} çiplik giriş ücreti geri gelmez.` : 'Masadan kalkmak istiyor musun?';
     H.sheet(`<p>${esc(text)}</p>`, [['Oyuna dön', '', null], ['Masadan kalk', 'red', leave]]);
   }
@@ -486,6 +527,220 @@
     const heads = G.hist.map((_, i) => `<th>${i + 1}. el</th>`).join('');
     H.sheet(`<h3>Skor</h3><table class="kscore">${G.hist.length ? `<thead><tr><th></th>${heads}<th>Toplam</th></tr></thead>` : ''}<tbody>${rows}</tbody></table><p class="note">Elini bitiren 0 yazar, diğerleri elinde kalan kartların puanını yazar: sayı kendi değeri, Pas, Dön ve +2 20, Joker 50. Maç sonunda en az puan kazanır.</p>`, [['Tamam', 'gold', null]], 'ksheet');
   }
+
+  /* ---------- online masa (arkadaşlarla) ----------
+     Desteyi, sırayı ve kuralları sunucu tutar (games-room.js). Telefon masayı kendi gözünden görür:
+     kendisi 0. koltukta, rakiplerin kartları yalnızca sayı olarak gelir. Boş koltuklara bilgisayar oturur. */
+  function netOk() {
+    if (N() && N().available()) return true;
+    H.toast('Online masalar internet sürümünde açılır.');
+    return false;
+  }
+  async function netCreate(o) {
+    if (!netOk()) return;
+    const stake = o.table >= 0 ? P.STAKES[o.table].entry : 0;
+    if (stake) { const err = P.stakeError(H.prof, stake, o.table); if (err) return H.toast(err); }
+    const r = await N().create('kart', { table: o.table, rounds: o.rounds, bot: o.bot });
+    if (r.error) return H.toast(r.error);
+    netStart(r.code, r.token);
+  }
+  async function netJoin(code) {
+    if (!netOk()) return;
+    const r = await N().join('kart', code);
+    if (r.error) return H.toast(r.error);
+    netStart(r.code, r.token);
+  }
+  function netStart(code, token) {
+    netDrop();
+    stopTimers();
+    for (const id of ['login', 'menu', 'setup', 'lobby', 'game']) { const x = document.getElementById(id); if (x) x.hidden = true; }
+    root.hidden = false;
+    G = null;
+    root.innerHTML = '<div class="k-lobby"></div>';
+    net = { code, lastN: -1, snap: null, pending: null, running: false, began: '', settled: '', shown: '', table: '' };
+    net.conn = N().connect('kart', code, token, { snap: (x) => { if (net && net.code === code) { net.pending = x; netDrain(); } }, gone: netGone });
+    net.chat = N().chat(root, net.conn);
+    net.chat.el = root.lastElementChild;
+    net.chat.el.classList.add('k-chat');
+  }
+  function netDrop() {
+    if (!net) return;
+    if (net.chat) net.chat.remove();
+    net.conn.close();
+    net = null;
+  }
+  function netGone() {
+    if (!net) return;
+    const pr = H.prof;
+    // masa sunucuda kalmadıysa (sunucu yeniden başladı) giriş ücreti iade edilir
+    if (pr.activeMatch && String(pr.activeMatch.key || '').startsWith('kart:on:' + net.code + ':')) { P.refundMatch(pr); H.save(); }
+    H.toast('Masa kapandı.');
+    netDrop();
+    G = null;
+    showSetup();
+  }
+  async function netSend(cmd, data) {
+    if (!net) return;
+    const r = await net.conn.send(cmd, data);
+    if (cmd === 'play') G.callNext = false;
+    if (r && !r.ok && r.error) { H.toast(r.error); render(); }
+    return r;
+  }
+  async function netDrain() {
+    if (!net || net.running) return;
+    net.running = true;
+    try {
+      while (net && net.pending) {
+        const snap = net.pending;
+        net.pending = null;
+        await netApply(snap);
+      }
+    } catch (e) { console.error(e); }
+    if (net) net.running = false;
+  }
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  const phaseOf = (status) => (status === 'playing' ? 'play' : status === 'roundEnd' ? 'roundEnd' : 'matchEnd');
+  function fromSnap(snap) {
+    const o = snap.options;
+    return {
+      online: true, key: `kart:on:${snap.code}:${snap.match}`, stake: o.stake, table: o.table, rounds: snap.rounds, round: snap.round, bot: o.bot,
+      names: snap.seats.map((x, i) => (i === 0 ? H.prof.name : x ? x.name : 'Bot')), pics: snap.seats.map((x) => (x ? x.pic : -1)),
+      away: snap.seats.map((x) => !!(x && !x.bot && !x.connected)), bots: snap.seats.map((x) => !!(x && x.bot)),
+      totals: snap.totals.slice(), hist: snap.hist.slice(), st: snap.st, phase: phaseOf(snap.status), lastWinner: snap.lastWinner,
+      turnTime: snap.turnTime, callNext: G && G.online ? G.callNext : false,
+    };
+  }
+  async function netApply(snap) {
+    net.snap = snap;
+    net.deadline = snap.timeLeft ? Date.now() + snap.timeLeft : 0;
+    net.chat.update(snap, (seat, text) => netBubble(seat, text));
+    const maxN = snap.log.length ? snap.log[snap.log.length - 1].n : 0;
+    if (snap.status === 'lobby') {
+      stopTimers();
+      G = null;
+      let box = root.querySelector('.k-lobby');
+      if (!box) { root.querySelectorAll('.kt').forEach((x) => x.remove()); box = document.createElement('div'); box.className = 'k-lobby'; root.insertBefore(box, root.firstChild); }
+      const o = snap.options;
+      N().lobby(box, snap, { title: 'Online Dört Renk', rows: [['Masa', o.tableName], ['Giriş', o.stake ? fmt(o.stake) + ' çip' : 'Çipsiz'], ['El', o.rounds + ' el']],
+        botNote: 'Arkadaşların katılınca maçı başlat. Boş koltuklara bilgisayar oturur.', soloOk: true }, { start: () => netSend('start'), leave: netLeave });
+      net.lastN = maxN;
+      return;
+    }
+    if (!netEconomy(snap)) return;
+    const tableKey = snap.match + ':' + snap.round;
+    const gap = snap.log.length && snap.log[0].n > net.lastN + 1;
+    if (!G || !root.querySelector('.kt') || net.table !== tableKey || gap || net.lastN < 0) {
+      const fresh = net.table !== tableKey && net.lastN >= 0 && snap.status === 'playing';
+      net.table = tableKey;
+      net.lastN = maxN;
+      const lb = root.querySelector('.k-lobby');
+      if (lb) lb.remove();
+      G = fromSnap(snap);
+      netShowTable(fresh || snap.log.some((e) => e.t === 'deal' && e.n === maxN));
+    } else {
+      // yeni olaylar sırayla seslendirilir, sonra masa sunucudaki haliyle çizilir
+      const evs = snap.log.filter((e) => e.n > net.lastN);
+      net.lastN = maxN;
+      Object.assign(G, fromSnap(snap));
+      for (const e of evs) {
+        if (e.t === 'ev') { announce(e.ev); if (e.ev.t === 'play' && evs.length > 1) { render(); await wait(450); if (!net) return; } }
+        else if (e.t === 'react') netBubble(e.seat, e.emoji, true);
+        else if (e.t === 'info' && e.seat !== 0) ticker(e.text);
+      }
+      render();
+    }
+    if (!net) return;
+    if (snap.status === 'playing') { const end = $('#ktEnd'); if (end) end.hidden = true; ended = false; netTurn(); }
+    else {
+      stopTimers();
+      const k = snap.status + ':' + tableKey;
+      if (net.shown !== k) {
+        net.shown = k;
+        if (snap.status === 'matchEnd' || snap.status === 'roundEnd') {
+          if (G.lastWinner === 0) snd.win(); else snd.bad();
+          setTimeout(() => { if (net && G) showEnd(); }, 900);
+        }
+      }
+    }
+  }
+  function netShowTable(deal) {
+    showTable(deal);
+    if (net.chat && net.chat.el) root.appendChild(net.chat.el);   // masa yeniden çizilince sohbet kaybolmasın
+    const t = root.querySelector('.kt');
+    if (t) t.classList.add('online');
+    const nm = root.querySelector('.kt-name');
+    if (nm) nm.innerHTML = `Dört Renk <i class="kt-live">Online · ${esc(net.code)}</i>`;
+  }
+  function netTurn() {
+    stopTimers();
+    if (!G || !G.st || G.phase !== 'play') return;
+    const st = G.st;
+    for (const s of [1, 2, 3]) { const el = $('#ktP' + s); if (el) el.classList.toggle('think', st.turn === s && !!G.bots[s]); }
+    if (st.turn !== 0) return;
+    turnEnds = net.deadline || Date.now() + (G.turnTime || TURN_SEC) * 1000;
+    if (!loop.myTurnSeq || loop.myTurnSeq !== st.seq) { loop.myTurnSeq = st.seq; if (st.drawn === null) H.turnSound(); }
+    tick();
+    tickTimer = setInterval(tick, 250);
+  }
+  function netBubble(seat, text, emoji) {
+    const el = seat === 0 ? $('#ktMe') : $('#ktP' + seat);
+    if (!el) return;
+    const b = document.createElement('span');
+    b.className = 'kt-bubble' + (emoji ? ' emo' : '');
+    b.textContent = text;
+    el.appendChild(b);
+    setTimeout(() => b.remove(), emoji ? 2200 : 4200);
+  }
+  // giriş ücreti maç başlarken düşer, sonuç maç bitince yazılır (okeyin online masası gibi)
+  function netEconomy(snap) {
+    const pr = H.prof, key = `kart:on:${snap.code}:${snap.match}`, o = snap.options;
+    if ((snap.status === 'playing' || snap.status === 'roundEnd') && net.began !== key) {
+      net.began = key;
+      if (o.stake && !(pr.activeMatch && pr.activeMatch.key === key)) {
+        const err = P.stakeError(pr, o.stake, o.table);
+        if (err) { H.toast(err); net.conn.send('leave'); N().forget('kart'); netDrop(); G = null; showSetup(); return false; }
+        if (pr.activeMatch) P.abandonMatch(pr);
+        const paid = P.beginMatch(pr, o.stake, key);
+        H.save();
+        H.toast(`Giriş ücreti: ${fmt(paid)} çip`);
+      }
+    }
+    if (snap.status === 'matchEnd' && snap.result && net.settled !== key) {
+      net.settled = key;
+      const totals = snap.result.totals, best = Math.min(...totals);
+      const won = totals[0] === best && totals.filter((x) => x === best).length < 4;
+      let result = { won };
+      if (o.stake && pr.activeMatch && pr.activeMatch.key === key) {
+        const m = P.settleMatch(pr, { totals, me: 0, esli: false, hazard: 0 });
+        if (m) result = { won: m.won, net: m.net, place: m.place, xp: m.xp, draw: m.draw, tied: m.tied, levelUps: m.levelUps.length };
+      } else if (!o.stake) {
+        const pts = P.WEEK_POINTS.match + (won ? P.WEEK_POINTS.matchWin : 0);
+        P.addWeekPoints(pr, pts);
+        result.points = pts;
+      }
+      net.result = result;
+      H.save();
+      H.sync();
+    }
+    if (G && net.result && net.settled === key) G.result = net.result;
+    return true;
+  }
+  function netQuit() {
+    const snap = net.snap, live = snap && (snap.status === 'playing' || snap.status === 'roundEnd');
+    const stake = snap ? snap.options.stake : 0;
+    const text = live ? `Masadan kalkarsan yerine bilgisayar oturur.${stake ? ` ${fmt(stake)} çiplik giriş ücretin geri gelmez.` : ''}` : 'Masadan kalkmak istiyor musun?';
+    H.sheet(`<p>${esc(text)}</p>`, [['Oyuna dön', '', null], ['Masadan kalk', 'red', netLeave]]);
+  }
+  function netLeave() {
+    if (!net) return close();
+    const pr = H.prof, snap = net.snap;
+    const live = snap && (snap.status === 'playing' || snap.status === 'roundEnd');
+    if (live && pr.activeMatch && String(pr.activeMatch.key || '').startsWith('kart:on:')) { P.abandonMatch(pr); H.save(); H.sync(); }
+    net.conn.send('leave');
+    N().forget('kart');
+    close();
+  }
+  window.AlazKartUI = { joinCode: (code) => { H.unlockAudio(); netJoin(code); }, get net() { return net; } };
 
   // Ekran dönünce ya da boyut değişince el yeniden dizilir
   addEventListener('resize', () => { if (G && !root.hidden) render(); });
