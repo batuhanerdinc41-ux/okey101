@@ -16,6 +16,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sora:wght@200;600;700&family=Barlow+Semi+Condensed:wght@500;700;800&display=swap">
 <link rel="stylesheet" href="style.css">
 <link rel="stylesheet" href="kart.css">
+<link rel="stylesheet" href="tavla.css">
 </head>
 <body class="playing">
 <!--APP-->
@@ -42,6 +43,8 @@
 <main id="login" class="page" hidden>
   <div class="col brand">
     <img id="logoImg" class="logoimg" src="logo.webp" alt="ALAZ 101 Okey" draggable="false">
+    <div class="brand-games" aria-label="Oyunlar: 101 Okey ve Tavla"><span>101 OKEY</span><i>&amp;</i><span class="tv"><svg viewBox="0 0 16 16" aria-hidden="true"><rect x="1.5" y="1.5" width="13" height="13" rx="3" fill="#fffaf0" stroke="#e3b25a"/><circle cx="5" cy="5" r="1.4" fill="#1a1410"/><circle cx="8" cy="8" r="1.4" fill="#b3141c"/><circle cx="11" cy="11" r="1.4" fill="#1a1410"/></svg>TAVLA</span></div>
+    <div class="brand-new">Yeni: Tavla masaları açıldı</div>
   </div>
   <div class="col panel">
     <h2>Hoş geldin</h2>
@@ -83,6 +86,29 @@
       <span class="art" aria-hidden="true"><span class="tile c0"><b>1</b><i></i></span><span class="tile c3"><b>0</b><i></i></span><span class="tile c2"><b>1</b><i></i></span></span>
       <span class="big101" aria-hidden="true">101</span><span class="live pop" aria-hidden="true">★ EN POPÜLER</span>
       <b>Klasik 101</b><small>Seri, çift, okey. Kazanana masa ×4!</small>
+      <span class="play"><span class="p-new">Oyna</span><span class="p-resume">Devam et</span><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M3 1.5 9.5 6 3 10.5z"/></svg></span>
+    </button>
+    <button id="modeTavla" type="button" class="mcard vcard">
+      <span class="art" aria-hidden="true"><svg class="vboard" viewBox="0 0 200 120"><defs>
+        <linearGradient id="vbW" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#6a3816"/><stop offset=".5" stop-color="#3a1c0a"/><stop offset="1" stop-color="#2a1206"/></linearGradient>
+        <linearGradient id="vbG" x1="0" x2="1"><stop offset="0" stop-color="#8a5a08"/><stop offset=".3" stop-color="#e6ad2e"/><stop offset=".5" stop-color="#fff3bf"/><stop offset=".75" stop-color="#d99a22"/><stop offset="1" stop-color="#6e4604"/></linearGradient>
+        <radialGradient id="vbC1" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="#fff"/><stop offset=".8" stop-color="#dccdaa"/><stop offset="1" stop-color="#a99064"/></radialGradient>
+        <radialGradient id="vbC2" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="#5a5a60"/><stop offset=".8" stop-color="#0a0a0c"/><stop offset="1" stop-color="#000"/></radialGradient>
+        <linearGradient id="vbD" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fffdf6"/><stop offset="1" stop-color="#cdb88e"/></linearGradient></defs>
+        <rect x="4" y="8" width="192" height="104" rx="10" fill="url(#vbW)" stroke="url(#vbG)" stroke-width="2"/>
+        <rect x="13" y="16" width="81" height="88" rx="3" fill="#0d2a1f"/><rect x="106" y="16" width="81" height="88" rx="3" fill="#0d2a1f"/>
+        <g fill="#f1e2bc"><path d="M14 16h13l-6.5 38z"/><path d="M41 16h13l-6.5 38z"/><path d="M68 16h13l-6.5 38z"/><path d="M120 16h13l-6.5 38z"/><path d="M147 16h13l-6.5 38z"/><path d="M174 16h12l-6 38z"/>
+        <path d="M27.5 104h13l-6.5 -38z"/><path d="M54.5 104h13l-6.5 -38z"/><path d="M81 104h13l-6.5 -38z"/><path d="M107 104h13l-6.5 -38z"/><path d="M133 104h13l-6.5 -38z"/><path d="M160 104h13l-6.5 -38z"/></g>
+        <g fill="#8e1a20"><path d="M27.5 16h13l-6.5 38z"/><path d="M54.5 16h13l-6.5 38z"/><path d="M81 16h12l-6 38z"/><path d="M107 16h13l-6.5 38z"/><path d="M133 16h13l-6.5 38z"/><path d="M160 16h13l-6.5 38z"/>
+        <path d="M14 104h13l-6.5 -38z"/><path d="M41 104h13l-6.5 -38z"/><path d="M68 104h13l-6.5 -38z"/><path d="M120 104h13l-6.5 -38z"/><path d="M147 104h13l-6.5 -38z"/><path d="M174 104h12l-6 -38z"/></g>
+        <g stroke="#c9a24a" stroke-width=".8"><circle cx="20.5" cy="23" r="6.3" fill="url(#vbC2)"/><circle cx="20.5" cy="35" r="6.3" fill="url(#vbC2)"/><circle cx="180" cy="97" r="6.3" fill="url(#vbC2)"/><circle cx="153.5" cy="97" r="6.3" fill="url(#vbC2)"/><circle cx="153.5" cy="85" r="6.3" fill="url(#vbC2)"/></g>
+        <g stroke="#a88c58" stroke-width=".8"><circle cx="20.5" cy="97" r="6.3" fill="url(#vbC1)"/><circle cx="20.5" cy="85" r="6.3" fill="url(#vbC1)"/><circle cx="74.5" cy="23" r="6.3" fill="url(#vbC1)"/><circle cx="180" cy="23" r="6.3" fill="url(#vbC1)"/><circle cx="180" cy="35" r="6.3" fill="url(#vbC1)"/><circle cx="126.5" cy="97" r="6.3" fill="url(#vbC1)"/></g>
+        <rect x="94" y="8" width="12" height="104" fill="url(#vbW)"/><circle cx="100" cy="60" r="7" fill="#1a0c04" stroke="url(#vbG)" stroke-width="1.5"/>
+        <g class="vd1"><rect x="124" y="46" width="22" height="22" rx="5" fill="url(#vbD)" stroke="#8a6a2a" transform="rotate(-14 135 57)"/><g fill="#1a1410" transform="rotate(-14 135 57)"><circle cx="129" cy="51" r="2"/><circle cx="141" cy="51" r="2"/><circle cx="129" cy="63" r="2"/><circle cx="141" cy="63" r="2"/><circle cx="135" cy="57" r="2" fill="#b3141c"/></g></g>
+        <g class="vd2"><rect x="152" y="52" width="22" height="22" rx="5" fill="url(#vbD)" stroke="#8a6a2a" transform="rotate(12 163 63)"/><g fill="#1a1410" transform="rotate(12 163 63)"><circle cx="157" cy="57" r="2"/><circle cx="169" cy="57" r="2"/><circle cx="157" cy="63" r="2"/><circle cx="169" cy="63" r="2"/><circle cx="157" cy="69" r="2"/><circle cx="169" cy="69" r="2"/></g></g>
+      </svg></span>
+      <span class="live" aria-hidden="true">✦ YENİ</span>
+      <b>Tavla</b><small>Türk tavlası, mars 2 sayı</small>
       <span class="play"><span class="p-new">Oyna</span><span class="p-resume">Devam et</span><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M3 1.5 9.5 6 3 10.5z"/></svg></span>
     </button>
     <button id="modeTourney" type="button" class="mcard tcard">
@@ -333,5 +359,7 @@
 <script src="app.js"></script>
 <script src="kart-engine.js"></script>
 <script src="kart.js"></script>
+<script src="tavla.js"></script>
+<script src="tavla-ui.js"></script>
 </body>
 </html>

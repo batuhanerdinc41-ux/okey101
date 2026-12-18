@@ -24,6 +24,9 @@ on:
       - "kart.css"
       - "kart-engine.js"
       - "kart.js"
+      - "tavla.js"
+      - "tavla-ui.js"
+      - "tavla.css"
       - ".github/workflows/android.yml"
 
 jobs:

@@ -10,6 +10,7 @@ const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
 const P = require('./profile.js');
+const Tavla = require('./tavla.js');
 const CODES = require('./promos.js');
 
 const UID_RE = /^[A-Za-z0-9_-]{6,40}$/;
@@ -53,6 +54,12 @@ function makeStore(env) {
 // Telefonun gönderdiği tek bir işlemi sunucu kuralıyla uygular. m: sunucunun bu hesap için tuttuğu zaman bilgisi
 const totals4 = (x) => (Array.isArray(x) && x.length === 4 ? x.map((v) => num(v, -1000000, 1000000)) : null);
 const ACTIONS = {
+  // tavla maçı sonucu: en az 20 saniye sürmüş, tavla masasıyla başlamış maç
+  tavlaSettle(p, a, t, m) {
+    if (!p.activeMatch || String(p.activeMatch.key || '').slice(0, 6) !== 'tavla:' || m.solo) return null;
+    if (t - (m.matchAt || 0) < LIM.match) { P.abandonMatch(p); return null; }
+    return Tavla.settle(p, P, !!a[0], a[1] === 2 ? 2 : 1);
+  },
   claimDaily: (p, a, t) => P.claimDaily(p, t),
   claimRescue: (p, a, t) => P.claimRescue(p, t),
   loginCheck: (p, a, t) => P.loginCheck(p, t),
