@@ -15,6 +15,7 @@
 <link rel="icon" type="image/webp" href="logo.webp">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sora:wght@200;600;700&family=Barlow+Semi+Condensed:wght@500;700;800&display=swap">
 <link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="kart.css">
 </head>
 <body class="playing">
 <!--APP-->
@@ -118,6 +119,10 @@
     <button id="modeHazard" type="button" class="mcard hcard">
       <span class="art" aria-hidden="true"><span class="tile c1 hz hz-zumrut"><b>7</b><i></i></span><span class="tile c2 hz hz-yakut"><b>×</b><i></i></span></span>
       <b>Hazard 101</b><small>Renkli taşlar ortalığı katlar</small><span class="live new" aria-hidden="true">YENİ</span>
+    </button>
+    <button id="modeKart" type="button" class="mcard kcard">
+      <span class="art" aria-hidden="true"><span class="kc k-y num f0"><i class="kc-c tl">7</i><span class="kc-mid"><svg class="gem" viewBox="0 0 60 60"><path class="f0" d="M30 2 52 16v28L30 58 8 44V16z"/><path class="f1" d="M30 2 52 16 30 24 8 16z"/><path class="f2" d="M8 16 30 24v34L8 44z"/><path class="f3" d="M52 16 30 24v34l22-14z"/><path class="f4" d="M19 20h22l-11 7z"/></svg><b>7</b></span></span><span class="kc k-s act f1"><i class="kc-c tl">+2</i><span class="kc-mid"><svg class="gem" viewBox="0 0 60 60"><path class="f0" d="M30 2 52 16v28L30 58 8 44V16z"/><path class="f1" d="M30 2 52 16 30 24 8 16z"/><path class="f2" d="M8 16 30 24v34L8 44z"/><path class="f3" d="M52 16 30 24v34l22-14z"/><path class="f4" d="M19 20h22l-11 7z"/></svg><b>+2</b></span></span><span class="kc k-z num f2"><i class="kc-c tl">4</i><span class="kc-mid"><svg class="gem" viewBox="0 0 60 60"><path class="f0" d="M30 2 52 16v28L30 58 8 44V16z"/><path class="f1" d="M30 2 52 16 30 24 8 16z"/><path class="f2" d="M8 16 30 24v34L8 44z"/><path class="f3" d="M52 16 30 24v34l22-14z"/><path class="f4" d="M19 20h22l-11 7z"/></svg><b>4</b></span></span><span class="kc k-w act f3"><i class="kc-c tl">✦</i><span class="kc-mid"><span class="quad"><i class="q-y"></i><i class="q-s"></i><i class="q-z"></i><i class="q-k"></i></span></span></span></span>
+      <b>Dört Renk</b><small>Renk ya da sayı eşle</small><span class="live new" aria-hidden="true">YENİ</span>
     </button>
     <button id="modeRank" type="button" class="mcard rcard">
       <span class="art" aria-hidden="true"><span class="rklogo">
@@ -326,5 +331,7 @@
 <script src="room.js"></script>
 <script src="profile.js"></script>
 <script src="app.js"></script>
+<script src="kart-engine.js"></script>
+<script src="kart.js"></script>
 </body>
 </html>

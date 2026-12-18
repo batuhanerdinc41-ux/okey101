@@ -4,7 +4,7 @@ const fs = require('fs');
 const path = require('path');
 const root = path.join(__dirname, '..', '..');
 const out = path.join(__dirname, '..', 'www');
-const files = ['index.html', 'style.css', 'app.js', 'engine.js', 'bot.js', 'room.js', 'profile.js',
+const files = ['index.html', 'style.css', 'app.js', 'engine.js', 'bot.js', 'room.js', 'profile.js', 'kart.css', 'kart-engine.js', 'kart.js',
   'manifest.json', 'logo.webp', 'icon-180.png', 'icon-512.png', 'gizlilik.html', 'kosullar.html'];
 fs.rmSync(out, { recursive: true, force: true });
 fs.mkdirSync(out, { recursive: true });

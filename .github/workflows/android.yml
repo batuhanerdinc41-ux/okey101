@@ -21,6 +21,9 @@ on:
       - "bot.js"
       - "room.js"
       - "profile.js"
+      - "kart.css"
+      - "kart-engine.js"
+      - "kart.js"
       - ".github/workflows/android.yml"
 
 jobs:

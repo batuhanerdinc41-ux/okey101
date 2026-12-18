@@ -3569,6 +3569,9 @@
   // Yazı tipi yüklenince ya da oyun alanı boyutu değişince ıstaka ve perleri yeniden sığdır
   if (window.ResizeObserver) { const ro = new ResizeObserver(() => scheduleFit()); ro.observe(document.querySelector('#game')); }
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(scheduleFit);
+  // Diğer oyunlar (Dört Renk) aynı hesabı, çip ekonomisini, pencereleri ve sesleri kullanır
+  window.AlazHost = { get prof() { return prof; }, P, fmt, esc, avatar, namePic, myPic, myName, save: saveProfile, toast, sheet, closeSheet,
+    tone, turnSound, drawSound, sparkleSound, buzz, unlockAudio, sync: () => scheduleSync(300), menu: () => show('menu') };
   prof = P.normalize(store.get('okey.profile'));
   $('#online').hidden = OFFLINE;
   $('#offlineNote').hidden = !OFFLINE;
