@@ -306,8 +306,8 @@
     const av = (H().avatar ? H().avatar(prof.name, 0, H().myPic ? H().myPic() : -1) : '');
     el().querySelector('.tv-pl.me').className = `tv-pl me${st.turn === 0 && st.phase !== 'start' ? ' turn' : ''}`;
     el().querySelector('.tv-pl.foe').className = `tv-pl foe${st.turn === 1 && st.phase !== 'start' ? ' turn' : ''}`;
-    el().querySelector('.tv-pl.me').innerHTML = `<span class="tv-av">${av}</span><span class="tv-nm"><b>${esc(prof.name)}</b><small><i class="pc w"></i>${pipMe} pip</small></span>`;
-    el().querySelector('.tv-pl.foe').innerHTML = `<span class="tv-av bot"><svg viewBox="0 0 24 24"><circle cx="12" cy="9" r="4"/><path d="M4 21c1-4.5 4-7 8-7s7 2.5 8 7"/></svg></span><span class="tv-nm"><b>${esc(bot[0])}</b><small><i class="pc b"></i>${bot[1]} · ${pipBot}</small></span>`;
+    el().querySelector('.tv-pl.me').innerHTML = `<span class="tv-av">${av}</span><span class="tv-nm"><b>${esc(prof.name)}</b><small><i class="tv-pc w"></i>${pipMe} pip</small></span>`;
+    el().querySelector('.tv-pl.foe').innerHTML = `<span class="tv-av bot"><svg viewBox="0 0 24 24"><circle cx="12" cy="9" r="4"/><path d="M4 21c1-4.5 4-7 8-7s7 2.5 8 7"/></svg></span><span class="tv-nm"><b>${esc(bot[0])}</b><small><i class="tv-pc b"></i>${bot[1]} · ${pipBot}</small></span>`;
     const t = T.STAKES.find((x) => x.id === st.stake);
     el().querySelector('.tv-score').innerHTML = `<div class="sc"><b>${st.score[1]}</b><span>${st.len > 1 ? st.len + ' sayı' : 'Tek el'}</span><b>${st.score[0]}</b></div><small>${t && t.entry ? `<i class="coin"></i>${fmt(t.entry)}` : 'Çipsiz'}</small>`;
     const roll = el().querySelector('.tv-roll');

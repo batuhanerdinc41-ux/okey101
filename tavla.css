@@ -125,9 +125,9 @@ html.lite .tv-board .ck[data-src] { animation: none; }
 .tv-nm { min-width: 0; display: flex; flex-direction: column; gap: 3px; }
 .tv-nm b { font: 700 13px/1.1 var(--display); overflow: hidden; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
 .tv-nm small { display: flex; align-items: center; gap: 4px; font-size: 11.5px; color: var(--muted); white-space: nowrap; }
-.pc { flex: 0 0 11px; width: 11px; min-width: 11px; height: 11px; border-radius: 50%; display: inline-block; }
-.pc.w { background: radial-gradient(circle at 35% 30%, #fff, #d8c8a6); box-shadow: 0 0 0 1px #a88c58; }
-.pc.b { background: radial-gradient(circle at 35% 30%, #555, #000); box-shadow: 0 0 0 1px #c9a24a; }
+.tv-pc { flex: 0 0 11px; width: 11px; min-width: 11px; height: 11px; border-radius: 50%; display: inline-block; }
+.tv-pc.w { background: radial-gradient(circle at 35% 30%, #fff, #d8c8a6); box-shadow: 0 0 0 1px #a88c58; }
+.tv-pc.b { background: radial-gradient(circle at 35% 30%, #555, #000); box-shadow: 0 0 0 1px #c9a24a; }
 .tv-score { display: flex; flex-direction: column; align-items: center; gap: 5px; padding: 10px 6px; border-radius: 14px; background: linear-gradient(180deg, rgba(42,22,8,.85), rgba(10,6,2,.85)); border: 1px solid rgba(227,178,90,.5); }
 .tv-score .sc { display: flex; align-items: center; gap: 6px; }
 .tv-score .sc b { font: 800 26px/1 var(--display); color: #ffe08a; min-width: 22px; text-align: center; }
