@@ -75,6 +75,15 @@
       <rect x="${-s / 2 + 3}" y="${-s / 2 + 3}" width="${s - 6}" height="${s - 6}" rx="${s * 0.16}" fill="none" stroke="rgba(255,255,255,.7)" stroke-width="1.2"/>${pipsSvg(n, s)}</g>`;
   }
 
+  // Zarların tahtadaki yeri ve nereden atıldığı (bizim zarlar sağ alttan, rakibinkiler sol üstten gelir)
+  function diceSpots() {
+    if (st.phase === 'start' && st.open) return [
+      { n: st.open[1], x: 236, y: 320, rot: -6, from: [30, 70], side: 1 },
+      { n: st.open[0], x: 680, y: 320, rot: 6, from: [960, 590], side: 0 }];
+    const mine = st.turn === 0, cx = mine ? 680 : 236, from = mine ? [960, 590] : [40, 50];
+    return st.dice.slice(0, 2).map((n, j) => ({ n, x: cx + (j ? 38 : -38), y: 320 + (j ? 6 : -6), rot: j ? 9 : -7, from: [from[0] + (j ? 22 : -10), from[1] + (j ? -18 : 12)], side: mine ? 0 : 1 }));
+  }
+
   function boardSvg() {
     const s = st.s;
     let o = `<svg class="tv-board" viewBox="0 0 ${VB.w} ${VB.h}" preserveAspectRatio="xMidYMid meet" aria-label="Tavla tahtası">${DEFS}`;
@@ -131,19 +140,15 @@
       o += `<circle class="selring" cx="${pos[0].toFixed(1)}" cy="${pos[1].toFixed(1)}" r="${R + 5}"/>`;
     }
     // zarlar
-    if (st.dice.length && st.phase !== 'start') {
-      const mine = st.turn === 0, cx = mine ? 680 : 236, ds = 58;
+    if (st.dice.length && st.phase !== 'start' && !rolling) {
       const left = st.dice.length === 4 ? 4 - st.used.length : null;
-      const two = st.dice.slice(0, 2);
-      two.forEach((d, j) => {
+      diceSpots().forEach((p, j) => {
         const used = st.dice.length === 4 ? (j === 0 ? left <= 2 : left <= 0) : st.used.includes(j);
-        o += dieSvg(d, cx + (j ? 38 : -38), 320 + (j ? 6 : -6), ds, used, j ? 9 : -7, rolling ? 'roll' : '');
+        o += dieSvg(p.n, p.x, p.y, 58, used, p.rot);
       });
-      if (st.dice.length === 4) o += `<text class="dbl" x="${cx}" y="378" text-anchor="middle">ÇİFT × ${left}</text>`;
+      if (st.dice.length === 4) o += `<text class="dbl" x="${st.turn === 0 ? 680 : 236}" y="378" text-anchor="middle">ÇİFT × ${left}</text>`;
     }
-    if (st.phase === 'start' && st.open) {
-      o += dieSvg(st.open[1], 236, 320, 58, false, -6, rolling ? 'roll' : '') + dieSvg(st.open[0], 680, 320, 58, false, 6, rolling ? 'roll' : '');
-    }
+    if (st.phase === 'start' && st.open && !rolling) diceSpots().forEach((p) => { o += dieSvg(p.n, p.x, p.y, 58, false, p.rot); });
     // tıklama alanları
     for (let c = 0; c < 12; c++) {
       const x = colX(c);
@@ -277,7 +282,7 @@
     roll.disabled = !(st.phase === 'roll' && st.turn === 0) && !(st.phase === 'start' && !st.open);
     roll.classList.toggle('ready', !roll.disabled);
     el().querySelector('.tv-undo').disabled = !(st.phase === 'move' && st.turn === 0 && st.hist.length);
-    const msg = st.phase === 'start' ? (st.open ? (st.open[0] === st.open[1] ? 'Eşit! Yeniden atılıyor…' : st.open[0] > st.open[1] ? 'Sen başlıyorsun' : `${bot[0]} başlıyor`) : 'Kim başlayacak? Zar at')
+    const msg = rolling ? 'Zarlar yuvarlanıyor…' : st.phase === 'start' ? (st.open ? (st.open[0] === st.open[1] ? 'Eşit! Yeniden atılıyor…' : st.open[0] > st.open[1] ? 'Sen başlıyorsun' : `${bot[0]} başlıyor`) : 'Kim başlayacak? Zar at')
       : st.phase === 'roll' ? 'Sıra sende, zar at' : st.phase === 'move' ? (sel === null ? 'Oynayacağın taşı seç' : 'Gideceği haneyi seç') : st.phase === 'bot' ? `${bot[0]} oynuyor…` : '';
     el().querySelector('.tv-msg').textContent = msg;
   }
@@ -289,11 +294,91 @@
 
   /* ---------- zar ---------- */
   const die = () => 1 + Math.floor(Math.random() * 6);
+  // Zar atışı: zarlar oyuncunun kenarından yay çizerek gelir, dönerek iki kez seker,
+  // yüzleri dönerken değişir, keçeye oturunca altın bir halka ve çiftte "ÇİFT!" parlaması çıkar.
   async function animRoll(final) {
-    rolling = true; rattle();
-    const end = Date.now() + (calm() ? 100 : 620);
-    while (Date.now() < end) { if (!st) return; final(true); paint(); await sleep(70); }
-    rolling = false; if (!st) return; final(false); paint();
+    final(false);
+    const svg = el() && el().querySelector('.tv-board');
+    if (calm() || !svg || !svg.animate) { rattle(); paint(); return; }
+    rolling = true; paint();
+    const board = el().querySelector('.tv-board');
+    const spots = diceSpots();
+    const NS = 'http://www.w3.org/2000/svg';
+    const fx = document.createElementNS(NS, 'g'); fx.setAttribute('class', 'dicefx'); board.appendChild(fx);
+    const D = 980, anims = [];
+    const flick = [];
+    spots.forEach((p, j) => {
+      const [fx0, fy0] = p.from, dx = fx0 - p.x, dy = fy0 - p.y;
+      const sh = document.createElementNS(NS, 'ellipse');
+      sh.setAttribute('class', 'dshadow'); sh.setAttribute('cx', p.x); sh.setAttribute('cy', p.y + 30); sh.setAttribute('rx', 30); sh.setAttribute('ry', 9);
+      sh.style.transformOrigin = `${p.x}px ${p.y + 30}px`;
+      fx.appendChild(sh);
+      const w = document.createElementNS(NS, 'g'); w.setAttribute('class', 'dfly');
+      w.style.transformOrigin = `${p.x}px ${p.y}px`;
+      w.innerHTML = dieSvg(p.n, p.x, p.y, 58, false, p.rot);
+      fx.appendChild(w);
+      const pipsG = w.querySelector('.die');
+      flick.push(() => { const r = die(); pipsG.querySelectorAll('circle').forEach((c) => c.remove()); pipsG.insertAdjacentHTML('beforeend', pipsSvg(r, 58)); });
+      const spin = (p.side ? -1 : 1) * (720 + j * 140), lift = -150 - j * 30;
+      const kx = (f) => dx * f, ky = (f, up) => dy * f + up;
+      const frames = [
+        { transform: `translate(${kx(1)}px, ${ky(1, 0)}px) rotate(${spin}deg) scale(1.35)`, opacity: 0, offset: 0 },
+        { transform: `translate(${kx(.78)}px, ${ky(.78, lift * .55)}px) rotate(${spin * .8}deg) scale(1.28)`, opacity: 1, offset: .12 },
+        { transform: `translate(${kx(.42)}px, ${ky(.42, lift * .45)}px) rotate(${spin * .5}deg) scale(1.18)`, offset: .3 },
+        { transform: `translate(${kx(.2)}px, ${ky(.2, 0)}px) rotate(${spin * .28}deg) scale(.92, 1.04)`, offset: .46, easing: 'ease-out' },
+        { transform: `translate(${kx(.11)}px, ${ky(.11, -46)}px) rotate(${spin * .13}deg) scale(1.08)`, offset: .6, easing: 'ease-in' },
+        { transform: `translate(${kx(.04)}px, ${ky(.04, 0)}px) rotate(${spin * .04}deg) scale(.95, 1.03)`, offset: .73, easing: 'ease-out' },
+        { transform: `translate(${kx(.01)}px, ${ky(.01, -12)}px) rotate(${-spin * .012}deg) scale(1.02)`, offset: .83, easing: 'ease-in' },
+        { transform: 'translate(0px, 0px) rotate(0deg) scale(.98, 1.02)', offset: .92 },
+        { transform: 'translate(0px, 0px) rotate(0deg) scale(1)', opacity: 1, offset: 1 }];
+      anims.push(w.animate(frames, { duration: D + j * 70, easing: 'linear', fill: 'both' }));
+      const sf = [
+        { transform: `translate(${kx(1)}px, ${dy}px) scale(.4)`, opacity: 0, offset: 0 },
+        { transform: `translate(${kx(.42)}px, ${dy * .42}px) scale(.55)`, opacity: .35, offset: .3 },
+        { transform: `translate(${kx(.2)}px, ${dy * .2}px) scale(1)`, opacity: .8, offset: .46 },
+        { transform: `translate(${kx(.11)}px, ${dy * .11}px) scale(.7)`, opacity: .5, offset: .6 },
+        { transform: `translate(${kx(.04)}px, ${dy * .04}px) scale(1)`, opacity: .8, offset: .73 },
+        { transform: 'translate(0px, 0px) scale(1)', opacity: .8, offset: 1 }];
+      anims.push(sh.animate(sf, { duration: D + j * 70, easing: 'linear', fill: 'both' }));
+    });
+    const h = H();
+    if (h && h.tone) {
+      for (let i = 0; i < 9; i++) h.tone(320 + Math.random() * 520, i * 0.045, 0.035, 0.045, 'square');
+      [0.45, 0.72, 0.86].forEach((t, i) => { h.tone(220 - i * 30, t, 0.07, 0.08 - i * 0.02, 'triangle', 120); h.tone(1500, t, 0.02, 0.03 - i * 0.008, 'square'); });
+    }
+    const iv = setInterval(() => flick.forEach((f) => f()), 75);
+    await sleep(D * 0.7);
+    clearInterval(iv);
+    spots.forEach((p, j) => { const g = fx.querySelectorAll('.dfly .die')[j]; if (!g) return; g.querySelectorAll('circle').forEach((c) => c.remove()); g.insertAdjacentHTML('beforeend', pipsSvg(p.n, 58)); });
+    await Promise.race([Promise.all(anims.map((a) => a.finished.catch(() => {}))), sleep(D * 0.3 + 160)]);
+    if (h && h.buzz) h.buzz(18);
+    // inişte altın halka ve parıltı
+    spots.forEach((p) => {
+      const ring = document.createElementNS(NS, 'circle');
+      ring.setAttribute('class', 'dring'); ring.setAttribute('cx', p.x); ring.setAttribute('cy', p.y); ring.setAttribute('r', 34); ring.style.transformOrigin = `${p.x}px ${p.y}px`;
+      fx.appendChild(ring);
+      ring.animate([{ transform: 'scale(.7)', opacity: .95 }, { transform: 'scale(1.9)', opacity: 0 }], { duration: 520, easing: 'cubic-bezier(.2,.7,.3,1)', fill: 'both' });
+      fx.querySelectorAll('.dfly').forEach((w) => w.classList.add('lit'));
+    });
+    const dbl = spots.length === 2 && spots[0].n === spots[1].n && st.phase !== 'start';
+    if (dbl) {
+      const cx = (spots[0].x + spots[1].x) / 2;
+      const t = document.createElementNS(NS, 'text');
+      t.setAttribute('class', 'dblpop'); t.setAttribute('x', cx); t.setAttribute('y', 262); t.setAttribute('text-anchor', 'middle'); t.textContent = 'ÇİFT!'; t.style.transformOrigin = `${cx}px 250px`;
+      fx.appendChild(t);
+      for (let i = 0; i < 14; i++) {
+        const sp = document.createElementNS(NS, 'circle'), a = (i / 14) * Math.PI * 2, rr = 70 + Math.random() * 40;
+        sp.setAttribute('class', 'dspark'); sp.setAttribute('cx', cx); sp.setAttribute('cy', 320); sp.setAttribute('r', 3 + Math.random() * 2.5);
+        fx.appendChild(sp);
+        sp.animate([{ transform: 'translate(0px, 0px)', opacity: 1 }, { transform: `translate(${Math.cos(a) * rr}px, ${Math.sin(a) * rr * .7}px)`, opacity: 0 }], { duration: 700 + Math.random() * 250, easing: 'cubic-bezier(.15,.7,.3,1)', fill: 'both' });
+      }
+      t.animate([{ transform: 'translateY(16px) scale(.4)', opacity: 0 }, { transform: 'translateY(0) scale(1.15)', opacity: 1, offset: .35 }, { transform: 'translateY(-4px) scale(1)', opacity: 1, offset: .75 }, { transform: 'translateY(-14px) scale(1)', opacity: 0 }], { duration: 1100, easing: 'ease-out', fill: 'both' });
+      if (h && h.tone) [784, 988, 1175, 1568].forEach((f, i) => h.tone(f, i * 0.07, 0.25, 0.05, 'triangle'));
+    }
+    await sleep(dbl ? 520 : 260);
+    rolling = false;
+    if (!st) return;
+    paint();
   }
   async function openingRoll() {
     st.phase = 'start'; st.open = null; paint();
@@ -361,7 +446,7 @@
       const endPos = to === T.OFF ? trayPos(p, st.s.off[p] - 1) : stackPos(to, Math.abs(st.s.b[to]) - 1, Math.abs(st.s.b[to]));
       const dx = startPos[0] - endPos[0], dy = startPos[1] - endPos[1];
       const a = node.animate([{ transform: `translate(${dx}px, ${dy}px) scale(1.12)` }, { transform: `translate(${dx * 0.4}px, ${dy * 0.4}px) scale(1.18)`, offset: 0.55 }, { transform: 'translate(0px, 0px) scale(1)' }], { duration: 360, easing: 'cubic-bezier(.25,.8,.25,1)' });
-      await a.finished.catch(() => {});
+      await Promise.race([a.finished.catch(() => {}), sleep(420)]);
     }
     if (m.hit) {
       const bars = [...svg.querySelectorAll(`.ck[data-pt="bar${1 - p}"]`)];

@@ -164,3 +164,11 @@ html.lite .tv-board .ck[data-src] { animation: none; }
 .tiny .tv-stake .ts-gem svg { width: 56px; }
 .tiny .tv-stake em { display: none; }
 .tiny .tv-roll b { font-size: 13px; }
+/* zar atışı efekti */
+.tv-board .dicefx { pointer-events: none; }
+.tv-board .dshadow { fill: rgba(0,0,0,.55); filter: blur(4px); }
+.tv-board .dfly.lit .die rect:first-child { stroke: #ffd76e; stroke-width: 2.5; }
+.tv-board .dring { fill: none; stroke: #ffd76e; stroke-width: 4; filter: drop-shadow(0 0 6px rgba(255,200,90,.9)); }
+.tv-board .dspark { fill: #ffe08a; filter: drop-shadow(0 0 4px rgba(255,200,90,.95)); }
+.tv-board .dblpop { font: 900 46px/1 var(--display); letter-spacing: .08em; fill: url(#tvGold); stroke: #3a1c0a; stroke-width: 2; paint-order: stroke; filter: drop-shadow(0 0 10px rgba(255,200,90,.85)); }
+.lite .tv-board .dshadow, .lite .tv-board .dring, .lite .tv-board .dspark, .lite .tv-board .dblpop { filter: none; }
