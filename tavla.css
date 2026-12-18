@@ -89,8 +89,23 @@ html.lite .brand-games span::after { animation: none; }
 @keyframes tvsrc { 0%, 100% { filter: drop-shadow(0 0 0 rgba(255,215,110,0)); } 50% { filter: drop-shadow(0 0 9px rgba(255,215,110,.95)); } }
 .tv-board .selring { fill: none; stroke: #ffe08a; stroke-width: 4; filter: drop-shadow(0 0 8px #ffc34a); animation: tvring 1s ease-in-out infinite; pointer-events: none; }
 @keyframes tvring { 50% { stroke-opacity: .45; } }
-.tv-board .hl.tgt { fill: rgba(255,215,110,.22); stroke: #ffd76e; stroke-width: 3; stroke-dasharray: 7 6; animation: tvdash 1.2s linear infinite; pointer-events: none; }
-.tv-board .hl.tray { fill: rgba(255,215,110,.18); stroke: #ffd76e; stroke-width: 3; stroke-dasharray: 7 6; animation: tvdash 1.2s linear infinite; pointer-events: none; }
+/* gidilebilecek yerler: hane üçgeni parlar, inilecek yerde nabız atan altın disk, üstünde zar rozeti */
+.tv-board .hl { pointer-events: none; }
+.tv-board .hl.pt { fill: rgba(255,214,100,.30); stroke: #ffe08a; stroke-width: 2.5; filter: drop-shadow(0 0 10px rgba(255,200,90,.9)); animation: tvptglow 1.3s ease-in-out infinite; }
+.tv-board .hl.pt.far { fill: rgba(255,214,100,.16); stroke-dasharray: 9 7; }
+.tv-board .hl.tgt { fill: rgba(255,220,120,.42); stroke: #fff1b8; stroke-width: 3.5; filter: drop-shadow(0 0 8px rgba(255,200,90,.95)); transform-box: fill-box; transform-origin: center; animation: tvland 1.1s ease-in-out infinite; }
+.tv-board .hl.tgt.far { fill: rgba(255,220,120,.2); stroke-dasharray: 7 6; }
+.tv-board .hl.tgt.kill { fill: rgba(230,60,60,.18); stroke: #ff8a70; }
+.tv-board .hl.tray { fill: rgba(255,215,110,.26); stroke: #ffe08a; stroke-width: 3; filter: drop-shadow(0 0 10px rgba(255,200,90,.9)); animation: tvptglow 1.3s ease-in-out infinite; }
+.tv-board .hl.tray.far { stroke-dasharray: 9 7; }
+.tv-board .hlbadge { pointer-events: none; }
+.tv-board .hlbadge rect { fill: #1a0d04; stroke: #ffd76e; stroke-width: 2; filter: drop-shadow(0 3px 6px rgba(0,0,0,.7)); }
+.tv-board .hlbadge text { font: 800 17px/1 var(--display); fill: #ffe08a; }
+.tv-board .hlbadge.far rect { stroke-dasharray: 5 4; }
+@keyframes tvptglow { 0%, 100% { opacity: .65; } 50% { opacity: 1; } }
+@keyframes tvland { 0%, 100% { transform: scale(.9); } 50% { transform: scale(1.06); } }
+html.lite .tv-board .hl, html.lite .tv-board .hlbadge rect { animation: none; filter: none; }
+@media (prefers-reduced-motion: reduce) { .tv-board .hl { animation: none; } }
 @keyframes tvdash { to { stroke-dashoffset: -26; } }
 .tv-board .die { transform-box: fill-box; transform-origin: center; }
 .tv-board .die.used { opacity: .35; }

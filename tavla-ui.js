@@ -105,13 +105,25 @@
       o += `<path d="M${(x - PW / 2 + 3).toFixed(1)} ${by} L${(x + PW / 2 - 3).toFixed(1)} ${by} L${x.toFixed(1)} ${ty} Z" fill="${fill}" stroke="#d8b25a" stroke-opacity=".55" stroke-width="1.2"/>`;
       o += `<text class="pn" x="${x.toFixed(1)}" y="${top ? 27 : 622}" text-anchor="middle">${i + 1}</text>`;
     }
-    // vurgular (hedef haneler)
-    const tg = targets();
-    for (const t of tg) {
-      if (t === T.OFF) { o += `<rect class="hl tray" x="892" y="${BOT - 270}" width="68" height="270" rx="10"/>`; continue; }
-      const n = Math.abs(s.b[t]) > 0 && ((s.b[t] > 0) === (st.turn === 0)) ? Math.abs(s.b[t]) : 0;
-      const [x, y] = stackPos(t, n, n + 1);
-      o += `<circle class="hl tgt" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${R - 2}"/>`;
+    // vurgular (hedef haneler): hanenin üçgeni parlar, pulun ineceği yere altın disk, üstünde hangi zarla gidildiği
+    const pts = paths(); let late = '';
+    for (const { to: t, moves } of pts) {
+      const lbl = moves.map((m) => m.die).join('+'), multi = moves.length > 1;
+      if (t === T.OFF) {
+        o += `<rect class="hl tray${multi ? ' far' : ''}" x="892" y="${BOT - 270}" width="68" height="270" rx="10"/>`;
+        late += `<g class="hlbadge${multi ? ' far' : ''}" transform="translate(926 ${BOT - 300})"><rect x="${-14 - lbl.length * 4}" y="-15" width="${28 + lbl.length * 8}" height="30" rx="15"/><text y="6" text-anchor="middle">${lbl}</text></g>`;
+        continue;
+      }
+      const top = isTop(t), x = colX(ptCol(t));
+      const by = top ? TOP - 4 : BOT + 4, ty = top ? TOP + HALF : BOT - HALF;
+      o += `<path class="hl pt${multi ? ' far' : ''}" d="M${(x - PW / 2 + 3).toFixed(1)} ${by} L${(x + PW / 2 - 3).toFixed(1)} ${by} L${x.toFixed(1)} ${ty} Z"/>`;
+      const mine = s.b[t] !== 0 && ((s.b[t] > 0) === (st.turn === 0));
+      const n = mine ? Math.abs(s.b[t]) : 0;
+      const [cx, cy] = stackPos(t, n, n + 1);
+      const blot = !mine && Math.abs(s.b[t]) === 1;
+      late += `<circle class="hl tgt${multi ? ' far' : ''}${blot ? ' kill' : ''}" cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="${R - 2}"/>`;
+      const ly = top ? Math.min(cy + R + 22, TOP + HALF - 4) : Math.max(cy - R - 22, BOT - HALF + 4);
+      late += `<g class="hlbadge${multi ? ' far' : ''}" transform="translate(${cx.toFixed(1)} ${ly.toFixed(1)})"><rect x="${-14 - (lbl.length - 1) * 4}" y="-14" width="${28 + (lbl.length - 1) * 8}" height="28" rx="14"/><text y="6" text-anchor="middle">${lbl}</text></g>`;
     }
     // taşlar
     for (let i = 0; i < 24; i++) {
@@ -149,6 +161,7 @@
       if (st.dice.length === 4) o += `<text class="dbl" x="${st.turn === 0 ? 680 : 236}" y="378" text-anchor="middle">ÇİFT × ${left}</text>`;
     }
     if (st.phase === 'start' && st.open && !rolling) diceSpots().forEach((p) => { o += dieSvg(p.n, p.x, p.y, 58, false, p.rot); });
+    o += late;
     // tıklama alanları
     for (let c = 0; c < 12; c++) {
       const x = colX(c);
@@ -163,7 +176,25 @@
   /* ---------- hamle yardımcıları ---------- */
   function firsts() { return st && st.phase === 'move' && st.turn === 0 && st.seqs ? st.seqs.filter((x) => x.moves.length).map((x) => x.moves[0]) : []; }
   function isSource(i) { return firsts().some((m) => m.from === i); }
-  function targets() { return sel === null ? [] : [...new Set(firsts().filter((m) => m.from === sel).map((m) => m.to))]; }
+  // Seçili pulun gidebileceği her yer: tek zarla gidilen haneler ve aynı pulla iki (çiftte dört) zarın toplamıyla gidilenler.
+  // Her hedef için en kısa yol tutulur; yol, kurallara uygun bir tam hamlenin baştan devamıdır.
+  function paths() {
+    if (sel === null || !st || !st.seqs) return [];
+    const best = new Map();
+    for (const q of st.seqs) {
+      let at = sel; const chain = [];
+      for (const m of q.moves) {
+        if (m.from !== at) break;
+        chain.push(m);
+        const cur = best.get(m.to);
+        if (!cur || cur.length > chain.length || (cur.length === chain.length && cur[0].die > chain[0].die)) best.set(m.to, chain.slice());
+        if (m.to === T.OFF) break;
+        at = m.to;
+      }
+    }
+    return [...best.entries()].map(([to, moves]) => ({ to, moves }));
+  }
+  function targets() { return paths().map((x) => x.to); }
 
   /* ---------- ekran ---------- */
   function ensureDom() {
@@ -456,18 +487,25 @@
   }
 
   async function onTarget(to) {
-    const ms = firsts().filter((m) => m.from === sel && m.to === to);
-    if (!ms.length) return;
-    // toplamada aynı haneye giden birden çok zar olabilir: en küçüğü
-    const m = ms.sort((a, b) => a.die - b.die)[0];
+    const path = paths().find((x) => x.to === to);
+    if (!path) return;
     busy = true;
-    st.hist.push({ s: T.clone(st.s), used: st.used.slice() });
-    // zar işaretle
-    if (st.dice.length === 4) st.used.push(st.used.length);
-    else { const j = st.dice.findIndex((d, k) => d === m.die && !st.used.includes(k)); st.used.push(j); }
-    await playMove(m);
-    prepareMoves();
+    for (const want of path.moves) {
+      // her adımda güncel kurallı hamleler içinden aynısını bul (zarı doğru işaretlemek için)
+      const ms = firsts().filter((m) => m.from === want.from && m.to === want.to && m.die === want.die);
+      if (!ms.length) break;
+      const m = ms[0];
+      st.hist.push({ s: T.clone(st.s), used: st.used.slice() });
+      if (st.dice.length === 4) st.used.push(st.used.length);
+      else { const j = st.dice.findIndex((d, k) => d === m.die && !st.used.includes(k)); st.used.push(j); }
+      sel = null;
+      await playMove(m);
+      prepareMoves();
+      paint();
+      if (T.winner(st.s) === 0) break;
+    }
     busy = false;
+    sel = null;
     paint(); save();
     if (T.winner(st.s) === 0) return gameOver(0);
     if (!st.seqs.length || !st.seqs[0].moves.length) { await sleep(450); endTurn(); }
@@ -607,7 +645,9 @@
       if (sel === pt && tg.length === 1) return onTarget(tg[0]);
       sel = pt; paint(); return;
     }
-    if (st.s.bar[0] && isSource(T.BAR)) { sel = T.BAR; paint(); return; }
+    if (st.s.bar[0] && isSource(T.BAR)) { sel = T.BAR; paint(); H().toast('Önce kırılan pulunu oyuna sok'); return; }
+    // oynayamayan kendi pulumuza dokunulduysa nedenini söyle
+    if (pt !== T.OFF && pt !== T.BAR && st.s.b[pt] > 0) H().toast('Bu pul bu zarlarla oynayamıyor');
     sel = null; paint();
   }
 
