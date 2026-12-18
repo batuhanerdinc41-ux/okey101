@@ -204,7 +204,8 @@
     m.innerHTML = `<div class="tv-setup" hidden></div><div class="tv-play" hidden>
       <aside class="tv-side l"><div class="tv-pl foe"></div><div class="tv-score"></div><div class="tv-pl me"></div></aside>
       <div class="tv-wrap"></div>
-      <aside class="tv-side r"><button type="button" class="tv-menu chip" aria-label="Menü"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+      <button type="button" class="tv-menu chip" aria-label="Menü"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+      <aside class="tv-side r">
         <button type="button" class="tv-roll" disabled><span class="tv-dice" aria-hidden="true"><i></i><i></i></span><b>ZAR AT</b></button>
         <button type="button" class="tv-undo btn" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 7L4 12l5 5M4 12h11a5 5 0 0 1 0 10h-2"/></svg>Geri al</button>
         <div class="tv-msg" aria-live="polite"></div></aside></div><div class="tv-over" hidden></div>`;
