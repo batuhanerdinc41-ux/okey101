@@ -131,3 +131,26 @@
 .kset .net-entry > b { font-size: 12.5px; }
 .kset .kgo { padding: 9px 16px; }
 .kset .ne-row .btn, .kset .ne-join input { padding-top: 7px; padding-bottom: 7px; }
+
+/* sohbet paneli yatay: yazı alanı üstte (klavye açılınca görünür kalır), mesajlar ve emojiler yan yana */
+.nc-panel { width: min(620px, calc(var(--W, 100vw) - 70px)); max-height: min(240px, calc(var(--H, 100vh) * .58));
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: auto minmax(0, 1fr); grid-template-areas: "form form" "list emo"; gap: 7px; }
+.nc-panel[hidden] { display: none; }
+.nc-form { grid-area: form; }
+.nc-list { grid-area: list; min-height: 48px; }
+.nc-emo { grid-area: emo; display: grid; grid-template-columns: repeat(3, 36px); grid-auto-rows: 34px; gap: 4px; align-content: start; }
+.nc-emo button { padding: 0; }
+.nc-form input { padding: 8px 10px; font-size: 15px; }
+
+/* sesli sohbet */
+.net-chat { display: flex; gap: 6px; align-items: flex-start; }
+.vc-btn { position: relative; }
+.vc-btn svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.vc-btn.vc-on { color: #7ff0b0; border-color: rgba(63,224,138,.7); box-shadow: 0 0 0 1px rgba(63,224,138,.35), 0 0 12px rgba(63,224,138,.45); }
+.vc-btn.vc-wait { opacity: .6; }
+.vc-btn .vc-n { position: absolute; top: -5px; right: -5px; min-width: 15px; height: 15px; padding: 0 3px; border-radius: 8px; font: 800 10px/15px var(--body); font-style: normal; color: #062414; background: #3ee08f; }
+.vc-btn[hidden] { display: none; }
+.vspeak { box-shadow: 0 0 0 2px #3ee08f, 0 0 16px rgba(63,224,138,.85) !important; transition: box-shadow .12s; }
+.vc-audio { display: none; }
+.kt.online .kt-way { margin-right: 86px; }
+#game .hbtns .vc-btn svg { width: 18px; height: 18px; }

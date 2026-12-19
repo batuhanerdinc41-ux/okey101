@@ -48,6 +48,38 @@ function newCode() {
   return code;
 }
 
+/* Sesli sohbet: ses sunucudan geçmez, oyuncular arasında doğrudan (WebRTC) gider. Sunucu yalnızca
+   kimlerin sesli sohbeti açtığını duyurur ve bağlantı kurulurken gereken kısa mesajları ilgili oyuncuya iletir. */
+function voiceSet(room) { if (!room.voice) room.voice = new Set(); return room.voice; }
+function voiceSend(room) {
+  const v = voiceSet(room);
+  const n = room.size || room.seats.length;
+  for (const [res, token] of room.clients) {
+    const seat = room.seatOf(token);
+    if (seat >= 0) res.write(`event: voice\ndata: ${JSON.stringify({ me: seat, n, on: [...v].filter((x) => room.seatOf(room.seats[x] && room.seats[x].token) === x) })}\n\n`);
+  }
+}
+function voiceOff(room, seat) {
+  const v = voiceSet(room);
+  if (v.delete(seat)) voiceSend(room);
+}
+function voiceCmd(room, seat, body) {
+  const v = voiceSet(room);
+  if (body.cmd === 'voice') {
+    const on = !!body.on;
+    if (on && !v.has(seat)) { if (v.size >= 4) return { ok: false, error: 'Sesli sohbette en çok 4 kişi olabilir.' }; v.add(seat); voiceSend(room); }
+    else if (!on && v.has(seat)) { v.delete(seat); voiceSend(room); }
+    return { ok: true };
+  }
+  // rtc: bağlantı kurma mesajı (teklif, cevap, ağ adresi); yalnızca ikisi de sesli sohbetteyse iletilir
+  const to = Number(body.to);
+  if (!Number.isInteger(to) || to === seat || !v.has(seat) || !v.has(to)) return { ok: false };
+  const data = JSON.stringify({ from: seat, d: body.data });
+  if (data.length > 16000) return { ok: false };
+  for (const [res, token] of room.clients) if (room.seatOf(token) === to) res.write(`event: rtc\ndata: ${data}\n\n`);
+  return { ok: true };
+}
+
 function broadcast(room) {
   for (const [res, token] of room.clients) {
     const seat = room.seatOf(token);
@@ -252,8 +284,9 @@ async function handle(req, res) {
       clearInterval(beat);
       room.clients.delete(res);
       const s = room.seatOf(token);
-      if (s >= 0 && ![...room.clients.values()].includes(token)) room.setConnected(s, false);
+      if (s >= 0 && ![...room.clients.values()].includes(token)) { room.setConnected(s, false); voiceOff(room, s); }
     });
+    { const v = voiceSet(room); res.write(`event: voice\ndata: ${JSON.stringify({ me: seat, n: room.size || room.seats.length, on: [...v] })}\n\n`); }
     room.seats[seat].connected = true;
     room.changed();
     return;
@@ -404,6 +437,8 @@ async function handle(req, res) {
       if (seat < 0) return json(res, 403, { error: 'Bu masada değilsin.', gone: true });
       if (room.solo && body.cmd === 'leave') { soloClose(room, false); return json(res, 200, { ok: true }); }
       if (room.solo && ['options', 'sit', 'start'].includes(body.cmd)) return json(res, 200, { ok: false, error: 'Bu masada yapılamaz.' });
+      if (body.cmd === 'voice' || body.cmd === 'rtc') return json(res, 200, voiceCmd(room, seat, body));
+      if (body.cmd === 'leave') voiceOff(room, seat);
       return json(res, 200, room.kind ? room.command(seat, body) : command(room, seat, body));
     }
     return json(res, 404, { error: 'Yok.' });

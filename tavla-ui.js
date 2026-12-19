@@ -805,10 +805,17 @@
     net.conn = N().connect('tavla', code, token, { snap: (x) => { if (net && net.code === code) { net.pending = x; drain(); } }, gone: netGone });
     net.chat = N().chat(el(), net.conn);
     net.tick = setInterval(() => { if (net) paintClock(); }, 1000);
+    if (window.AlazVoice) {
+      const wrap = el().querySelector('.net-chat');
+      window.AlazVoice.attach({ key: 'tavla:' + code, send: (c, d) => net && net.conn.send(c, d), host: wrap, before: wrap && wrap.querySelector('.nc-btn'),
+        humans: () => (net && net.snap ? net.snap.seats.filter((x) => x && !x.bot).length : 1),
+        seatEl: (abs, me, n) => el().querySelector(((abs - me + n) % n) === 0 ? '.tv-pl.me' : '.tv-pl.foe') });
+    }
   }
   function netDrop() {
     if (!net) return;
     clearInterval(net.tick);
+    if (window.AlazVoice) window.AlazVoice.detach();
     if (net.chat) net.chat.remove();
     net.conn.close();
     net = null;
@@ -845,7 +852,10 @@
     return { s: snap.s, len: snap.options.len, score: snap.score.slice(), game: snap.game, turn: snap.turn, dice: snap.dice.slice(), used: snap.used.slice(),
       phase: phaseOf(snap), lvl: 'orta', stake: snap.options.stake, entry: snap.options.entry, hist: snap.canUndo ? [0] : [], open: null, online: true, match: snap.match };
   }
+  // oyunun kendisini değiştiren alanlar: sohbet, tepki ya da bağlantı haberi gelince bunlar aynı kalır
+  const gameKey = (snap) => JSON.stringify([snap.status, snap.match, snap.game, snap.turn, snap.phase, snap.dice, snap.used, snap.s, snap.canUndo, snap.score]);
   async function applySnap(snap) {
+    const prevSel = sel, prevBusy = busy, prevKey = net.gkey, key = gameKey(snap);
     net.snap = snap;
     net.deadline = snap.timeLeft ? Date.now() + snap.timeLeft : 0;
     net.chat.update(snap, (seat, text) => bubble(seat, text));
@@ -866,6 +876,21 @@
     if (!netEconomy(snap)) return;
     const fresh = !st || st.match !== snap.match;
     const gap = snap.log.length && snap.log[0].n > net.lastN + 1;
+    net.gkey = key;
+    // Yalnız sohbet, emoji ya da bağlantı haberi geldiyse: tahta aynı, seçili pul ve bekleyen hamle korunur
+    if (!fresh && !gap && net.lastN >= 0 && prevKey === key) {
+      for (const e of snap.log) {
+        if (e.n <= net.lastN) continue;
+        net.lastN = e.n;
+        if (e.t === 'react') bubble(e.seat, e.emoji, true);
+        else if (e.t === 'info' && e.seat !== 0) H().toast(e.text);
+      }
+      Object.assign(st, fromSnap(snap));
+      busy = prevBusy;
+      sel = prevSel !== null && isSource(prevSel) ? prevSel : null;
+      paint();
+      return;
+    }
     if (fresh || gap || net.lastN < 0) {
       st = fromSnap(snap);
       el().querySelector('.tv-play').hidden = false;

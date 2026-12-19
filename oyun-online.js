@@ -42,6 +42,8 @@
       es = new EventSource(`${H().API || ''}events?code=${code}&token=${token}`);
       es.onmessage = (m) => { warned = 0; try { on.snap(JSON.parse(m.data)); } catch (e) { console.error(e); } };
       es.addEventListener('gone', () => { if (!closed) { forget(kind); on.gone(); } });
+      es.addEventListener('voice', (m) => { try { window.AlazVoice.onVoice(JSON.parse(m.data)); } catch (e) { console.error(e); } });
+      es.addEventListener('rtc', (m) => { try { window.AlazVoice.onRtc(JSON.parse(m.data)); } catch (e) { console.error(e); } });
       es.onerror = () => { if (!closed && Date.now() - warned > 8000) { warned = Date.now(); H().toast('Bağlantı koptu, yeniden bağlanılıyor…'); } };
     };
     const wake = () => { if (!document.hidden && !closed) open(); };
@@ -126,10 +128,10 @@
     wrap.className = 'net-chat';
     wrap.innerHTML = `<button type="button" class="chip nc-btn" aria-label="Sohbet"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/></svg><i class="nc-dot" hidden></i></button>
       <div class="nc-panel" hidden><div class="nc-list"></div><div class="nc-emo">${EMOJI.map((e) => `<button type="button" data-e="${e}">${e}</button>`).join('')}</div>
-      <form class="nc-form"><input maxlength="120" placeholder="Mesaj yaz" aria-label="Mesaj"><button type="submit" class="btn gold small">Gönder</button></form></div>`;
+      <form class="nc-form"><input maxlength="120" autocomplete="off" enterkeyhint="send" placeholder="Mesaj yaz" aria-label="Mesaj"><button type="submit" class="btn gold small">Gönder</button></form></div>`;
     host.appendChild(wrap);
     const panel = wrap.querySelector('.nc-panel'), dot = wrap.querySelector('.nc-dot'), list = wrap.querySelector('.nc-list');
-    wrap.querySelector('.nc-btn').onclick = () => { open = !open; panel.hidden = !open; if (open) { unread = 0; dot.hidden = true; list.scrollTop = 1e6; wrap.querySelector('input').focus(); } };
+    wrap.querySelector('.nc-btn').onclick = () => { open = !open; panel.hidden = !open; if (open) { unread = 0; dot.hidden = true; list.scrollTop = 1e6; if (!(window.matchMedia && matchMedia('(pointer: coarse)').matches)) wrap.querySelector('input').focus(); } };
     wrap.querySelector('.nc-form').onsubmit = (e) => {
       e.preventDefault();
       const i = wrap.querySelector('input'), t = i.value.trim();
@@ -167,4 +169,204 @@
   }
 
   window.AlazNet = { available, create, join, connect, session, forget, share, lobby, setupBlock, chat, takeInvite, EMOJI };
+})();
+
+/* ---------- sesli sohbet (okey, Tavla ve Dört Renk online masaları) ----------
+   Her oyuncu kendi isterse açar. Açanlar (en çok 4 kişi) birbirine doğrudan bağlanır (WebRTC);
+   ses sunucuya uğramaz, kaydedilmez. Sunucu yalnızca kimin açtığını duyurur ve bağlantı mesajlarını iletir.
+   Açmayan oyuncu kimseyi duymaz, kimse de onu duymaz. */
+(function () {
+  'use strict';
+  const H = () => window.AlazHost;
+  const ICE = [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302'] }];
+  const MIC = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M8.5 21h7"/></svg>';
+  const MIC_OFF = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M8.5 21h7M4 4l16 16"/></svg>';
+  let ctx = null, stream = null, on = false, starting = false, list = { me: -1, n: 4, on: [] };
+  const peers = new Map();
+  let actx = null, meter = 0;
+  const btns = new Set();
+
+  function attach(c) {
+    // c: { send(cmd, data), host: eleman (düğme buraya eklenir), seatEl(abs, me, n) → oyuncu kutusu, humans() → masadaki insan sayısı }
+    if (ctx && ctx.key === c.key) { ctx = Object.assign(ctx, c); paint(); return; }
+    detach();
+    ctx = c;
+    list = { me: -1, n: 4, on: [] };
+    if (c.host) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'chip vc-btn' + (c.cls ? ' ' + c.cls : '');
+      b.setAttribute('aria-pressed', 'false');
+      b.onclick = (e) => { e.stopPropagation(); toggle(); };
+      if (c.before && c.before.parentNode === c.host) c.host.insertBefore(b, c.before); else c.host.appendChild(b);
+      btns.add(b);
+    }
+    paint();
+  }
+  function detach() {
+    if (on && ctx) { try { ctx.send('voice', { on: false }); } catch {} }
+    stopLocal();
+    for (const b of btns) b.remove();
+    btns.clear();
+    ctx = null;
+  }
+  // masa yeniden çizilince düğme kaybolduysa yeniden ekle
+  function ensure(host, before, cls) {
+    if (!ctx || !host) return;
+    for (const b of btns) if (!b.isConnected) btns.delete(b);
+    if ([...btns].some((b) => host.contains(b))) return;
+    ctx.host = host; ctx.before = before; ctx.cls = cls;
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'chip vc-btn' + (cls ? ' ' + cls : '');
+    b.onclick = (e) => { e.stopPropagation(); toggle(); };
+    if (before && before.parentNode === host) host.insertBefore(b, before); else host.appendChild(b);
+    btns.add(b);
+    paint();
+  }
+  function others() { return list.on.filter((s) => s !== list.me); }
+  function paint() {
+    const n = others().length;
+    for (const b of btns) {
+      b.innerHTML = (on ? MIC : MIC_OFF) + (on && n ? `<i class="vc-n">${n + 1}</i>` : '');
+      b.classList.toggle('vc-on', on);
+      b.classList.toggle('vc-wait', starting);
+      b.setAttribute('aria-pressed', String(on));
+      b.setAttribute('aria-label', on ? 'Sesli sohbeti kapat' : 'Sesli sohbeti aç');
+      b.title = on ? (n ? `Sesli sohbet açık: ${n + 1} kişi` : 'Sesli sohbet açık, diğerleri bekleniyor') : 'Sesli sohbet';
+      b.hidden = !!(ctx && ctx.humans && ctx.humans() < 2 && !on);
+    }
+  }
+  async function toggle() {
+    if (!ctx || starting) return;
+    if (on) {
+      on = false;
+      stopLocal();
+      ctx.send('voice', { on: false });
+      paint();
+      H().toast('Sesli sohbet kapandı');
+      return;
+    }
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || !window.RTCPeerConnection) { H().toast('Bu cihazda sesli sohbet açılamıyor'); return; }
+    starting = true; paint();
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }, video: false });
+    } catch (e) {
+      starting = false; paint();
+      H().toast(e && e.name === 'NotAllowedError' ? 'Mikrofon izni verilmedi. Ayarlardan izin verebilirsin.' : 'Mikrofon açılamadı');
+      return;
+    }
+    on = true;   // sunucu duyurmadan önce açık say: ilk bağlantı mesajı kaçmasın
+    const r = await ctx.send('voice', { on: true });
+    starting = false;
+    if (!r || r.ok === false) { stopLocal(); paint(); H().toast((r && r.error) || 'Sesli sohbet açılamadı'); return; }
+    startMeter();
+    paint();
+    H().toast(others().length ? 'Sesli sohbet açık' : 'Sesli sohbet açık. Diğer oyuncular açınca birbirinizi duyacaksınız.');
+    sync();
+  }
+  function stopLocal() {
+    for (const [s] of peers) closePeer(s);
+    if (stream) { for (const t of stream.getTracks()) t.stop(); stream = null; }
+    on = false;
+    clearInterval(meter); meter = 0;
+    document.querySelectorAll('.vspeak').forEach((x) => x.classList.remove('vspeak'));
+  }
+  function onVoice(v) {
+    list = { me: v.me, n: v.n || 4, on: Array.isArray(v.on) ? v.on : [] };
+    // bağlantı yenilendi ama ben açıktım: sunucuya yeniden söyle
+    if (on && ctx && !list.on.includes(list.me)) ctx.send('voice', { on: true });
+    sync();
+    paint();
+  }
+  function sync() {
+    if (!on) return;
+    const want = new Set(others());
+    for (const [s] of peers) if (!want.has(s)) closePeer(s);
+    for (const s of want) if (!peers.has(s) && list.me < s) makePeer(s, true);
+  }
+  function makePeer(s, offer) {
+    const pc = new RTCPeerConnection({ iceServers: ICE });
+    const p = { pc, audio: null, pend: [], an: null, retry: 0 };
+    peers.set(s, p);
+    if (stream) for (const t of stream.getTracks()) pc.addTrack(t, stream);
+    pc.onicecandidate = (e) => { if (e.candidate && ctx) ctx.send('rtc', { to: s, data: { c: e.candidate.toJSON ? e.candidate.toJSON() : e.candidate } }); };
+    pc.ontrack = (e) => {
+      if (!p.audio) { p.audio = document.createElement('audio'); p.audio.autoplay = true; p.audio.setAttribute('playsinline', ''); p.audio.className = 'vc-audio'; document.body.appendChild(p.audio); }
+      p.audio.srcObject = e.streams[0] || new MediaStream([e.track]);
+      const pl = p.audio.play(); if (pl && pl.catch) pl.catch(() => {});
+      p.an = analyser(p.audio.srcObject);
+    };
+    pc.onconnectionstatechange = () => {
+      if (pc.connectionState === 'failed' && peers.get(s) === p) {
+        closePeer(s);
+        if (on && list.me < s && p.retry < 2) setTimeout(() => { if (on && !peers.has(s) && others().includes(s)) { makePeer(s, true).retry = p.retry + 1; } }, 1500);
+      }
+    };
+    if (offer) {
+      pc.createOffer({ offerToReceiveAudio: true }).then((o) => pc.setLocalDescription(o)).then(() => { if (ctx) ctx.send('rtc', { to: s, data: { sdp: pc.localDescription.toJSON ? pc.localDescription.toJSON() : pc.localDescription } }); }).catch((e) => console.error('ses', e));
+    }
+    return p;
+  }
+  function closePeer(s) {
+    const p = peers.get(s);
+    if (!p) return;
+    peers.delete(s);
+    try { p.pc.close(); } catch {}
+    if (p.audio) { p.audio.srcObject = null; p.audio.remove(); }
+  }
+  async function onRtc(m) {
+    if (!on || !m || !m.d) return;
+    const s = m.from;
+    let p = peers.get(s);
+    try {
+      if (m.d.sdp) {
+        if (m.d.sdp.type === 'offer') { if (p) closePeer(s); p = makePeer(s, false); }
+        if (!p) return;
+        await p.pc.setRemoteDescription(m.d.sdp);
+        if (m.d.sdp.type === 'offer') {
+          const a = await p.pc.createAnswer();
+          await p.pc.setLocalDescription(a);
+          ctx.send('rtc', { to: s, data: { sdp: p.pc.localDescription.toJSON ? p.pc.localDescription.toJSON() : p.pc.localDescription } });
+        }
+        for (const c of p.pend.splice(0)) await p.pc.addIceCandidate(c).catch(() => {});
+      } else if (m.d.c) {
+        if (!p) return;
+        if (p.pc.remoteDescription) await p.pc.addIceCandidate(m.d.c).catch(() => {});
+        else p.pend.push(m.d.c);
+      }
+    } catch (e) { console.error('ses', e); }
+  }
+  // konuşanın kutusu parlar
+  function analyser(st) {
+    try {
+      actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+      if (actx.state === 'suspended') actx.resume().catch(() => {});
+      const a = actx.createAnalyser(); a.fftSize = 512;
+      actx.createMediaStreamSource(st).connect(a);
+      return a;
+    } catch { return null; }
+  }
+  let mine = null;
+  function level(a) {
+    if (!a) return 0;
+    const d = new Uint8Array(a.fftSize); a.getByteTimeDomainData(d);
+    let sum = 0; for (const x of d) { const v = (x - 128) / 128; sum += v * v; }
+    return Math.sqrt(sum / d.length);
+  }
+  function startMeter() {
+    mine = stream ? analyser(stream) : null;
+    clearInterval(meter);
+    meter = setInterval(() => {
+      if (!on || !ctx || !ctx.seatEl) return;
+      const lv = new Map([[list.me, level(mine)]]);
+      for (const [s, p] of peers) lv.set(s, level(p.an));
+      for (const s of list.on) {
+        const el = ctx.seatEl(s, list.me, list.n);
+        if (el) el.classList.toggle('vspeak', (lv.get(s) || 0) > 0.035);
+      }
+    }, 160);
+  }
+  setInterval(() => { if (ctx) paint(); }, 2000);
+  window.AlazVoice = { attach, detach, ensure, onVoice, onRtc, isOn: () => on, peers: () => [...peers.keys()], list: () => list,
+    rel: (abs) => (list.me < 0 ? abs : (abs - list.me + list.n) % list.n) };
 })();

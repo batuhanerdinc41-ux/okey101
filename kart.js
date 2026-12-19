@@ -672,9 +672,15 @@
     net.chat = N().chat(root, net.conn);
     net.chat.el = root.lastElementChild;
     net.chat.el.classList.add('k-chat');
+    if (window.AlazVoice) {
+      window.AlazVoice.attach({ key: 'kart:' + code, send: (c, d) => net && net.conn.send(c, d), host: net.chat.el, before: net.chat.el.querySelector('.nc-btn'),
+        humans: () => (net && net.snap ? net.snap.seats.filter((x) => x && !x.bot).length : 1),
+        seatEl: (abs, me, n) => { const r = (abs - me + n) % n; return r === 0 ? document.querySelector('#ktMe .ktp-who') : document.querySelector('#ktP' + r + ' .ktp-who'); } });
+    }
   }
   function netDrop() {
     if (!net) return;
+    if (window.AlazVoice) window.AlazVoice.detach();
     if (net.chat) net.chat.remove();
     net.conn.close();
     net = null;
@@ -712,6 +718,9 @@
   const phaseOf = (status) => (status === 'playing' ? 'play' : status === 'roundEnd' ? 'roundEnd' : 'matchEnd');
   function fromSnap(snap) {
     const o = snap.options;
+    const keepCall = !!(G && G.online && G.callNext);
+    // sohbet ya da emoji yüzünden gelen yeni durumda, sıra bendeyken bastığım ALAZ! işareti kaybolmasın
+    if (keepCall && snap.st && snap.st.turn === 0 && snap.st.called) snap.st.called[0] = true;
     return {
       online: true, key: `kart:on:${snap.code}:${snap.match}`, stake: o.stake, table: o.table, rounds: snap.rounds, round: snap.round, bot: o.bot,
       names: snap.seats.map((x, i) => (i === 0 ? H.prof.name : x ? x.name : 'Bot')), pics: snap.seats.map((x) => (x ? x.pic : -1)),

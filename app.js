@@ -84,12 +84,14 @@
       es = new EventSource(`${API}events?code=${code}&token=${token}`);
       es.onmessage = (m) => update(JSON.parse(m.data));
       es.addEventListener('gone', roomGone);
+      es.addEventListener('voice', (m) => { try { if (window.AlazVoice) window.AlazVoice.onVoice(JSON.parse(m.data)); } catch (e) { console.error(e); } });
+      es.addEventListener('rtc', (m) => { try { if (window.AlazVoice) window.AlazVoice.onRtc(JSON.parse(m.data)); } catch (e) { console.error(e); } });
       es.onerror = () => { if (!closed) toast('Bağlantı koptu, yeniden bağlanılıyor…'); };
     };
     const wake = () => { if (!document.hidden && !closed) open(); };
     document.addEventListener('visibilitychange', wake);
     open();
-    return {
+    const me = {
       online: true,
       async send(cmd, data) {
         try {
@@ -99,8 +101,14 @@
           return j;
         } catch { return { ok: false, error: 'İnternet bağlantını kontrol et.' }; }
       },
-      close() { closed = true; document.removeEventListener('visibilitychange', wake); es.close(); },
+      close() { closed = true; document.removeEventListener('visibilitychange', wake); es.close(); if (window.AlazVoice) window.AlazVoice.detach(); },
     };
+    // sesli sohbet düğmesi oyun üst çubuğunda (masada en az iki insan oyuncu varken görünür)
+    const voice = () => window.AlazVoice && !closed && window.AlazVoice.attach({ key: 'okey:' + code, send: (c, d) => me.send(c, d), host: $('#game .hbtns'), before: $('#soundBtn2'),
+      humans: () => (snap ? snap.seats.filter((x) => x && !x.bot).length : 1),
+      seatEl: (abs) => (snap && abs === snap.me ? $('#roundInfo') : document.querySelector(`#game .player[data-seat="${abs}"]`)) });
+    if (window.AlazVoice) voice(); else setTimeout(voice, 0);
+    return me;
   }
 
   function localConn(name, saved, sel, extra) {
