@@ -104,9 +104,13 @@
       close() { closed = true; document.removeEventListener('visibilitychange', wake); es.close(); if (window.AlazVoice) window.AlazVoice.detach(); },
     };
     // sesli sohbet düğmesi oyun üst çubuğunda (masada en az iki insan oyuncu varken görünür)
-    const voice = () => window.AlazVoice && !closed && window.AlazVoice.attach({ key: 'okey:' + code, send: (c, d) => me.send(c, d), host: $('#game .hbtns'), before: $('#soundBtn2'),
-      humans: () => (snap ? snap.seats.filter((x) => x && !x.bot).length : 1),
-      seatEl: (abs) => (snap && abs === snap.me ? $('#roundInfo') : document.querySelector(`#game .player[data-seat="${abs}"]`)) });
+    const voice = () => {
+      if (!window.AlazVoice || closed) return;
+      window.AlazVoice.attach({ key: 'okey:' + code, send: (c, d) => me.send(c, d), host: $('#game .hbtns'), before: $('#soundBtn2'),
+        hide: () => !!(snap && (snap.solo || (snap.options && snap.options.voice === false))),
+        seatEl: (abs) => (snap && abs === snap.me ? $('#roundInfo') : document.querySelector(`#game .player[data-seat="${abs}"]`)) });
+      window.AlazVoice.ensure($('#lobby .lrow'), $('#lobbyLeave'), 'lobby-vc');
+    };
     if (window.AlazVoice) voice(); else setTimeout(voice, 0);
     return me;
   }
@@ -2291,7 +2295,7 @@
   $('#create').onclick = async () => {
     const sel = stakeSel();
     $('#create').disabled = true;
-    const r = await post('api/create', { ...myLook(), name: myName(), uid: prof && prof.uid, level: prof ? myLevel() : 1, pic: myPic(), options: { yardimli: homeMode(), bot: botLevel(), hazard: setupMode === 'hazard', stake: sel.amt, table: sel.t } });
+    const r = await post('api/create', { ...myLook(), name: myName(), uid: prof && prof.uid, level: prof ? myLevel() : 1, pic: myPic(), options: { yardimli: homeMode(), bot: botLevel(), hazard: setupMode === 'hazard', stake: sel.amt, table: sel.t, voice: !window.AlazNet || window.AlazNet.voicePref() } });
     $('#create').disabled = false;
     if (r.error) return toast(r.error);
     connect(r.code, r.token);

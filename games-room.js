@@ -202,6 +202,7 @@ class TavlaRoom extends GameRoom {
       len: T.LENGTHS.includes(Number(o.len)) ? Number(o.len) : 3,
       stake: st.id, entry: st.entry, minLevel: st.minLevel, tableName: st.name,
       turnTime: [30, 60, 90].includes(Number(o.turnTime)) ? Number(o.turnTime) : 60,
+      voice: o.voice === undefined ? true : !!o.voice,   // masa açılırken seçilir: sesli sohbet olsun mu
     };
   }
 
@@ -394,6 +395,7 @@ class KartRoom extends GameRoom {
       table: tier ? t : -1, stake: tier ? tier.entry : 0, tableName: tier ? tier.name : 'Serbest masa',
       bot: ['kolay', 'orta', 'zor'].includes(o.bot) ? o.bot : 'orta',
       turnTime: [20, 30, 45].includes(Number(o.turnTime)) ? Number(o.turnTime) : 30,
+      voice: o.voice === undefined ? true : !!o.voice,   // masa açılırken seçilir: sesli sohbet olsun mu
     };
   }
 

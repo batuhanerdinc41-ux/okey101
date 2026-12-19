@@ -674,7 +674,7 @@
     net.chat.el.classList.add('k-chat');
     if (window.AlazVoice) {
       window.AlazVoice.attach({ key: 'kart:' + code, send: (c, d) => net && net.conn.send(c, d), host: net.chat.el, before: net.chat.el.querySelector('.nc-btn'),
-        humans: () => (net && net.snap ? net.snap.seats.filter((x) => x && !x.bot).length : 1),
+        hide: () => !!(net && net.snap && net.snap.options && net.snap.options.voice === false),
         seatEl: (abs, me, n) => { const r = (abs - me + n) % n; return r === 0 ? document.querySelector('#ktMe .ktp-who') : document.querySelector('#ktP' + r + ' .ktp-who'); } });
     }
   }
@@ -740,7 +740,7 @@
       let box = root.querySelector('.k-lobby');
       if (!box) { root.querySelectorAll('.kt').forEach((x) => x.remove()); box = document.createElement('div'); box.className = 'k-lobby'; root.insertBefore(box, root.firstChild); }
       const o = snap.options;
-      N().lobby(box, snap, { title: 'Online Dört Renk', rows: [['Masa', o.tableName], ['Giriş', o.stake ? fmt(o.stake) + ' çip' : 'Çipsiz'], ['El', o.rounds + ' el']],
+      N().lobby(box, snap, { title: 'Online Dört Renk', rows: [['Masa', o.tableName], ['Giriş', o.stake ? fmt(o.stake) + ' çip' : 'Çipsiz'], ['El', o.rounds + ' el'], ['Sesli sohbet', o.voice === false ? 'Kapalı' : 'Açık']],
         botNote: 'Arkadaşların katılınca maçı başlat. Boş koltuklara bilgisayar oturur.', soloOk: true }, { start: () => netSend('start'), leave: netLeave });
       net.lastN = maxN;
       return;

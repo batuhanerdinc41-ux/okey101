@@ -20,7 +20,10 @@
   const session = (kind) => store.get('net.' + kind);
   const forget = (kind) => store.del('net.' + kind);
 
+  // masa açarken seçilen sesli sohbet tercihi (son seçim hatırlanır)
+  const voicePref = () => store.get('net.voice') !== 0;
   async function create(kind, options) {
+    options = Object.assign({}, options, { voice: voicePref() });
     const r = await H().post('api/create', Object.assign(look(), { game: kind, options }));
     if (r && r.code && r.token) store.set('net.' + kind, { code: r.code, token: r.token });
     return r || { error: 'Sunucuya ulaşılamadı.' };
@@ -117,9 +120,21 @@
   function setupBlock(kind) {
     if (!available()) return `<div class="net-entry off"><b>Arkadaşınla online</b><small>Online masalar internet sürümünde açılır.</small></div>`;
     return `<div class="net-entry"><b><i class="nl-dot"></i>Arkadaşınla online</b>
+      <div class="ne-voice" role="group" aria-label="Sesli sohbet"><span>Sesli sohbet</span><button type="button" data-voice="1" class="${voicePref() ? 'on' : ''}">Evet</button><button type="button" data-voice="0" class="${voicePref() ? '' : 'on'}">Hayır</button></div>
       <div class="ne-row"><button type="button" class="btn ne-create" data-net="create">Online masa kur</button>
       <form class="ne-join" data-net-form><input inputmode="numeric" maxlength="5" placeholder="Masa kodu" aria-label="Masa kodu"><button type="submit" class="btn">Katıl</button></form></div></div>`;
   }
+
+  // Evet / Hayır düğmeleri (Tavla ve Dört Renk masa seçimi, okey online bölümü)
+  document.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-voice]');
+    if (!b) return;
+    e.preventDefault(); e.stopPropagation();
+    store.set('net.voice', b.dataset.voice === '1' ? 1 : 0);
+    for (const x of document.querySelectorAll('[data-voice]')) x.classList.toggle('on', x.dataset.voice === b.dataset.voice);
+  }, true);
+
+  for (const x of document.querySelectorAll('[data-voice]')) x.classList.toggle('on', (x.dataset.voice === '1') === voicePref());
 
   /* ---------- sohbet ---------- */
   function chat(host, conn, names) {
@@ -168,7 +183,7 @@
     setTimeout(check, 800);
   }
 
-  window.AlazNet = { available, create, join, connect, session, forget, share, lobby, setupBlock, chat, takeInvite, EMOJI };
+  window.AlazNet = { available, create, join, connect, session, forget, share, lobby, setupBlock, chat, takeInvite, EMOJI, voicePref };
 })();
 
 /* ---------- sesli sohbet (okey, Tavla ve Dört Renk online masaları) ----------
@@ -202,6 +217,12 @@
       btns.add(b);
     }
     paint();
+    // ilk online masada bir kez: düğmenin yeri söylenir
+    setTimeout(() => {
+      if (!ctx || (ctx.hide && ctx.hide())) return;
+      try { if (localStorage.getItem('vc.tip')) return; localStorage.setItem('vc.tip', '1'); } catch { return; }
+      H().toast('Sesli sohbet için mikrofon düğmesine bas');
+    }, 2500);
   }
   function detach() {
     if (on && ctx) { try { ctx.send('voice', { on: false }); } catch {} }
@@ -233,7 +254,8 @@
       b.setAttribute('aria-pressed', String(on));
       b.setAttribute('aria-label', on ? 'Sesli sohbeti kapat' : 'Sesli sohbeti aç');
       b.title = on ? (n ? `Sesli sohbet açık: ${n + 1} kişi` : 'Sesli sohbet açık, diğerleri bekleniyor') : 'Sesli sohbet';
-      b.hidden = !!(ctx && ctx.humans && ctx.humans() < 2 && !on);
+      // yalnız bilgisayara karşı açılan masada gizli; arkadaş masasında hep görünür (arkadaşlar gelmeden de açılabilir)
+      b.hidden = !!(ctx && ctx.hide && ctx.hide() && !on);
     }
   }
   async function toggle() {

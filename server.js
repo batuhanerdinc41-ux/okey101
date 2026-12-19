@@ -65,6 +65,7 @@ function voiceOff(room, seat) {
 }
 function voiceCmd(room, seat, body) {
   const v = voiceSet(room);
+  if (room.options && room.options.voice === false) return { ok: false, error: 'Bu masada sesli sohbet kapalı.' };
   if (body.cmd === 'voice') {
     const on = !!body.on;
     if (on && !v.has(seat)) { if (v.size >= 4) return { ok: false, error: 'Sesli sohbette en çok 4 kişi olabilir.' }; v.add(seat); voiceSend(room); }

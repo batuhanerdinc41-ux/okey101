@@ -808,7 +808,7 @@
     if (window.AlazVoice) {
       const wrap = el().querySelector('.net-chat');
       window.AlazVoice.attach({ key: 'tavla:' + code, send: (c, d) => net && net.conn.send(c, d), host: wrap, before: wrap && wrap.querySelector('.nc-btn'),
-        humans: () => (net && net.snap ? net.snap.seats.filter((x) => x && !x.bot).length : 1),
+        hide: () => !!(net && net.snap && net.snap.options && net.snap.options.voice === false),
         seatEl: (abs, me, n) => el().querySelector(((abs - me + n) % n) === 0 ? '.tv-pl.me' : '.tv-pl.foe') });
     }
   }
@@ -867,7 +867,7 @@
       el().querySelector('.tv-over').hidden = true;
       box.hidden = false;
       const t = T.STAKES.find((x) => x.id === snap.options.stake) || T.STAKES[0];
-      N().lobby(box, snap, { title: 'Online Tavla', rows: [['Masa', t.name], ['Giriş', t.entry ? fmt(t.entry) + ' çip' : 'Çipsiz'], ['Maç', snap.options.len > 1 ? snap.options.len + ' sayı' : 'Tek el']],
+      N().lobby(box, snap, { title: 'Online Tavla', rows: [['Masa', t.name], ['Giriş', t.entry ? fmt(t.entry) + ' çip' : 'Çipsiz'], ['Maç', snap.options.len > 1 ? snap.options.len + ' sayı' : 'Tek el'], ['Sesli sohbet', snap.options.voice === false ? 'Kapalı' : 'Açık']],
         botNote: 'Arkadaşın katılınca maçı başlat. İstersen bilgisayarla da başlatabilirsin.', soloOk: true }, { start: () => net.conn.send('start'), leave: netLeave });
       net.lastN = maxN;
       return;
