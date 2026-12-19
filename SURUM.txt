@@ -1,0 +1,1 @@
+surum_kodu=57 surum_adi=1.0.0 commit=b91d54649522f5852db8afc1395a194db3ebbbb0
