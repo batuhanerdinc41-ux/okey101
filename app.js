@@ -1517,6 +1517,53 @@
   });
   document.addEventListener('click', () => { if (!$('#gamePop').hidden) gameMenu(false); });
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('#gamePop').hidden) gameMenu(false); });
+  // Diğer oyunlar (Dört Renk, Tavla) için okeydeki oyun menüsünün aynısı: ses, müzik, düşük grafik, masa rengi,
+  // kurallar, sonuçlar, ara ver, masadan kalk. host içine, menü düğmesinin altına açılır.
+  function extMenu(btn, o = {}) {
+    const host = o.host || (btn && btn.parentNode);
+    if (!host) return;
+    const old = host.querySelector(':scope > .xpop');
+    if (old) { closeExtMenu(); return; }
+    closeExtMenu();
+    const pop = document.createElement('div');
+    pop.className = 'xpop' + (o.align === 'right' ? ' right' : '');
+    pop.setAttribute('role', 'menu');
+    pop.setAttribute('aria-label', 'Oyun menüsü');
+    pop.innerHTML = `<div class="gp-title">${esc(o.title || '')}${o.sub ? ` <small>${esc(o.sub)}</small>` : ''}</div>
+      <div class="setrow"><span>Oyun sesleri</span><button type="button" class="chip sndbtn" data-x="snd"></button></div>
+      <div class="setrow"><span>Müzik</span><button type="button" class="chip musbtn" data-x="mus"></button></div>
+      <div class="setrow"><span>Düşük grafik</span><button type="button" class="chip gfxbtn" data-x="gfx"></button></div>
+      <div class="setrow felt"><span>Masa rengi</span><div class="feltpick">${FELTS.map(([id, name]) => `<button type="button" class="feltsw fs-${id}" data-felt="${id}" aria-label="${name}" title="${name}"></button>`).join('')}</div></div>
+      ${o.rules ? '<button type="button" class="setline" data-xg="rules">Kurallar</button>' : ''}
+      ${o.results ? '<button type="button" class="setline" data-xg="results">Sonuçlar</button>' : ''}
+      ${o.pause ? '<button type="button" class="setline" data-xg="pause">Ara ver</button>' : ''}
+      ${o.leave ? '<button type="button" class="setout" data-xg="leave">Masadan kalk</button>' : ''}`;
+    host.appendChild(pop);
+    if (btn) { btn.classList.add('xon'); btn.setAttribute('aria-expanded', 'true'); extMenu.btn = btn; }
+    paintSound(); syncMusic(); paintGfx(); paintFelt();
+    pop.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const f = e.target.closest('.feltsw[data-felt]');
+      if (f) { store.set('okey.felt', f.dataset.felt); paintFelt(); if (o.onFelt) o.onFelt(); return; }
+      const x = e.target.closest('[data-x]');
+      const row = e.target.closest('.setrow');
+      const which = x ? x.dataset.x : row && !row.classList.contains('felt') ? (row.querySelector('[data-x]') || {}).dataset.x : null;
+      if (which === 'snd') return toggleSound();
+      if (which === 'mus') return toggleMusic();
+      if (which === 'gfx') { toggleGfx(); if (o.onGfx) o.onGfx(); return; }
+      const it = e.target.closest('[data-xg]');
+      if (!it) return;
+      closeExtMenu();
+      const fn = o[it.dataset.xg];
+      if (typeof fn === 'function') fn();
+    });
+  }
+  function closeExtMenu() {
+    document.querySelectorAll('.xpop').forEach((x) => x.remove());
+    if (extMenu.btn) { extMenu.btn.classList.remove('xon'); extMenu.btn.setAttribute('aria-expanded', 'false'); extMenu.btn = null; }
+  }
+  document.addEventListener('click', (e) => { if (document.querySelector('.xpop') && !e.target.closest('.xpop') && !(extMenu.btn && extMenu.btn.contains(e.target))) closeExtMenu(); }, true);
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeExtMenu(); });
   function showScores() {
     const n = (i) => esc(snap.seats[i] ? snap.seats[i].name : '—');
     const me = snap.game ? snap.game.me : snap.me;
@@ -3572,7 +3619,8 @@
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(scheduleFit);
   // Diğer oyunlar (Dört Renk) aynı hesabı, çip ekonomisini, pencereleri ve sesleri kullanır
   window.AlazHost = { get prof() { return prof; }, P, fmt, esc, avatar, namePic, myPic, myName, save: saveProfile, toast, sheet, closeSheet,
-    tone, turnSound, drawSound, sparkleSound, buzz, unlockAudio, sync: () => scheduleSync(300), menu: () => show('menu') };
+    tone, turnSound, drawSound, sparkleSound, buzz, unlockAudio, sync: () => scheduleSync(300), menu: () => show('menu'),
+    gameMenu: extMenu, closeGameMenu: closeExtMenu, tickSound: (hard) => tickSound(hard), lowGfx: () => lowGfx };
   prof = P.normalize(store.get('okey.profile'));
   $('#online').hidden = OFFLINE;
   $('#offlineNote').hidden = !OFFLINE;

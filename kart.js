@@ -26,6 +26,8 @@
   let net = null;        // online masa (sunucuya bağlı)
   const N = () => window.AlazNet;
   let busy = 0, botTimer = 0, tickTimer = 0, turnEnds = 0, fxEv = null, pickFor = null, lastSeq = -1, ended = false;
+  let clockTimer = 0, lastDir = 0;
+  const clock = { seat: -1, seq: -1, start: 0 };
 
   /* ---------- kart çizimi ---------- */
   const GEM = '<svg class="gem" viewBox="0 0 60 60" aria-hidden="true"><path class="f0" d="M30 2 52 16v28L30 58 8 44V16z"/><path class="f1" d="M30 2 52 16 30 24 8 16z"/>'
@@ -47,6 +49,21 @@
     return `<div class="kc ${kind} ${typeof c.v === 'number' ? 'num' : 'act'} ${extra}" data-id="${c.id}" ${attrs} aria-label="${esc(name)}">`
       + `<i class="kc-c tl">${f.corner}</i><span class="kc-mid">${f.center}</span><i class="kc-c br">${f.corner}</i></div>`;
   }
+  // Masanın ortasında yatan yön halkası: üç kavisli ok, oklar sıranın gittiği yönü gösterir.
+  // Çizim saat yönünün tersine (yön +1: ben → sağ → üst → sol). Ters yönde halka aynalanır.
+  const DIR_SVG = (() => {
+    let o = '<svg viewBox="-60 -60 120 120"><defs><linearGradient id="ktArr" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff6d0"/><stop offset=".5" style="stop-color: rgb(var(--cur))"/><stop offset="1" stop-color="#7a5212"/></linearGradient></defs>';
+    o += '<circle r="47" class="dtrack"/>';
+    for (let k = 0; k < 3; k++) {
+      const a0 = (k * 120 + 12) * Math.PI / 180, a1 = (k * 120 + 92) * Math.PI / 180;
+      const p = (a, r) => [(Math.cos(a) * r).toFixed(2), (-Math.sin(a) * r).toFixed(2)];
+      const [x0, y0] = p(a0, 47), [x1, y1] = p(a1, 47);
+      o += `<path class="darc" d="M${x0} ${y0} A47 47 0 0 0 ${x1} ${y1}"/>`;
+      const ah = (k * 120 + 104) * Math.PI / 180, [hx, hy] = p(ah, 47), [bx1, by1] = p(a1 - 0.02, 55), [bx2, by2] = p(a1 - 0.02, 39);
+      o += `<path class="dhead" d="M${hx} ${hy} L${bx1} ${by1} L${bx2} ${by2} Z"/>`;
+    }
+    return o + '</svg>';
+  })();
   const backHtml = (extra = '') => `<div class="kc back ${extra}"><span class="kb-in"><span class="kb-mark">ALAZ</span></span></div>`;
 
   /* ---------- sesler ---------- */
@@ -90,6 +107,8 @@
   function close() {
     netDrop();
     stopTimers();
+    clearInterval(clockTimer); clockTimer = 0;
+    if (H.closeGameMenu) H.closeGameMenu();
     G = null;
     root.hidden = true;
     root.innerHTML = '';
@@ -164,21 +183,24 @@
   function showTable(deal) {
     ended = false; lastSeq = -1;
     root.innerHTML = `<div class="kt">
-      <div class="kt-felt" aria-hidden="true"><i class="ring"></i></div>
+      <div class="kt-room" aria-hidden="true"></div>
+      <div class="kt-table" aria-hidden="true"><div class="kt-rim"><div class="kt-felt"><i class="ring"></i><span class="kt-logo">ALAZ</span></div></div></div>
+      <div class="kt-dirwrap" aria-hidden="true"><div class="kt-dir" id="ktDir">${DIR_SVG}</div></div>
       <div class="kt-bar">
-        <button type="button" class="chip kt-leave" aria-label="Masadan kalk"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 4h4v16h-4M10 8l-4 4 4 4M6 12h10"/></svg></button>
+        <button type="button" class="chip kt-menu" aria-label="Menü" aria-haspopup="true" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
         <span class="kt-name">Dört Renk</span>
         <span class="kt-round" id="ktRound"></span>
         <span class="kt-stake" id="ktStake"></span>
+        <span class="kt-way" id="ktWay"></span>
         <button type="button" class="chip kt-score" aria-label="Skor tablosu"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4h8v5a4 4 0 0 1-8 0z"/><path d="M8 6H5a3 3 0 0 0 3 4.2M16 6h3a3 3 0 0 1-3 4.2M12 13v4M10 17h4M8.5 20h7"/></svg></button>
       </div>
       ${[1, 2, 3].map((r) => `<div class="kt-p p-${POS[r]}" id="ktP${r}"></div>`).join('')}
       <div class="kt-center">
-        <div class="kt-dir" id="ktDir" aria-hidden="true"><svg viewBox="0 0 100 100"><path d="M50 6a44 44 0 0 1 44 44"/><path d="M88 41l6 9 6-9"/><path d="M50 94A44 44 0 0 1 6 50"/><path d="M12 59l-6-9-6 9"/></svg></div>
-        <button type="button" class="kt-deck" id="ktDeck" aria-label="Kart çek">${backHtml('d3')}${backHtml('d2')}${backHtml('d1')}<span class="kt-dcount" id="ktDcount"></span></button>
+        <button type="button" class="kt-deck" id="ktDeck" aria-label="Kart çek">${backHtml('d4')}${backHtml('d3')}${backHtml('d2')}${backHtml('d1')}<span class="kt-dcount" id="ktDcount"></span></button>
         <div class="kt-pile" id="ktPile"></div>
         <div class="kt-color" id="ktColor"></div>
       </div>
+      <div class="kt-flip" id="ktFlip" aria-hidden="true"></div>
       <div class="kt-me" id="ktMe"></div>
       <div class="kt-hand" id="ktHand"></div>
       <div class="kt-acts">
@@ -189,7 +211,10 @@
       <div class="kt-pick" id="ktPick" hidden></div>
       <div class="kt-end" id="ktEnd" hidden></div>
     </div>`;
-    $('.kt-leave', root).onclick = leaveAsk;
+    lastDir = 0;
+    clearInterval(clockTimer);
+    clockTimer = setInterval(paintClock, 200);
+    $('.kt-menu', root).onclick = (e) => { e.stopPropagation(); openMenu(e.currentTarget); };
     $('.kt-score', root).onclick = scoreSheet;
     $('#ktDeck').onclick = myDraw;
     $('#ktPass').onclick = myPass;
@@ -210,10 +235,90 @@
     const shown = Math.min(n, 9);
     const backs = Array.from({ length: shown }, (_, i) => `<i style="--i:${i - (shown - 1) / 2}"></i>`).join('');
     const off = G.online && G.away && G.away[seat];
-    return `<div class="ktp-who ${turn ? 'turn' : ''}${off ? ' off' : ''}">${H.avatar(G.names[seat], seat, picOf(seat))}<span><b>${esc(G.names[seat])}</b><small>${off ? 'Bağlantı yok' : fmt(G.totals[seat]) + ' puan'}</small></span></div>`
+    const next = st.winner < 0 && G.phase === 'play' && nextOf(st) === seat;
+    return `<div class="ktp-who ${turn ? 'turn' : ''}${off ? ' off' : ''}">${clockHtml(seat, H.avatar(G.names[seat], seat, picOf(seat)))}<span><b>${esc(G.names[seat])}</b><small>${off ? 'Bağlantı yok' : fmt(G.totals[seat]) + ' puan'}</small></span>${next ? '<em class="ktp-next">Sıradaki</em>' : ''}</div>`
       + `<div class="ktp-fan ${POS[r]}">${backs}<em class="${n === 1 ? 'one' : ''}">${n}</em></div>`
       + (st.called[seat] && n <= 2 ? '<span class="ktp-alaz">ALAZ!</span>' : '');
   }
+
+  // sıradaki oyuncu (Pas ve +2 hesaba katılmaz, sadece yön)
+  const nextOf = (st) => (((st.turn + st.dir) % st.n) + st.n) % st.n;
+  // avatarın çevresinde süre halkası: sıra kimdeyse onun halkası azalır
+  function clockHtml(seat, av) {
+    return `<span class="kclock" data-seat="${seat}"><svg viewBox="0 0 44 44" aria-hidden="true"><circle class="ktr" cx="22" cy="22" r="20"/><circle class="ktf" cx="22" cy="22" r="20" pathLength="100"/></svg>${av}<b class="ksec"></b></span>`;
+  }
+  function clockState() {
+    if (!G || !G.st || G.phase !== 'play' || G.st.winner >= 0) return null;
+    const st = G.st, seat = st.turn, full = ((net || G.online) && G.turnTime ? G.turnTime : TURN_SEC) * 1000;
+    let end;
+    if (net) end = net.deadline || 0;
+    else if (seat === 0) end = turnEnds;
+    else {
+      if (clock.seat !== seat || clock.seq !== st.seq) { clock.seat = seat; clock.seq = st.seq; clock.start = Date.now(); }
+      end = clock.start + full;
+    }
+    if (!end) return { seat, p: 1, sec: 0 };
+    const left = Math.max(0, end - Date.now());
+    return { seat, p: Math.min(1, left / full), sec: Math.ceil(left / 1000) };
+  }
+  function paintClock() {
+    if (!G || root.hidden || !root.querySelector('.kt')) return;
+    const c = clockState();
+    root.querySelectorAll('.kclock').forEach((k) => {
+      const on = !!c && Number(k.dataset.seat) === c.seat;
+      k.classList.toggle('on', on);
+      if (!on) return;
+      k.style.setProperty('--p', c.p.toFixed(3));
+      k.classList.toggle('mid', c.p <= 0.5 && c.p > 0.25);
+      k.classList.toggle('low', c.p <= 0.25);
+      const f = k.querySelector('.ktf'), off = (100 - c.p * 100).toFixed(1);
+      if (f && f.style.strokeDashoffset !== off) f.style.strokeDashoffset = off;
+      const b = k.querySelector('.ksec'), t = c.sec ? String(c.sec) : '';
+      if (b.textContent !== t) b.textContent = t;
+    });
+  }
+  function openMenu(btn) {
+    if (!H.gameMenu) return leaveAsk();
+    const sub = net ? `Online · Masa ${net.code}` : (G && G.stake ? `${fmt(G.stake)} çiplik masa` : 'Serbest masa');
+    H.gameMenu(btn, { host: btn.parentNode, title: 'Dört Renk', sub, rules: rulesSheet, results: () => { if (G) scoreSheet(); },
+      pause: net ? null : pauseGame, leave: () => { if (G) leaveAsk(); } });
+  }
+  function rulesSheet() {
+    H.sheet(`<h3>Dört Renk kuralları</h3><ul class="krules sheet">
+      <li>Sıra sana gelince yerdeki karta <b>aynı renk</b> ya da <b>aynı sayı/simge</b> ile kart at.</li>
+      <li>Uyan kartın yoksa desteden bir kart çek; çektiğin kart uyuyorsa atabilir ya da geçebilirsin.</li>
+      <li><b>Pas</b> sıradakini atlar. <b>Dön</b> oyunun yönünü çevirir: masanın ortasındaki oklar o yöne döner.</li>
+      <li><b>+2</b> sıradakine iki kart çektirir. <b>Joker</b> ile rengi sen seçersin, <b>Joker +4</b> dört kart çektirir.</li>
+      <li>Tek kartın kalacaksa <b>ALAZ!</b> düğmesine bas; unutursan 2 kart ceza çekersin.</li>
+      <li>Her oyuncunun sıra süresi ${TURN_SEC} saniyedir, süre avatarın çevresindeki halkada görünür. Süre biterse kart çekilir ya da sıra geçer.</li>
+      <li>Eli bitiren 0 yazar, diğerleri elinde kalan kartların puanını yazar. Maç sonunda en az puan kazanır.</li></ul>`, [['Tamam', 'gold', null]], 'ksheet');
+  }
+  function pauseGame() {
+    // maç kayıtlı: Dört Renk kartına basınca kaldığın yerden devam eder
+    persist();
+    stopTimers();
+    clearInterval(clockTimer); clockTimer = 0;
+    G = null;
+    root.hidden = true;
+    root.innerHTML = '';
+    H.menu();
+    paintMenuCard();
+    H.toast('Maç kaydedildi. Dört Renk kartından devam edebilirsin.');
+  }
+  // Dön kartı atılınca: oklar parlar, yavaşlar ve yeni yöne döner; ortada yön simgesi büyür
+  function flipFx(dir) {
+    const t = root.querySelector('.kt');
+    if (!t) return;
+    t.classList.remove('flipping'); void t.offsetWidth; t.classList.add('flipping');
+    setTimeout(() => { if (t) t.classList.remove('flipping'); }, 1100);
+    const f = $('#ktFlip');
+    if (f) {
+      f.innerHTML = `<span class="kf-ic ${dir < 0 ? 'cw' : 'ccw'}"><svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.34-5.66"/><path d="M20.2 3.6v4.9h-4.9"/></svg></span><b>Yön değişti</b><small>${dir < 0 ? 'Saat yönü' : 'Saat yönü tersi'}</small>`;
+      f.classList.remove('show'); void f.offsetWidth; f.classList.add('show');
+    }
+    H.tone(520, 0, 0.12, 0.05, 'sawtooth', 900); H.tone(900, 0.1, 0.16, 0.04, 'triangle', 420);
+  }
+  function wayText(dir) { return dir < 0 ? '↻ Saat yönü' : '↺ Saat yönü tersi'; }
 
   function render() {
     if (!G || root.hidden) return;
@@ -231,6 +336,10 @@
     const t = root.querySelector('.kt');
     t.style.setProperty('--cur', RGB[st.color] || '227,178,90');
     t.classList.toggle('rev', st.dir < 0);
+    if (lastDir && lastDir !== st.dir) flipFx(st.dir);
+    lastDir = st.dir;
+    const way = $('#ktWay');
+    if (way) way.textContent = wayText(st.dir);
     t.classList.toggle('myturn', myTurn);
     $('#ktDcount').textContent = st.deck.length;
     const pile = st.pile.slice(-3);
@@ -257,8 +366,8 @@
       return cardHtml(c, cls, `style="left:${(startX + i * gap).toFixed(1)}px;--rot:${(mid * Math.min(2.2, 18 / n)).toFixed(2)}deg;--dy:${(Math.abs(mid) * Math.abs(mid) * Math.min(1.1, 9 / n)).toFixed(1)}px;z-index:${i + 1}"`);
     }).join('');
     const keepMe = $('#ktMe').querySelectorAll('.kt-bubble');
-    $('#ktMe').innerHTML = `<div class="ktp-who ${myTurn ? 'turn' : ''}">${H.avatar(G.names[0], 0, H.myPic())}<span><b>${esc(G.names[0])}</b><small>${fmt(G.totals[0])} puan</small></span></div>`
-      + `<div class="kt-timer" id="ktTimer" ${myTurn ? '' : 'hidden'}><i></i><b id="ktSec"></b></div>`;
+    const meNext = st.winner < 0 && G.phase === 'play' && nextOf(st) === 0;
+    $('#ktMe').innerHTML = `<div class="ktp-who ${myTurn ? 'turn' : ''}">${clockHtml(0, H.avatar(G.names[0], 0, H.myPic()))}<span><b>${esc(G.names[0])}</b><small>${myTurn ? 'Sıra sende' : fmt(G.totals[0]) + ' puan'}</small></span>${meNext ? '<em class="ktp-next">Sıradaki</em>' : ''}</div>`;
     keepMe.forEach((b) => $('#ktMe').appendChild(b));
     $('#ktDeck').disabled = !myTurn || st.drawn !== null;
     $('#ktDeck').classList.toggle('hint', myTurn && st.drawn === null && !can.size);
@@ -269,6 +378,7 @@
     $('#ktAlaz').classList.toggle('said', !!st.called[me] && n <= 2);
     if (ev) { lastSeq = st.seq; }
     if (st.last && st.last.t === 'play' && st.last.skipped >= 0 && fxEv !== st.seq) { fxEv = st.seq; bump(st.last); }
+    paintClock();
   }
   const RANK = { y: 0, z: 1, s: 2, k: 3 };
   const vOrd = (v) => (typeof v === 'number' ? v : v === 'pas' ? 10 : v === 'don' ? 11 : v === 'c2' ? 12 : v === 'j' ? 13 : 14);
@@ -327,9 +437,9 @@
   function tick() {
     const left = Math.max(0, turnEnds - Date.now()), sec = Math.ceil(left / 1000);
     const full = (net && G.turnTime ? G.turnTime : TURN_SEC) * 1000;
-    const tm = $('#ktTimer');
-    if (tm) { tm.style.setProperty('--p', Math.min(1, left / full).toFixed(3)); $('#ktSec').textContent = sec; tm.classList.toggle('low', sec <= 8); }
-    if (sec <= 5 && sec > 0 && tick.last !== sec) { tick.last = sec; H.tone(sec <= 3 ? 1180 : 880, 0, 0.06, 0.04, 'square'); }
+    void full;
+    paintClock();
+    if (sec <= 5 && sec > 0 && tick.last !== sec) { tick.last = sec; if (H.tickSound) H.tickSound(sec <= 3); else H.tone(sec <= 3 ? 1180 : 880, 0, 0.06, 0.04, 'square'); if (sec <= 3) H.buzz(20); }
     if (left > 0 || net) return;   // online masada süreyi sunucu tutar
     // süre doldu: kart çekilir ya da sıra geçer
     stopTimers();
@@ -352,7 +462,7 @@
     if (c.v === 'j' || c.v === 'j4') ticker(`${who(ev.seat)} ${K.COLOR_NAME[ev.color]} seçti${c.v === 'j4' ? `, ${who(ev.target)} 4 kart çekti` : ''}.`);
     else if (c.v === 'c2') ticker(`${who(ev.target)} 2 kart çekti.`);
     else if (c.v === 'pas') ticker(`${who(ev.skipped)} pas geçti.`);
-    else if (c.v === 'don') ticker('Yön değişti!');
+    else if (c.v === 'don') ticker(`${who(ev.seat)} yönü çevirdi: ${G.st.dir < 0 ? 'artık saat yönünde' : 'artık saat yönünün tersine'}.`);
   }
 
   /* ---------- benim hamlelerim ---------- */

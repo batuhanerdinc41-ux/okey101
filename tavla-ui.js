@@ -16,6 +16,11 @@
   const fmt = (n) => String(Math.round(n || 0)).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const calm = () => !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
+  // sıra süresi: bilgisayara karşı oyunda da her sıra 60 sn; süre avatarın çevresindeki halkada görünür
+  const TURN_SEC = 60;
+  let turnId = 0, clockTimer = 0, outFor = '';
+  const tclock = { key: '', start: 0 };
+  const bumpTurn = () => { turnId++; };
 
   /* ---------- tahta ölçüleri (viewBox 1000 × 640) ---------- */
   const VB = { w: 1000, h: 640 };
@@ -45,7 +50,9 @@
   const DEFS = `<defs>
     <linearGradient id="tvWood" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#5a2f14"/><stop offset=".35" stop-color="#3a1c0a"/><stop offset=".7" stop-color="#4c2610"/><stop offset="1" stop-color="#2a1206"/></linearGradient>
     <pattern id="tvGrain" width="220" height="16" patternUnits="userSpaceOnUse"><path d="M0 4C40 1 80 7 120 4S190 2 220 5" stroke="rgba(255,200,140,.07)" stroke-width="2" fill="none"/><path d="M0 12C50 9 100 15 150 11S200 10 220 13" stroke="rgba(0,0,0,.18)" stroke-width="1.6" fill="none"/></pattern>
-    <radialGradient id="tvFelt" cx=".5" cy=".5" r=".75"><stop offset="0" stop-color="#16382c"/><stop offset=".7" stop-color="#0b2219"/><stop offset="1" stop-color="#05110c"/></radialGradient>
+    <radialGradient id="tvFelt" cx=".5" cy=".45" r=".8"><stop offset="0" style="stop-color: var(--felt-hi, #16382c)"/><stop offset=".65" style="stop-color: var(--felt, #0b2219)"/><stop offset="1" style="stop-color: var(--felt-edge, #05110c)"/></radialGradient>
+    <linearGradient id="tvSideW" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3a1a08"/><stop offset="1" stop-color="#150702"/></linearGradient>
+    <radialGradient id="tvLamp" cx=".5" cy=".42" r=".62"><stop offset="0" stop-color="#fff2d0" stop-opacity=".13"/><stop offset="1" stop-color="#000" stop-opacity="0"/></radialGradient>
     <pattern id="tvWeave" width="6" height="6" patternUnits="userSpaceOnUse"><path d="M0 0L6 6M6 0L0 6" stroke="rgba(255,255,255,.025)" stroke-width="1"/></pattern>
     <linearGradient id="tvGold" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff2b8"/><stop offset=".45" stop-color="#f0c45a"/><stop offset="1" stop-color="#a8721a"/></linearGradient>
     <linearGradient id="tvGoldH" x1="0" x2="1"><stop offset="0" stop-color="#8a5a08"/><stop offset=".25" stop-color="#e6ad2e"/><stop offset=".5" stop-color="#fff3bf"/><stop offset=".75" stop-color="#d99a22"/><stop offset="1" stop-color="#6e4604"/></linearGradient>
@@ -64,7 +71,8 @@
   function checker(p, x, y, extra = '') {
     const ring = p === 0 ? '#b79a62' : '#c9a24a';
     const inner = p === 0 ? 'rgba(160,130,80,.55)' : 'rgba(230,190,100,.35)';
-    return `<g class="ck p${p}" ${extra}><g transform="translate(${x.toFixed(1)} ${y.toFixed(1)})"><circle r="${R}" fill="url(#tv${p ? 'B' : 'W'})" stroke="${ring}" stroke-width="2.4" filter="url(#tvSh)"/>
+    const side = p === 0 ? '#8f7646' : '#000';
+    return `<g class="ck p${p}" ${extra}><g transform="translate(${x.toFixed(1)} ${y.toFixed(1)})"><circle class="cside" cy="4" r="${R}" fill="${side}" filter="url(#tvSh)"/><circle r="${R}" fill="url(#tv${p ? 'B' : 'W'})" stroke="${ring}" stroke-width="2.4"/>
       <circle r="${R - 7}" fill="none" stroke="${inner}" stroke-width="1.6"/><circle r="${R - 13}" fill="none" stroke="${inner}" stroke-width="1"/>
       <path d="M-4 -${R - 17}l4 -4 4 4 -4 4z" fill="${p ? '#e8c060' : '#b08a48'}" opacity=".8" transform="translate(0 ${R - 17})"/></g></g>`;
   }
@@ -88,14 +96,16 @@
 
   function boardSvg() {
     const s = st.s;
-    let o = `<svg class="tv-board" viewBox="0 0 ${VB.w} ${VB.h}" preserveAspectRatio="xMidYMid meet" aria-label="Tavla tahtası">${DEFS}`;
-    // çerçeve
+    let o = `<svg class="tv-board" viewBox="0 0 ${VB.w} ${VB.h + 16}" preserveAspectRatio="xMidYMid meet" aria-label="Tavla tahtası">${DEFS}`;
+    // tahtanın kalınlığı (yan yüz) ve çerçeve
+    o += `<rect x="4" y="16" width="992" height="638" rx="30" fill="url(#tvSideW)"/><rect x="4" y="16" width="992" height="638" rx="30" fill="none" stroke="rgba(255,200,140,.12)" stroke-width="1.5"/>`;
     o += `<rect x="2" y="2" width="996" height="636" rx="30" fill="url(#tvWood)"/><rect x="2" y="2" width="996" height="636" rx="30" fill="url(#tvGrain)"/>
       <rect x="9" y="9" width="982" height="622" rx="25" fill="none" stroke="url(#tvGoldH)" stroke-width="3"/>
       <rect x="40" y="36" width="390" height="568" rx="8" fill="url(#tvFelt)"/><rect x="484" y="36" width="390" height="568" rx="8" fill="url(#tvFelt)"/>
       <rect x="40" y="36" width="390" height="568" rx="8" fill="url(#tvWeave)"/><rect x="484" y="36" width="390" height="568" rx="8" fill="url(#tvWeave)"/>
       <rect x="40" y="36" width="390" height="568" rx="8" fill="none" stroke="#c99a3a" stroke-opacity=".55" stroke-width="2"/><rect x="484" y="36" width="390" height="568" rx="8" fill="none" stroke="#c99a3a" stroke-opacity=".55" stroke-width="2"/>
-      <rect x="890" y="36" width="72" height="568" rx="10" fill="#120804" stroke="url(#tvGoldH)" stroke-width="2"/><rect x="896" y="316" width="60" height="8" rx="3" fill="url(#tvGoldH)" opacity=".7"/>`;
+      <rect x="890" y="36" width="72" height="568" rx="10" fill="#120804" stroke="url(#tvGoldH)" stroke-width="2"/><rect x="896" y="316" width="60" height="8" rx="3" fill="url(#tvGoldH)" opacity=".7"/>
+      <rect x="40" y="36" width="834" height="568" fill="url(#tvLamp)" pointer-events="none"/>`;
     // orta çubuk ve amblem
     o += `<g class="tv-emb" transform="translate(${BARX} 320)"><circle r="31" fill="#1a0c04" stroke="url(#tvGoldH)" stroke-width="2.5"/><circle r="25" fill="none" stroke="#c99a3a" stroke-opacity=".5"/>
       <text y="5" text-anchor="middle" font-family="Sora, sans-serif" font-weight="700" font-size="15" letter-spacing="1" fill="url(#tvGold)">ALAZ</text></g>`;
@@ -235,6 +245,8 @@
   }
   function close() {
     netDrop();
+    clearInterval(clockTimer); clockTimer = 0;
+    if (H().closeGameMenu) H().closeGameMenu();
     if (el()) el().hidden = true;
     st = null; sel = null;
     H().show('menu');
@@ -303,6 +315,7 @@
     st.phase = 'roll'; st.dice = []; st.used = []; paint();
   }
   function showPlay() {
+    startClock();
     el().querySelector('.tv-setup').hidden = true;
     el().querySelector('.tv-over').hidden = true;
     el().querySelector('.tv-play').hidden = false;
@@ -320,8 +333,8 @@
     el().querySelector('.tv-pl.me').className = `tv-pl me${st.turn === 0 && st.phase !== 'start' ? ' turn' : ''}`;
     el().querySelector('.tv-pl.foe').className = `tv-pl foe${st.turn === 1 && st.phase !== 'start' ? ' turn' : ''}`;
     const keepB = [...el().querySelectorAll('.tv-pl .tv-bubble')].map((b) => [b.parentNode.classList.contains('me'), b]);
-    el().querySelector('.tv-pl.me').innerHTML = `<span class="tv-av">${av}</span><span class="tv-nm"><b>${esc(prof.name)}</b><small><i class="tv-pc w"></i>${pipMe} pip</small></span>`;
-    el().querySelector('.tv-pl.foe').innerHTML = (bot.av ? `<span class="tv-av">${bot.av}</span>` : `<span class="tv-av bot"><svg viewBox="0 0 24 24"><circle cx="12" cy="9" r="4"/><path d="M4 21c1-4.5 4-7 8-7s7 2.5 8 7"/></svg></span>`)
+    el().querySelector('.tv-pl.me').innerHTML = `<span class="tv-av">${clockHtml(0, av)}</span><span class="tv-nm"><b>${esc(prof.name)}</b><small><i class="tv-pc w"></i>${pipMe} pip</small></span>`;
+    el().querySelector('.tv-pl.foe').innerHTML = (bot.av ? `<span class="tv-av">${clockHtml(1, bot.av)}</span>` : `<span class="tv-av bot">${clockHtml(1, '<i class="av tv-botav"><svg viewBox="0 0 24 24"><circle cx="12" cy="9" r="4"/><path d="M4 21c1-4.5 4-7 8-7s7 2.5 8 7"/></svg></i>')}</span>`)
       + `<span class="tv-nm"><b>${esc(bot[0])}</b><small><i class="tv-pc b"></i>${esc(bot[1])} · ${pipBot}</small></span>`;
     for (const [me, b] of keepB) el().querySelector(me ? '.tv-pl.me' : '.tv-pl.foe').appendChild(b);
     const t = T.STAKES.find((x) => x.id === st.stake);
@@ -334,8 +347,91 @@
       : st.phase === 'roll' ? 'Sıra sende, zar at' : st.phase === 'move' ? (sel === null ? 'Oynayacağın taşı seç' : 'Gideceği haneyi seç') : st.phase === 'bot' ? (net && net.snap && st.dice.length === 0 ? `${bot[0]} zar atacak…` : `${bot[0]} oynuyor…`) : st.phase === 'wait' ? 'Zarlar geliyor…' : '';
     const me = el().querySelector('.tv-msg');
     me.dataset.base = msg;
-    me.textContent = msg + netClock();
+    me.textContent = msg;
     el().querySelector('.tv-play').classList.toggle('online', !!net);
+    paintClock();
+  }
+
+  /* ---------- sıra süresi (halka) ---------- */
+  function clockHtml(seat, av) {
+    return `<span class="kclock" data-seat="${seat}"><svg viewBox="0 0 44 44" aria-hidden="true"><circle class="ktr" cx="22" cy="22" r="20"/><circle class="ktf" cx="22" cy="22" r="20" pathLength="100"/></svg>${av}<b class="ksec"></b></span>`;
+  }
+  function clockState() {
+    if (!st || !(st.phase === 'roll' || st.phase === 'move' || st.phase === 'bot' || st.phase === 'wait')) return null;
+    const seat = st.turn;
+    let full = TURN_SEC * 1000, end;
+    if (net) {
+      full = ((net.snap && net.snap.turnTime) || TURN_SEC) * 1000;
+      end = net.deadline;
+      if (!end) return { seat, p: 1, sec: 0 };
+    } else {
+      const key = seat + ':' + st.game + ':' + turnId;
+      if (tclock.key !== key) { tclock.key = key; tclock.start = Date.now(); }
+      end = tclock.start + full;
+    }
+    const left = Math.max(0, end - Date.now());
+    return { seat, p: Math.min(1, left / full), sec: Math.ceil(left / 1000), left };
+  }
+  function paintClock() {
+    if (!el() || el().hidden) return null;
+    const c = clockState();
+    el().querySelectorAll('.tv-pl .kclock').forEach((k) => {
+      const on = !!c && Number(k.dataset.seat) === c.seat;
+      k.classList.toggle('on', on);
+      if (!on) return;
+      k.classList.toggle('mid', c.p <= 0.5 && c.p > 0.25);
+      k.classList.toggle('low', c.p <= 0.25);
+      const f = k.querySelector('.ktf'), off = (100 - c.p * 100).toFixed(1);
+      if (f && f.style.strokeDashoffset !== off) f.style.strokeDashoffset = off;
+      const b = k.querySelector('.ksec'), t = c.sec ? String(c.sec) : '';
+      if (b.textContent !== t) b.textContent = t;
+    });
+    return c;
+  }
+  function clockTick() {
+    if (!st || !el() || el().hidden) return;
+    const c = paintClock();
+    if (!c || c.seat !== 0 || !c.sec) return;
+    if (c.sec <= 10 && clockTick.last !== c.sec) {
+      clockTick.last = c.sec;
+      const h = H();
+      if (h && h.tickSound) h.tickSound(c.sec <= 5); else if (h && h.tone) h.tone(880, 0, 0.05, 0.04, 'square');
+      if (c.sec <= 5 && h && h.buzz) h.buzz(20);
+    }
+  }
+  function startClock() {
+    clearInterval(clockTimer);
+    clockTimer = setInterval(() => {
+      clockTick();
+      // bilgisayara karşı oyunda süre biterse: zar atılır, hamle otomatik oynanır
+      if (net || !st || st.turn !== 0 || busy || rolling || !(st.phase === 'roll' || st.phase === 'move')) return;
+      const c = clockState();
+      if (!c || c.left > 0) return;
+      const key = tclock.key;
+      if (outFor === key) return;
+      outFor = key;
+      timeUp();
+    }, 250);
+  }
+  async function timeUp() {
+    H().toast('Süren doldu, hamlen otomatik oynanıyor');
+    if (st.phase === 'roll') { await myRoll(); if (!st || st.turn !== 0 || st.phase !== 'move') return; }
+    if (busy) return;
+    busy = true;
+    if (st.hist.length) { const h0 = st.hist[0]; st.s = h0.s; st.used = h0.used.slice(); st.hist = []; }
+    sel = null;
+    const d = st.dice.length === 4 ? [st.dice[0], st.dice[0]] : st.dice.slice(0, 2);
+    const mv = T.choose(st.s, 0, d, 'orta');
+    for (const m of mv) {
+      if (!st) return;
+      if (st.dice.length === 4) st.used.push(st.used.length);
+      else { const j = st.dice.findIndex((x, k) => x === m.die && !st.used.includes(k)); st.used.push(j); }
+      await playMove(m);
+      await sleep(260);
+      if (T.winner(st.s) === 0) { busy = false; return gameOver(0); }
+    }
+    busy = false;
+    if (st && st.turn === 0) endTurn();
   }
 
   /* ---------- ses ---------- */
@@ -442,7 +538,7 @@
       paint();
       await sleep(900);
     } while (a === b);
-    st.turn = a > b ? 0 : 1; st.starter = st.turn;
+    st.turn = a > b ? 0 : 1; st.starter = st.turn; bumpTurn();
     await sleep(500);
     st.open = null;
     busy = false;
@@ -540,6 +636,7 @@
   function endTurn() {
     st.dice = []; st.used = []; st.hist = []; st.seqs = null; sel = null;
     st.turn = 1 - st.turn;
+    bumpTurn();
     if (st.turn === 1) { st.phase = 'bot'; paint(); save(); botTurn(); }
     else { st.phase = 'roll'; paint(); save(); if (H().buzz) H().buzz(40); }
   }
@@ -613,6 +710,7 @@
     st.s = T.newGame(); st.game++; st.dice = []; st.used = []; st.hist = []; st.seqs = null; sel = null;
     // sonraki eli önceki eli kazanan başlatır
     st.turn = st.lastW === 1 ? 1 : 0;
+    bumpTurn();
     st.phase = st.turn === 0 ? 'roll' : 'bot';
     paint(); save();
     if (st.turn === 1) botTurn();
@@ -630,12 +728,37 @@
       close();
     }]]);
   }
+  // okeydeki oyun menüsünün aynısı: ses, müzik, düşük grafik, masa rengi, kurallar, sonuçlar, ara ver, masadan kalk
+  function openMenu(b) {
+    if (!H().gameMenu) return H().sheet('<h3>Tavla</h3>', [['Kurallar', '', rules], ['Masadan kalk', 'red', quit], ['Oyuna dön', 'gold', null]]);
+    const t = st && T.STAKES.find((x) => x.id === st.stake);
+    const sub = net ? `Online · Masa ${net.code}` : t ? `${t.name}${t.entry ? ' · ' + fmt(t.entry) + ' çip' : ''}` : '';
+    H().gameMenu(b, { host: el().querySelector('.tv-play'), align: 'right', title: 'Tavla', sub, rules, results: scoreSheet,
+      pause: net ? null : pause, leave: quit, onFelt: paint });
+  }
+  function scoreSheet() {
+    if (!st) return;
+    const bot = oppInfo(), prof = H().prof;
+    const pm = T.pips(st.s, 0), pb = T.pips(st.s, 1);
+    H().sheet(`<h3>Sonuçlar</h3><table class="kscore tv-scoretab"><thead><tr><th></th><th>${esc(prof.name)}</th><th>${esc(bot[0])}</th></tr></thead><tbody>
+      <tr><td>Skor</td><td><b>${st.score[0]}</b></td><td><b>${st.score[1]}</b></td></tr>
+      <tr><td>Kalan pip</td><td>${pm}</td><td>${pb}</td></tr>
+      <tr><td>Toplanan taş</td><td>${st.s.off[0]}</td><td>${st.s.off[1]}</td></tr></tbody></table>
+      <p class="note">${st.len > 1 ? `${st.len} sayılık maç, ${st.game}. el oynanıyor. ${st.len} sayıya ilk ulaşan kazanır.` : 'Tek ellik maç. Mars yapan iki kat alır.'}</p>`, [['Tamam', 'gold', null]], 'ksheet');
+  }
+  function pause() {
+    // maç kayıtlı: Tavla kartına basınca kaldığın yerden devam eder
+    save();
+    close();
+    H().toast('Maç kaydedildi. Tavla kartından devam edebilirsin.');
+  }
   function rules() {
     H().sheet(`<h3>Tavla kuralları</h3><div class="tv-rules"><p><b>Amaç:</b> 15 taşını kendi evine (sağ alt çeyrek) getirip topla. Beyaz taşlar senin, saat yönünün tersine yürür.</p>
       <p><b>Zar:</b> İki zarı ayrı ayrı oynarsın. Çift gelirse dört hamle. Oynanabilecek en çok zarı oynamak zorunludur; yalnız biri oynanabiliyorsa büyük zar oynanır.</p>
       <p><b>Kapı ve kırma:</b> İki ya da daha çok taşın olduğu hane kapıdır, rakip oraya giremez. Tek taşa (açık) gelirsen kırarsın; kırık taş ortaya çıkar ve önce o girmelidir.</p>
       <p><b>Toplama:</b> Bütün taşların evdeyse toplamaya başlarsın. Büyük zarla, daha geride taşın yoksa en uzaktaki taş toplanır.</p>
-      <p><b>Mars:</b> Rakip hiç taş toplamadan sen bitirirsen 2 sayı alırsın. Maç seçtiğin sayıya ulaşınca biter.</p></div>`, [['Tamam', 'gold', null]]);
+      <p><b>Mars:</b> Rakip hiç taş toplamadan sen bitirirsen 2 sayı alırsın. Maç seçtiğin sayıya ulaşınca biter.</p>
+      <p><b>Süre:</b> Her sıra ${TURN_SEC} saniyedir, kalan süre avatarın çevresindeki halkada görünür. Süre biterse zar atılır ve hamlen otomatik oynanır.</p></div>`, [['Tamam', 'gold', null]]);
   }
 
 
@@ -647,11 +770,6 @@
     if (!x) return BOTS[st && st.lvl] || BOTS.orta;
     const sub = x.bot ? 'Bilgisayar' : x.connected ? `${x.level}. seviye` : 'Bağlantı yok';
     return Object.assign([x.name, sub], { av: H().avatar ? H().avatar(x.name, 1, x.pic) : '' });
-  }
-  function netClock() {
-    if (!net || !net.snap || !st || st.turn !== 0 || !net.deadline || !(st.phase === 'roll' || st.phase === 'move')) return '';
-    const sec = Math.max(0, Math.ceil((net.deadline - Date.now()) / 1000));
-    return ` · ${sec} sn`;
   }
   function stakeOk(t) {
     const P = H().P, prof = H().prof, lv = P.levelInfo(prof.xp).level;
@@ -686,7 +804,7 @@
     net = { code, lastN: -1, snap: null, pending: null, running: false, began: '', settled: '', shown: '', deadline: 0 };
     net.conn = N().connect('tavla', code, token, { snap: (x) => { if (net && net.code === code) { net.pending = x; drain(); } }, gone: netGone });
     net.chat = N().chat(el(), net.conn);
-    net.tick = setInterval(() => { const m = el() && el().querySelector('.tv-msg'); if (m && net) m.textContent = (m.dataset.base || '') + netClock(); }, 1000);
+    net.tick = setInterval(() => { if (net) paintClock(); }, 1000);
   }
   function netDrop() {
     if (!net) return;
@@ -925,7 +1043,7 @@
       if (b.dataset.net === 'create') return netCreate();
       if (b.classList.contains('tv-roll')) { if (net) return netRoll(); if (st && st.phase === 'start') return doOpening(); return myRoll(); }
       if (b.classList.contains('tv-undo')) return net ? netUndo() : undo();
-      if (b.classList.contains('tv-menu')) return H().sheet('<h3>Tavla</h3>', [['Kurallar', '', rules], ['Masadan kalk', 'red', quit], ['Oyuna dön', 'gold', null]]);
+      if (b.classList.contains('tv-menu')) return openMenu(b);
       if (b.classList.contains('tv-next')) return net ? net.conn.send('next') : nextGame();
       if (b.classList.contains('tv-again')) { if (net) return netAgain(); el().querySelector('.tv-over').hidden = true; return startMatch(); }
       if (b.classList.contains('tv-home')) { if (net) return netLeave(); return close(); }

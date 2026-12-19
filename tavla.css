@@ -191,3 +191,28 @@ html.lite .tv-board .ck[data-src] { animation: none; }
 .compact .tv-av, .tiny .tv-av, .compact .tv-av > *, .tiny .tv-av > * { width: 28px !important; height: 28px !important; }
 .compact .tv-av.bot svg, .tiny .tv-av.bot svg { width: 18px !important; height: 18px !important; }
 .compact .tv-score .sc b, .tiny .tv-score .sc b { font-size: 22px; }
+
+/* =====================================================================
+   v3B (19 Ara): gerçekçi masa. Tahta ahşap masanın üstünde, hafif perspektifle yatık,
+   kalın kenar, pulların yan yüzü, lamba ışığı; avatar çevresinde süre halkası; okeydeki oyun menüsü.
+   ===================================================================== */
+.tv-page { background:
+    radial-gradient(48% 60% at 50% 42%, rgba(255,210,140,.16), transparent 72%),
+    repeating-linear-gradient(90deg, rgba(0,0,0,.16) 0 2px, transparent 2px 86px),
+    repeating-linear-gradient(90deg, rgba(255,200,140,.035) 0 1px, transparent 1px 9px),
+    linear-gradient(180deg, #2a160a, #1a0d05 60%, #0c0602); }
+.tv-page::before { background: radial-gradient(70% 80% at 50% 45%, transparent 55%, rgba(0,0,0,.6)); }
+.tv-wrap { perspective: 1500px; perspective-origin: 50% -20%; }
+.tv-board { transform: rotateX(12deg); transform-origin: 50% 70%; filter: drop-shadow(0 22px 22px rgba(0,0,0,.8)) drop-shadow(0 4px 4px rgba(0,0,0,.5)); }
+.tv-board .cside { opacity: .95; }
+.tv-av.bot { background: none; border: 0; border-radius: 0; }
+.tv-botav { display: grid !important; place-items: center; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #3a2a14, #120a04); border: 1.5px solid #c99a3a; }
+.tv-botav svg { width: 20px !important; height: 20px !important; fill: none; stroke: #ffd76e; stroke-width: 1.8; }
+.tv-pl { background: linear-gradient(180deg, rgba(30,20,10,.9), rgba(8,5,2,.9)); box-shadow: 0 10px 20px -10px rgba(0,0,0,.9), inset 0 1px 0 rgba(255,226,170,.1); }
+.tv-pl .kclock { width: 34px; height: 34px; }
+.compact .tv-av .kclock .av, .tiny .tv-av .kclock .av { width: 26px !important; height: 26px !important; }
+.compact .tv-pl .kclock, .tiny .tv-pl .kclock { width: 28px; height: 28px; }
+.tv-play > .xpop { top: calc(max(6px, var(--sat)) + 40px); right: max(8px, var(--sar)); }
+.tv-scoretab td, .tv-scoretab th { text-align: center; }
+.tv-scoretab td:first-child { text-align: left; color: var(--muted); }
+html.lite .tv-board { transform: none; }
