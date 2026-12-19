@@ -278,7 +278,7 @@
 .kt-dirwrap { position: absolute; left: 50%; top: 45%; width: 330px; height: 330px; margin: -165px 0 0 -165px; z-index: 1; pointer-events: none;
   transform: rotateX(58deg); transform-style: preserve-3d; }
 .kt .kt-dir { position: absolute; inset: 0; left: 0; top: 0; width: 100%; height: 100%; margin: 0; opacity: .95; transform: none; animation: kway 7s linear infinite; animation-direction: normal; }
-.kt.rev .kt-dir { animation-name: kwayr; transform: none; }
+.kt.rev .kt-dir { animation-name: kwayr; animation-direction: normal; transform: none; }
 .kt .kt-dir svg { overflow: visible; filter: drop-shadow(0 0 6px rgba(var(--cur), .85)) drop-shadow(0 6px 4px rgba(0,0,0,.5)); stroke: none; }
 .kt.rev .kt-dir svg { transform: scaleX(-1); }
 .kt-dir .dtrack { fill: none; stroke: rgba(var(--cur), .16); stroke-width: 12; }
@@ -319,9 +319,10 @@
 
 /* oyuncular: avatar çevresinde süre halkası */
 .kt .ktp-who { position: relative; padding: 4px 11px 4px 4px; background: linear-gradient(180deg, rgba(30,22,12,.92), rgba(8,6,4,.92)); box-shadow: 0 8px 18px -8px rgba(0,0,0,.9), inset 0 1px 0 rgba(255,226,170,.1); }
-.kclock { position: relative; width: 36px; height: 36px; flex: none; display: grid; place-items: center; }
-.kclock .av { width: 32px !important; height: 32px !important; font-size: 14px; }
-.kclock svg { position: absolute; inset: -4px; width: calc(100% + 8px); height: calc(100% + 8px); transform: rotate(-90deg); pointer-events: none; overflow: visible; }
+.kclock { position: relative; width: 44px; height: 44px; flex: none; display: grid; place-items: center; }
+.kclock .av { width: 40px !important; height: 40px !important; font-size: 17px; transform: none !important; }
+.kclock .av svg { position: static; transform: none; width: 100%; height: 100%; }
+.kclock > svg { position: absolute; inset: -4px; width: calc(100% + 8px); height: calc(100% + 8px); transform: rotate(-90deg); pointer-events: none; overflow: visible; }
 .kclock .ktr { fill: none; stroke: rgba(0,0,0,.55); stroke-width: 3.6; opacity: 0; }
 .kclock .ktf { fill: none; stroke: #3ee08f; stroke-width: 3.6; stroke-linecap: round; stroke-dasharray: 100; stroke-dashoffset: 0; opacity: 0; transition: stroke-dashoffset .2s linear, stroke .3s; filter: drop-shadow(0 0 3px currentColor); }
 .kclock.on .ktr, .kclock.on .ktf { opacity: 1; }
@@ -360,3 +361,6 @@ html.lite .kt .kt-dir svg, html.lite .kclock .ktf { filter: none; }
 .kt .kt-way + .kt-score { margin-left: 0; }
 .kt.online .kt-way { margin-right: 42px; }
 @media (max-height: 380px) { .kt .kt-way + .kt-score { margin-left: auto; } }
+
+/* oyuncu resimleri düz ve biraz büyük; dar ekranda biraz küçülür */
+@media (max-height: 380px) { .kclock { width: 38px; height: 38px; } .kclock .av { width: 34px !important; height: 34px !important; font-size: 15px; } }

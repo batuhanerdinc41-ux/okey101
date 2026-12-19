@@ -209,10 +209,12 @@ html.lite .tv-board .ck[data-src] { animation: none; }
 .tv-botav { display: grid !important; place-items: center; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #3a2a14, #120a04); border: 1.5px solid #c99a3a; }
 .tv-botav svg { width: 20px !important; height: 20px !important; fill: none; stroke: #ffd76e; stroke-width: 1.8; }
 .tv-pl { background: linear-gradient(180deg, rgba(30,20,10,.9), rgba(8,5,2,.9)); box-shadow: 0 10px 20px -10px rgba(0,0,0,.9), inset 0 1px 0 rgba(255,226,170,.1); }
-.tv-pl .kclock { width: 34px; height: 34px; }
-.compact .tv-av .kclock .av, .tiny .tv-av .kclock .av { width: 26px !important; height: 26px !important; }
-.compact .tv-pl .kclock, .tiny .tv-pl .kclock { width: 28px; height: 28px; }
+.tv-av:has(.kclock) { width: 44px; height: 44px; }
+.tv-av > .kclock { width: 44px !important; height: 44px !important; }
+.compact .tv-av .kclock .av, .tiny .tv-av .kclock .av { width: 34px !important; height: 34px !important; }
+.compact .tv-av:has(.kclock), .tiny .tv-av:has(.kclock), .compact .tv-av > .kclock, .tiny .tv-av > .kclock { width: 38px !important; height: 38px !important; }
 .tv-play > .xpop { top: calc(max(6px, var(--sat)) + 40px); right: max(8px, var(--sar)); }
 .tv-scoretab td, .tv-scoretab th { text-align: center; }
 .tv-scoretab td:first-child { text-align: left; color: var(--muted); }
 html.lite .tv-board { transform: none; }
+.tv-botav svg { position: static; }
