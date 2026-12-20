@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
 
     <application
         android:hardwareAccelerated="true"
@@ -46,7 +47,9 @@
 
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
-    <!-- Online masalarda isteğe bağlı sesli sohbet (oyuncu mikrofon düğmesine basınca izin istenir) -->
-    <uses-permission android:name="android.permission.RECORD_AUDIO" />
-    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
+    <!-- Sesli sohbet şimdilik kapalı (oyun-online.js ALAZ_SESLI_SOHBET): mikrofon izni istenmez.
+         Bir eklenti bu izinleri eklese bile son pakete girmesin diye tools:node="remove".
+         Sesli sohbet geri açılınca bu iki satırı RECORD_AUDIO ve MODIFY_AUDIO_SETTINGS izinleriyle değiştir. -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" tools:node="remove" />
+    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" tools:node="remove" />
 </manifest>
