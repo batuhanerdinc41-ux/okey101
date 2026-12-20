@@ -1,4 +1,3 @@
 /* Uygulama adı ve izin metinleri (Türkçe) */
 "CFBundleDisplayName" = "ALAZ 101 Okey";
-"NSMicrophoneUsageDescription" = "Mikrofon yalnızca masadaki arkadaşlarınla isteğe bağlı sesli sohbet için kullanılır. Sadece mikrofon düğmesine dokunduğunda açılır.";
 "NSUserTrackingUsageDescription" = "İzin verirsen ödüllü reklamlar sana daha uygun seçilir. İzin vermesen de oyun ve çip ödülleri aynı şekilde çalışır.";
