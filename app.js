@@ -2779,6 +2779,8 @@
       if (token) await sendPurchase(id, token);
     } catch (e) {
       const m = String((e && (e.code || e.message)) || '');
+      const why = buyErrorText(m);
+      if (why) { toast(why); if (/PENDING|ALREADY_OWNED|pending/i.test(m)) setTimeout(recoverPurchases, 1500); return; }
       if (!/cancel/i.test(m)) toast('Satın alma tamamlanamadı. Ücret alındıysa çipin otomatik yüklenecek.');
     } finally { buyBusy = ''; paintMarket(); }
   }
@@ -2793,6 +2795,26 @@
         if (token && P.CHIP_PACKS.some((x) => x.id === t.productIdentifier)) await sendPurchase(t.productIdentifier, token, true);
       }
     } catch (e) { /* sonra yeniden denenir */ }
+  }
+  // Google Play hata kodlarının Türkçe açıklaması (bilinmeyen kodda boş döner, genel mesaj gösterilir)
+  function buyErrorText(code) {
+    if (/PURCHASE_PENDING|pending/i.test(code)) return 'Ödeme onay bekliyor. Onaylanınca çipin otomatik yüklenecek.';
+    if (/ITEM_ALREADY_OWNED/.test(code)) return 'Önceki satın alman tamamlanıyor, çipin birazdan yüklenecek.';
+    if (/ITEM_UNAVAILABLE|PRODUCT_NOT_FOUND/.test(code)) return 'Bu paket şu an satışta değil.';
+    if (/BILLING_UNAVAILABLE/.test(code)) return 'Bu cihazda Google Play ödemesi açık değil. Play Store hesabını kontrol et.';
+    if (/NETWORK_ERROR|SERVICE_UNAVAILABLE|SERVICE_DISCONNECTED|SERVICE_TIMEOUT/.test(code)) return 'Google Play\'e bağlanılamadı. İnternetini kontrol edip tekrar dene.';
+    return '';
+  }
+  // Yarım kalan satın almalar: uygulamaya dönünce ve birkaç dakikada bir yeniden denenir (onay bekleyen ödeme, sunucuya ulaşamama)
+  let recoverAt = 0;
+  function recoverSoon() {
+    if (!NATIVE || !acct.ready || Date.now() - recoverAt < 60000) return;
+    recoverAt = Date.now();
+    recoverPurchases();
+  }
+  if (NATIVE) {
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') setTimeout(recoverSoon, 1500); });
+    setInterval(recoverSoon, 4 * 60000);
   }
   function chipsBody() {
     const can = !!iap() && !OFFLINE;

@@ -279,6 +279,24 @@ const test = async (name, fn) => { await fn(); passed++; };
     r = await N.buy({ uid: 'uBUYBUYBUY03', key: n.body.key, productId: 'cip_100k', token: 'jeton-odendi-0001' });
     assert.strictEqual(r.status, 503);
   });
+  await test('gerçek parayla çip: tüketme başarısız olursa sunucu tekrar dener, çip ikinci kez verilmez; çoklu adet', async () => {
+    const google = new Map(); let fails = 2; const tries = [];
+    const play = {
+      async get(id, tok) { const g = google.get(tok); return g && g.id === id ? Object.assign({}, g.v) : null; },
+      async consume(id, tok) { tries.push(tok); if (fails-- > 0) throw new Error('Google yok'); google.get(tok).v.consumptionState = 1; return true; },
+    };
+    const B = Accounts.create({ store: Accounts.memoryStore(), now: clock, env: {}, play, retryMs: [5, 5, 5, 5] });
+    const a = await B.open({ uid: 'uBUYRETRY001', local: P.newProfile({ uid: 'uBUYRETRY001' }) });
+    const c0 = a.body.profile.chips;
+    google.set('jeton-tuketme-01', { id: 'cip_100k', v: { purchaseState: 0, consumptionState: 0, quantity: 3, obfuscatedExternalAccountId: 'u-uBUYRETRY001' } });
+    let r = await B.buy({ uid: 'uBUYRETRY001', key: a.body.key, productId: 'cip_100k', token: 'jeton-tuketme-01' });
+    assert.strictEqual(r.status, 200); assert.strictEqual(r.body.granted, 300000); assert.strictEqual(r.body.consumed, false);
+    await new Promise((res) => setTimeout(res, 60));
+    assert.strictEqual(google.get('jeton-tuketme-01').v.consumptionState, 1, 'arka planda tüketilmeli');
+    assert.strictEqual(tries.length, 3);
+    r = await B.buy({ uid: 'uBUYRETRY001', key: a.body.key, productId: 'cip_100k', token: 'jeton-tuketme-01' });
+    assert.strictEqual(r.body.granted, 0); assert.strictEqual(r.body.profile.chips, c0 + 300000); assert.ok(r.body.done);
+  });
   await test('Google Play hizmet hesabı: JWT imzalanır, erişim anahtarıyla satın alma sorulur', async () => {
     const { privateKey, publicKey } = require('crypto').generateKeyPairSync('rsa', { modulusLength: 2048 });
     const sa = { client_email: 'okey@proje.iam.gserviceaccount.com', private_key: privateKey.export({ type: 'pkcs8', format: 'pem' }), token_uri: 'https://oauth2.googleapis.com/token' };

@@ -439,6 +439,20 @@ function create(opts = {}) {
   /* Gerçek parayla çip (Google Play). Telefon satın alma jetonunu gönderir; sunucu Google'a sorar,
      ödendiyse çipi bir kez verir ve jetonu tüketir (aynı paket yeniden alınabilsin). Çip paraya çevrilemez. */
   const acctTag = (uid) => 'u-' + uid;
+  // Tüketme (consume) Google'da satın almayı onaylar da. 3 gün içinde onaylanmayan satın alma iade edilir,
+  // bu yüzden başarısız tüketme telefon yeniden göndermese de sunucuda arka planda tekrar denenir.
+  const RETRY_MS = [60e3, 10 * 60e3, 60 * 60e3, 6 * 3600e3];
+  const retrying = new Set();
+  function retryConsume(productId, token, n) {
+    if (!play || n >= RETRY_MS.length || (n === 0 && retrying.has(token))) return;
+    retrying.add(token);
+    const t = setTimeout(async () => {
+      let done = false;
+      try { done = await play.consume(productId, token); } catch (e) { done = false; }
+      if (done) retrying.delete(token); else if (n + 1 < RETRY_MS.length) retryConsume(productId, token, n + 1); else retrying.delete(token);
+    }, opts.retryMs ? opts.retryMs[n] : RETRY_MS[n]);
+    if (t.unref) t.unref();
+  }
   function buy(b) {
     const uid = String(b.uid || '');
     return locked(uid, async () => {
@@ -462,18 +476,20 @@ function create(opts = {}) {
       if (!seen) {
         if (v.consumptionState === 1) return fail(409, 'Bu satın alma daha önce kullanılmış.', { done: true, profile: view(a.rec) });
         await store.set(tk, { uid, productId: pack.id, orderId: String(v.orderId || ''), at: now() });
+        const qty = Math.min(10, Math.max(1, Number(v.quantity) || 1));   // Play'de çoklu adet açılırsa
         const p = a.rec.prof;
-        p.chips += pack.chips;
+        p.chips += pack.chips * qty;
         if (p.stats) p.stats.maxChips = Math.max(p.stats.maxChips || 0, p.chips);
         const m = a.rec.meta;
         m.buys = (m.buys || []).concat({ id: pack.id, order: String(v.orderId || ''), at: now(), test: v.purchaseType === 0 }).slice(-50);
-        granted = pack.chips;
+        granted = pack.chips * qty;
         save(a.rec);
         await flush();
       }
       // jetonu tüket: aynı paket yeniden alınabilsin (başarısız olursa telefon sonra yeniden dener, çip ikinci kez verilmez)
       let consumed = v.consumptionState === 1;
       if (!consumed) { try { consumed = await play.consume(pack.id, token); } catch (e) { consumed = false; } }
+      if (!consumed) retryConsume(pack.id, token, 0);
       return ok({ profile: view(a.rec), granted, consumed, done: consumed });
     });
   }
