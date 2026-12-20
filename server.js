@@ -48,6 +48,11 @@ function newCode() {
   return code;
 }
 
+/* SESLİ SOHBET ANAHTARI: şimdilik kapalı. Açmak için ortam değişkeni SESLI_SOHBET=1
+   (istemcide oyun-online.js içindeki ALAZ_SESLI_SOHBET de true olmalı). Kapalıyken her masa sesli sohbetsiz açılır,
+   eski sürümden gelen sesli sohbet istekleri reddedilir. */
+const SESLI_SOHBET = process.env.SESLI_SOHBET === '1';
+const noVoice = (o) => (SESLI_SOHBET ? o : Object.assign({}, o, { voice: false }));
 /* Sesli sohbet: ses sunucudan geçmez, oyuncular arasında doğrudan (WebRTC) gider. Sunucu yalnızca
    kimlerin sesli sohbeti açtığını duyurur ve bağlantı kurulurken gereken kısa mesajları ilgili oyuncuya iletir. */
 function voiceSet(room) { if (!room.voice) room.voice = new Set(); return room.voice; }
@@ -65,6 +70,7 @@ function voiceOff(room, seat) {
 }
 function voiceCmd(room, seat, body) {
   const v = voiceSet(room);
+  if (!SESLI_SOHBET) return { ok: false, error: 'Sesli sohbet şimdilik kapalı.' };
   if (room.options && room.options.voice === false) return { ok: false, error: 'Bu masada sesli sohbet kapalı.' };
   if (body.cmd === 'voice') {
     const on = !!body.on;
@@ -287,7 +293,7 @@ async function handle(req, res) {
       const s = room.seatOf(token);
       if (s >= 0 && ![...room.clients.values()].includes(token)) { room.setConnected(s, false); voiceOff(room, s); }
     });
-    { const v = voiceSet(room); res.write(`event: voice\ndata: ${JSON.stringify({ me: seat, n: room.size || room.seats.length, on: [...v] })}\n\n`); }
+    if (SESLI_SOHBET) { const v = voiceSet(room); res.write(`event: voice\ndata: ${JSON.stringify({ me: seat, n: room.size || room.seats.length, on: [...v] })}\n\n`); }
     room.seats[seat].connected = true;
     room.changed();
     return;
@@ -395,11 +401,11 @@ async function handle(req, res) {
     if (url.pathname === '/api/create') {
       if (rooms.size >= 500) return json(res, 503, { error: 'Sunucu dolu, biraz sonra dene.' });
       if (body.game === 'tavla' || body.game === 'kart') {
-        const gr = createGameRoom(body.game, body.options || {});
+        const gr = createGameRoom(body.game, noVoice(body.options || {}));
         const j = gr.join(body.name, '', seatInfo(body));
         return json(res, 200, { code: gr.code, token: j.token, game: gr.kind });
       }
-      const room = createRoom(body.options || {});
+      const room = createRoom(noVoice(body.options || {}));
       const j = room.join(body.name, '', seatInfo(body));
       return json(res, 200, { code: room.code, token: j.token });
     }
@@ -439,6 +445,7 @@ async function handle(req, res) {
       if (room.solo && body.cmd === 'leave') { soloClose(room, false); return json(res, 200, { ok: true }); }
       if (room.solo && ['options', 'sit', 'start'].includes(body.cmd)) return json(res, 200, { ok: false, error: 'Bu masada yapılamaz.' });
       if (body.cmd === 'voice' || body.cmd === 'rtc') return json(res, 200, voiceCmd(room, seat, body));
+      if (body.cmd === 'options' && body.options) body.options = noVoice(body.options);
       if (body.cmd === 'leave') voiceOff(room, seat);
       return json(res, 200, room.kind ? room.command(seat, body) : command(room, seat, body));
     }

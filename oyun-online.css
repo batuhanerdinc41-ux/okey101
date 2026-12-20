@@ -155,6 +155,8 @@
 .kt.online .kt-way { margin-right: 86px; }
 #game .hbtns .vc-btn svg { width: 18px; height: 18px; }
 .lrow .vc-btn { width: 44px; height: auto; min-height: 40px; border-radius: 12px; flex: none; }
+/* sesli sohbet kapalıyken (oyun-online.js ALAZ_SESLI_SOHBET) seçenek ve düğme görünmez */
+html:not(.sesli-sohbet) .ne-voice, html:not(.sesli-sohbet) .vc-btn { display: none !important; }
 /* masa açarken: sesli sohbet Evet / Hayır */
 .ne-voice { display: flex; align-items: center; gap: 4px; padding: 3px; border-radius: 11px; background: rgba(0,0,0,.35); border: 1px solid rgba(227,178,90,.3); align-self: flex-start; }
 .ne-voice span { font-size: 12.5px; color: var(--muted); padding: 0 6px; }

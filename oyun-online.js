@@ -1,3 +1,10 @@
+/* SESLİ SOHBET ANAHTARI — şimdilik kapalı (20 Ara 2026, ücretsiz sunucular yorulmasın diye).
+   Geri açmak için: burayı true yap, sunucuda SESLI_SOHBET=1 ortam değişkenini ekle,
+   Android'de AndroidManifest.xml'e RECORD_AUDIO + MODIFY_AUDIO_SETTINGS, iPhone'da Info.plist'e
+   NSMicrophoneUsageDescription izinlerini geri koy ve gizlilik.html'deki bölümü geri al. */
+window.ALAZ_SESLI_SOHBET = false;
+document.documentElement.classList.toggle('sesli-sohbet', window.ALAZ_SESLI_SOHBET === true);
+
 /* Online tavla ve Dört Renk için ortak parçalar: masa kurma, koda katılma, canlı bağlantı,
    bekleme odası, davet ve sohbet. Masayı ve kuralları sunucu yönetir (games-room.js). */
 (function () {
@@ -21,7 +28,7 @@
   const forget = (kind) => store.del('net.' + kind);
 
   // masa açarken seçilen sesli sohbet tercihi (son seçim hatırlanır)
-  const voicePref = () => store.get('net.voice') !== 0;
+  const voicePref = () => window.ALAZ_SESLI_SOHBET === true && store.get('net.voice') !== 0;
   async function create(kind, options) {
     options = Object.assign({}, options, { voice: voicePref() });
     const r = await H().post('api/create', Object.assign(look(), { game: kind, options }));
@@ -45,8 +52,8 @@
       es = new EventSource(`${H().API || ''}events?code=${code}&token=${token}`);
       es.onmessage = (m) => { warned = 0; try { on.snap(JSON.parse(m.data)); } catch (e) { console.error(e); } };
       es.addEventListener('gone', () => { if (!closed) { forget(kind); on.gone(); } });
-      es.addEventListener('voice', (m) => { try { window.AlazVoice.onVoice(JSON.parse(m.data)); } catch (e) { console.error(e); } });
-      es.addEventListener('rtc', (m) => { try { window.AlazVoice.onRtc(JSON.parse(m.data)); } catch (e) { console.error(e); } });
+      es.addEventListener('voice', (m) => { try { if (window.AlazVoice) window.AlazVoice.onVoice(JSON.parse(m.data)); } catch (e) { console.error(e); } });
+      es.addEventListener('rtc', (m) => { try { if (window.AlazVoice) window.AlazVoice.onRtc(JSON.parse(m.data)); } catch (e) { console.error(e); } });
       es.onerror = () => { if (!closed && Date.now() - warned > 8000) { warned = Date.now(); H().toast('Bağlantı koptu, yeniden bağlanılıyor…'); } };
     };
     const wake = () => { if (!document.hidden && !closed) open(); };
@@ -96,6 +103,7 @@
   }
   // box: oyunun kendi ekranındaki kap. info: { title, rows: [[ad, değer]] }
   function lobby(box, snap, info, act) {
+    if (window.ALAZ_SESLI_SOHBET !== true && info.rows) info = Object.assign({}, info, { rows: info.rows.filter((r) => r[0] !== 'Sesli sohbet') });
     const isHost = snap.isHost, filled = snap.seats.filter(Boolean).length, size = snap.seats.length;
     const note = isHost
       ? (filled < size ? (info.botNote || 'Arkadaşın katılınca maçı başlat.') : 'Herkes masada, maçı başlatabilirsin.')
@@ -120,7 +128,7 @@
   function setupBlock(kind) {
     if (!available()) return `<div class="net-entry off"><b>Arkadaşınla online</b><small>Online masalar internet sürümünde açılır.</small></div>`;
     return `<div class="net-entry"><b><i class="nl-dot"></i>Arkadaşınla online</b>
-      <div class="ne-voice" role="group" aria-label="Sesli sohbet"><span>Sesli sohbet</span><button type="button" data-voice="1" class="${voicePref() ? 'on' : ''}">Evet</button><button type="button" data-voice="0" class="${voicePref() ? '' : 'on'}">Hayır</button></div>
+      <div class="ne-voice" role="group" aria-label="Sesli sohbet"${window.ALAZ_SESLI_SOHBET === true ? '' : ' hidden'}><span>Sesli sohbet</span><button type="button" data-voice="1" class="${voicePref() ? 'on' : ''}">Evet</button><button type="button" data-voice="0" class="${voicePref() ? '' : 'on'}">Hayır</button></div>
       <div class="ne-row"><button type="button" class="btn ne-create" data-net="create">Online masa kur</button>
       <form class="ne-join" data-net-form><input inputmode="numeric" maxlength="5" placeholder="Masa kodu" aria-label="Masa kodu"><button type="submit" class="btn">Katıl</button></form></div></div>`;
   }
@@ -192,6 +200,7 @@
    Açmayan oyuncu kimseyi duymaz, kimse de onu duymaz. */
 (function () {
   'use strict';
+  if (window.ALAZ_SESLI_SOHBET !== true) return;   // kapalıyken mikrofon kodu hiç çalışmaz, düğme eklenmez
   const H = () => window.AlazHost;
   const ICE = [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302'] }];
   const MIC = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M8.5 21h7"/></svg>';
