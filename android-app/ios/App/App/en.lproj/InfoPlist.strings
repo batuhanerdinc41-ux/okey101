@@ -1,0 +1,4 @@
+/* App name and permission texts (English) */
+"CFBundleDisplayName" = "ALAZ 101 Okey";
+"NSMicrophoneUsageDescription" = "The microphone is used only for optional voice chat with friends at your table. It turns on only when you tap the microphone button.";
+"NSUserTrackingUsageDescription" = "Allowing this lets rewarded ads be more relevant to you. The game and your chip rewards work the same if you say no.";

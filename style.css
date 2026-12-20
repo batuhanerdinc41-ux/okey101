@@ -2535,3 +2535,6 @@ footer.mine #rack#rack, footer.mine #rack#rack[data-th] { box-shadow: 0 9px 16px
 .xpop .setout { margin-top: 2px; padding: 8px 10px; font-size: 13px; }
 .chip.xon { color: var(--gold-hi); border-color: rgba(227,178,90,.6); }
 .lite .xpop { animation: none; }
+
+/* iPhone uygulaması (App Store): giriş misafir hesabıyla; henüz açık olmayan Google ve Apple düğmeleri gizli */
+.ios-app #googleWrap, .ios-app #appleBtn, .ios-app #login .or { display: none !important; }

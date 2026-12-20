@@ -12,6 +12,7 @@ const path = require('path');
 const P = require('./profile.js');
 const Tavla = require('./tavla.js');
 const CODES = require('./promos.js');
+const { accountUuid } = require('./apple.js');
 
 const UID_RE = /^[A-Za-z0-9_-]{6,40}$/;
 const sha = (s) => crypto.createHash('sha256').update(String(s)).digest('hex');
@@ -136,6 +137,7 @@ function create(opts = {}) {
   const ads = new Map();     // uid -> { nonce, at }
   const promoTries = new Map();
   const play = opts.play !== undefined ? opts.play : require('./play.js').create(env);   // Google Play doğrulaması (ayarlı değilse null)
+  const apple = opts.apple !== undefined ? opts.apple : require('./apple.js').create(env);   // App Store doğrulaması (anahtar gerekmez)
   let timer = null, lastError = '';
 
   const key = (uid) => 'acct:' + uid;
@@ -440,6 +442,7 @@ function create(opts = {}) {
      ödendiyse çipi bir kez verir ve jetonu tüketir (aynı paket yeniden alınabilsin). Çip paraya çevrilemez. */
   const acctTag = (uid) => 'u-' + uid;
   function buy(b) {
+    if (b && b.platform === 'ios') return buyIos(b);
     const uid = String(b.uid || '');
     return locked(uid, async () => {
       const a = await authed(b);
@@ -475,6 +478,43 @@ function create(opts = {}) {
       let consumed = v.consumptionState === 1;
       if (!consumed) { try { consumed = await play.consume(pack.id, token); } catch (e) { consumed = false; } }
       return ok({ profile: view(a.rec), granted, consumed, done: consumed });
+    });
+  }
+
+  /* Gerçek parayla çip (App Store, iPhone uygulaması). Telefon StoreKit'in imzalı işlem kaydını (JWS) gönderir;
+     sunucu imzayı Apple sertifika zinciriyle doğrular, çipi işlem numarası başına bir kez verir.
+     Telefon, sunucu "done" deyince işlemi StoreKit'te bitirir (finish). */
+  function buyIos(b) {
+    const uid = String(b.uid || '');
+    return locked(uid, async () => {
+      const a = await authed(b);
+      if (a.err) return a.err;
+      const pack = P.CHIP_PACKS.find((x) => x.id === String(b.productId || ''));
+      const jws = typeof b.token === 'string' && b.token.length > 100 && b.token.length < 30000 ? b.token : '';
+      if (!pack || !jws) return fail(400, 'Geçersiz satın alma.');
+      if (!apple) return fail(503, 'Satın alma şu an açık değil. Biraz sonra tekrar dene.', { profile: view(a.rec) });
+      const v = apple.check(jws);
+      if (!v || !v.transactionId) return fail(400, 'Satın alma doğrulanamadı.', { done: false, profile: view(a.rec) });
+      if (v.productId !== pack.id) return fail(400, 'Satın alma bu ürüne ait değil.', { done: true, profile: view(a.rec) });
+      if (v.accountToken && v.accountToken !== accountUuid(uid)) return fail(403, 'Bu satın alma başka bir hesaba ait.', { done: true, profile: view(a.rec) });
+      if (v.revoked) return fail(402, 'Bu satın alma iade edilmiş.', { done: true, profile: view(a.rec) });
+      const tk = 'buy:ios:' + v.transactionId;
+      const seen = await store.get(tk);
+      if (seen && seen.uid !== uid) return fail(409, 'Bu satın alma başka bir hesapta kullanılmış.', { done: true, profile: view(a.rec) });
+      let granted = 0;
+      if (!seen) {
+        const qty = Math.min(10, Math.max(1, v.quantity));
+        await store.set(tk, { uid, productId: pack.id, orderId: v.transactionId, at: now() });
+        const p = a.rec.prof;
+        p.chips += pack.chips * qty;
+        if (p.stats) p.stats.maxChips = Math.max(p.stats.maxChips || 0, p.chips);
+        const m = a.rec.meta;
+        m.buys = (m.buys || []).concat({ id: pack.id, order: 'ios:' + v.transactionId, at: now(), test: v.environment !== 'Production' }).slice(-50);
+        granted = pack.chips * qty;
+        save(a.rec);
+        await flush();
+      }
+      return ok({ profile: view(a.rec), granted, consumed: true, done: true });
     });
   }
 
@@ -551,7 +591,7 @@ function create(opts = {}) {
   }
 
   return {
-    open, act, wheel, promo, adStart, adClaim, linkGoogle, remove, peek, flush, soloStart, soloHand, soloEnd, buy, report, reports, acctTag, buyReady: () => !!play,
+    open, act, wheel, promo, adStart, adClaim, linkGoogle, remove, peek, flush, soloStart, soloHand, soloEnd, buy, report, reports, acctTag, buyReady: () => !!play, buyIosReady: () => !!apple,
     admin: async (uid, k) => { const p = await peek(uid, k); return isAdmin(p); },
     info: () => ({ storage: store.kind, cached: cache.size, pending: dirty.size, error: lastError }),
   };

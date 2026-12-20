@@ -1,1 +1,1 @@
-{ "name": "okey101", "version": "1.0.0", "private": true, "scripts": { "start": "node server.js", "test": "node test.js && node test-accounts.js && node test-kart.js && node test-tavla.js && node test-online.js" }, "engines": { "node": ">=18" } }
+{ "name": "okey101", "version": "1.0.0", "private": true, "scripts": { "start": "node server.js", "test": "node test.js && node test-accounts.js && node test-kart.js && node test-tavla.js && node test-online.js && node test-apple.js" }, "engines": { "node": ">=18" } }
