@@ -2538,3 +2538,4 @@ footer.mine #rack#rack, footer.mine #rack#rack[data-th] { box-shadow: 0 9px 16px
 
 /* iPhone uygulaması (App Store): giriş misafir hesabıyla; henüz açık olmayan Google ve Apple düğmeleri gizli */
 .ios-app #googleWrap, .ios-app #appleBtn, .ios-app #login .or { display: none !important; }
+.ios-noads #dockAd { display: none !important; }

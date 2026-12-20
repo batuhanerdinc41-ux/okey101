@@ -2638,7 +2638,10 @@
 
   /* Reklam izle, çip kazan. Ödülü sunucu verir; reklam en az P.AD_WATCH saniye açık kalmalı.
      Gerçek reklam ağı bağlanınca showRewarded() onu kullanır; o zamana kadar deneme reklamı gösterilir. */
-  const adLeft = () => (prof ? P.adStatus(prof, Date.now()).left : 0);
+  // iPhone'da gerçek AdMob birimi (window.OKEY_ADMOB_REWARDED_IOS) yokken reklam bölümü gizli: App Store'a deneme reklamı gitmesin
+  const IOS_NO_ADS = IOS_APP && !window.OKEY_ADMOB_REWARDED_IOS;
+  if (IOS_NO_ADS) document.documentElement.classList.add('ios-noads');
+  const adLeft = () => (IOS_NO_ADS ? 0 : prof ? P.adStatus(prof, Date.now()).left : 0);
   function paintAdDot() {
     const d = $('#adDot');
     if (!d || !prof) return;
@@ -2646,6 +2649,7 @@
     d.hidden = !n; d.textContent = n;
   }
   function adSheet(why) {
+    if (IOS_NO_ADS) return;
     if (OFFLINE) return toast('Reklam izleyerek çip kazanma online sürümde açılır.');
     const st = P.adStatus(prof, Date.now());
     const pips = Array.from({ length: st.max }, (_, i) => `<i class="${i < st.used ? 'used' : ''}"></i>`).join('');

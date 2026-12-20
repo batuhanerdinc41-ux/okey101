@@ -55,6 +55,8 @@ jobs:
   build:
     runs-on: macos-26
     timeout-minutes: 60
+    permissions:
+      contents: write
     defaults:
       run:
         shell: bash
@@ -76,7 +78,16 @@ jobs:
       - name: Paketler
         run: npm install
       - name: Web dosyaları ve Capacitor (iOS)
-        run: npm run sync:ios
+        env:
+          # AdMob hesabı açılınca Settings > Secrets and variables > Actions > Variables:
+          # ADMOB_IOS_APP_ID (ca-app-pub-...~...) ve ADMOB_IOS_REWARDED (ca-app-pub-.../...)
+          OKEY_ADMOB_REWARDED_IOS: ${{ vars.ADMOB_IOS_REWARDED }}
+          ADMOB_IOS_APP_ID: ${{ vars.ADMOB_IOS_APP_ID }}
+        run: |
+          npm run sync:ios
+          if [ -n "$ADMOB_IOS_APP_ID" ]; then
+            /usr/libexec/PlistBuddy -c "Set :GADApplicationIdentifier $ADMOB_IOS_APP_ID" ios/App/App/Info.plist
+          fi
       - name: Paket bağımlılıkları (Swift Package Manager)
         run: xcodebuild -resolvePackageDependencies -project ios/App/App.xcodeproj -scheme App
 
@@ -112,6 +123,19 @@ jobs:
           sleep 25 && xcrun simctl io "$DEV" screenshot "$RUNNER_TEMP/ekran/acilis-25sn.png"
           sleep 35 && xcrun simctl io "$DEV" screenshot "$RUNNER_TEMP/ekran/acilis-60sn.png"
           xcrun simctl spawn "$DEV" log show --last 2m --predicate 'process == "App"' > "$RUNNER_TEMP/ekran/uygulama-gunlugu.txt" || true
+      - name: Simülatör görüntülerini ios-ekran dalına koy
+        if: always() && github.event_name == 'push'
+        continue-on-error: true
+        working-directory: ${{ runner.temp }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          [ -d ekran ] || exit 0
+          cd ekran
+          git init -q -b ios-ekran
+          git -c user.name="github-actions" -c user.email="github-actions@users.noreply.github.com" add .
+          git -c user.name="github-actions" -c user.email="github-actions@users.noreply.github.com" commit -q -m "iOS simülatör ekranı ${GITHUB_SHA::7}"
+          git push -f "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" ios-ekran
       - uses: actions/upload-artifact@v4
         if: always()
         with:
