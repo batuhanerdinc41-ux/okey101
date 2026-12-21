@@ -50,7 +50,7 @@ const test = async (name, fn) => { try { await fn(); passed++; } catch (e) { con
     assert.strictEqual(u, Apple.accountUuid('uABCDEF123'));
     assert.notStrictEqual(u, Apple.accountUuid('uABCDEF124'));
   });
-  await test('hesapta çip bir kez yüklenir, başka hesap ve iade reddedilir', async () => {
+  await test('hesapta çip bir kez yüklenir, Elmas paketi Elmas verir, başka hesap ve iade reddedilir', async () => {
     const S = Accounts.create({ store: Accounts.memoryStore(), env: {}, play: null, apple: A });
     const a = await S.open({ uid: 'uIOSIOSIOS01', local: P.newProfile({ name: 'İpek', uid: 'uIOSIOSIOS01' }) });
     const b = await S.open({ uid: 'uIOSIOSIOS02', local: P.newProfile({ name: 'Can', uid: 'uIOSIOSIOS02' }) });
@@ -74,6 +74,11 @@ const test = async (name, fn) => { try { await fn(); passed++; } catch (e) { con
     const fake = jws(tx({ transactionId: '2000000997' }), { key: OTHER_KEY });
     r = await S.buy({ uid: 'uIOSIOSIOS02', key: b.body.key, platform: 'ios', productId: 'cip_100k', token: fake });
     assert.strictEqual(r.status, 400); assert.strictEqual(r.body.done, false);
+    const gems0 = (await S.open({ uid: 'uIOSIOSIOS02', key: b.body.key })).body.profile.gems, chips0 = b.body.profile.chips;
+    const tokG = jws(tx({ transactionId: '2000000555', productId: 'elmas_1.400', appAccountToken: Apple.accountUuid('uIOSIOSIOS02') }));
+    r = await S.buy({ uid: 'uIOSIOSIOS02', key: b.body.key, platform: 'ios', productId: 'elmas_1.400', token: tokG });
+    assert.strictEqual(r.status, 200); assert.strictEqual(r.body.gems, 1400); assert.strictEqual(r.body.granted, 0);
+    assert.strictEqual(r.body.profile.gems, gems0 + 1400); assert.strictEqual(r.body.profile.chips, chips0);
     assert.strictEqual(S.buyIosReady(), true);
   });
   console.log('App Store testleri geçti:', passed);

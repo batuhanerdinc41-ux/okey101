@@ -18,6 +18,7 @@
 <link rel="stylesheet" href="kart.css">
 <link rel="stylesheet" href="tavla.css">
 <link rel="stylesheet" href="oyun-online.css">
+<link rel="stylesheet" href="lobi.css">
 </head>
 <body class="playing">
 <!--APP-->
@@ -67,6 +68,7 @@
     <button id="wheelBtn" type="button" aria-label="Günlük çark"><svg viewBox="-50 -50 100 100" aria-hidden="true"><defs><linearGradient id="wgoldm" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff2b8"/><stop offset=".5" stop-color="#ffcf4a"/><stop offset="1" stop-color="#d9962a"/></linearGradient></defs><circle r="49" fill="#2a1b04"/><g id="miniWheel"></g></svg><span class="wtxt"><b>ÇARK</b><small id="wheelState">Hazır!</small></span></button>
     <button id="gemsBtn" type="button" aria-label="Elmas"><i class="gem" aria-hidden="true"><svg viewBox="0 0 24 24"><path class="g1" d="M6.5 3h11L22 9l-10 12L2 9z"/><path class="g2" d="M2 9h20L12 21z"/><path class="g3" d="M6.5 3L9 9l3-6 3 6 2.5-6"/><path class="g4" d="M9 9l3 12 3-12"/></svg></i><b id="gemsNum">0</b><u aria-hidden="true">+</u></button>
     <button id="chipsBtn" type="button" aria-label="Çipler"><span class="coin" aria-hidden="true"></span><b id="chipsNum">0</b><u aria-hidden="true">+</u></button>
+    <button id="inboxBtn" type="button" aria-label="Davetler"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 10a6 6 0 0 1 12 0c0 4.2 1.6 6 2.4 7H3.6C4.4 16 6 14.2 6 10z"/><path d="M10 20.2a2.2 2.2 0 0 0 4 0"/></svg><span id="inboxDot" class="dot" hidden></span></button>
     <div class="setwrap">
       <button id="setBtn" type="button" aria-label="Ayarlar" aria-haspopup="true" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
       <div id="setPop" role="menu" aria-label="Ayarlar" hidden>
@@ -75,6 +77,8 @@
         <div class="setrow"><span>Müzik</span><button id="musicBtn" type="button" class="chip musbtn" aria-label="Müziği kapat" aria-pressed="true"></button></div>
         <div class="setrow"><span>Düşük grafik<small class="sr-sub">Zayıf telefonda akıcı oynar</small></span><button id="gfxBtn" type="button" class="chip gfxbtn" aria-pressed="false">Kapalı</button></div>
         <div class="setrow"><span>Masa rengi</span><div id="feltPick" class="feltpick"></div></div>
+        <div class="setrow"><span>Masa davetleri<small class="sr-sub">Kimler seni masasına çağırabilir</small></span><button id="invPrefBtn" type="button" class="chip invbtn">Herkes</button></div>
+        <div class="setrow"><span>Çevrimiçi görün<small class="sr-sub">Kapalıyken listede çıkmazsın</small></span><button id="visPrefBtn" type="button" class="chip visbtn" aria-pressed="true">Açık</button></div>
         <button id="blockedBtn" type="button" class="setline">Engellenen oyuncular</button>
         <button id="reportsBtn" type="button" class="setline" hidden>Şikayetler (yönetici)</button>
         <button id="logoutBtn" type="button" class="setout">Hesaptan çık</button>
@@ -82,38 +86,9 @@
       </div>
     </div>
   </div>
-  <section class="modes" aria-label="Oyun modları">
-    <button id="modeClassic" type="button" class="mcard on">
-      <span class="art" aria-hidden="true"><span class="tile c0"><b>1</b><i></i></span><span class="tile c3"><b>0</b><i></i></span><span class="tile c2"><b>1</b><i></i></span></span>
-      <span class="big101" aria-hidden="true">101</span><span class="live pop" aria-hidden="true">★ EN POPÜLER</span>
-      <b>Klasik 101</b><small>Seri, çift, okey. Kazanana masa ×4!</small>
-      <span class="play"><span class="p-new">Oyna</span><span class="p-resume">Devam et</span><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M3 1.5 9.5 6 3 10.5z"/></svg></span>
-    </button>
-    <button id="modeTavla" type="button" class="mcard vcard">
-      <span class="art" aria-hidden="true"><svg class="vboard" viewBox="0 0 200 120"><defs>
-        <linearGradient id="vbW" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#6a3816"/><stop offset=".5" stop-color="#3a1c0a"/><stop offset="1" stop-color="#2a1206"/></linearGradient>
-        <linearGradient id="vbG" x1="0" x2="1"><stop offset="0" stop-color="#8a5a08"/><stop offset=".3" stop-color="#e6ad2e"/><stop offset=".5" stop-color="#fff3bf"/><stop offset=".75" stop-color="#d99a22"/><stop offset="1" stop-color="#6e4604"/></linearGradient>
-        <radialGradient id="vbC1" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="#fff"/><stop offset=".8" stop-color="#dccdaa"/><stop offset="1" stop-color="#a99064"/></radialGradient>
-        <radialGradient id="vbC2" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="#5a5a60"/><stop offset=".8" stop-color="#0a0a0c"/><stop offset="1" stop-color="#000"/></radialGradient>
-        <linearGradient id="vbD" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fffdf6"/><stop offset="1" stop-color="#cdb88e"/></linearGradient></defs>
-        <rect x="4" y="8" width="192" height="104" rx="10" fill="url(#vbW)" stroke="url(#vbG)" stroke-width="2"/>
-        <rect x="13" y="16" width="81" height="88" rx="3" fill="#0d2a1f"/><rect x="106" y="16" width="81" height="88" rx="3" fill="#0d2a1f"/>
-        <g fill="#f1e2bc"><path d="M14 16h13l-6.5 38z"/><path d="M41 16h13l-6.5 38z"/><path d="M68 16h13l-6.5 38z"/><path d="M120 16h13l-6.5 38z"/><path d="M147 16h13l-6.5 38z"/><path d="M174 16h12l-6 38z"/>
-        <path d="M27.5 104h13l-6.5 -38z"/><path d="M54.5 104h13l-6.5 -38z"/><path d="M81 104h13l-6.5 -38z"/><path d="M107 104h13l-6.5 -38z"/><path d="M133 104h13l-6.5 -38z"/><path d="M160 104h13l-6.5 -38z"/></g>
-        <g fill="#8e1a20"><path d="M27.5 16h13l-6.5 38z"/><path d="M54.5 16h13l-6.5 38z"/><path d="M81 16h12l-6 38z"/><path d="M107 16h13l-6.5 38z"/><path d="M133 16h13l-6.5 38z"/><path d="M160 16h13l-6.5 38z"/>
-        <path d="M14 104h13l-6.5 -38z"/><path d="M41 104h13l-6.5 -38z"/><path d="M68 104h13l-6.5 -38z"/><path d="M120 104h13l-6.5 -38z"/><path d="M147 104h13l-6.5 -38z"/><path d="M174 104h12l-6 -38z"/></g>
-        <g stroke="#c9a24a" stroke-width=".8"><circle cx="20.5" cy="23" r="6.3" fill="url(#vbC2)"/><circle cx="20.5" cy="35" r="6.3" fill="url(#vbC2)"/><circle cx="180" cy="97" r="6.3" fill="url(#vbC2)"/><circle cx="153.5" cy="97" r="6.3" fill="url(#vbC2)"/><circle cx="153.5" cy="85" r="6.3" fill="url(#vbC2)"/></g>
-        <g stroke="#a88c58" stroke-width=".8"><circle cx="20.5" cy="97" r="6.3" fill="url(#vbC1)"/><circle cx="20.5" cy="85" r="6.3" fill="url(#vbC1)"/><circle cx="74.5" cy="23" r="6.3" fill="url(#vbC1)"/><circle cx="180" cy="23" r="6.3" fill="url(#vbC1)"/><circle cx="180" cy="35" r="6.3" fill="url(#vbC1)"/><circle cx="126.5" cy="97" r="6.3" fill="url(#vbC1)"/></g>
-        <rect x="94" y="8" width="12" height="104" fill="url(#vbW)"/><circle cx="100" cy="60" r="7" fill="#1a0c04" stroke="url(#vbG)" stroke-width="1.5"/>
-        <g class="vd1"><rect x="124" y="46" width="22" height="22" rx="5" fill="url(#vbD)" stroke="#8a6a2a" transform="rotate(-14 135 57)"/><g fill="#1a1410" transform="rotate(-14 135 57)"><circle cx="129" cy="51" r="2"/><circle cx="141" cy="51" r="2"/><circle cx="129" cy="63" r="2"/><circle cx="141" cy="63" r="2"/><circle cx="135" cy="57" r="2" fill="#b3141c"/></g></g>
-        <g class="vd2"><rect x="152" y="52" width="22" height="22" rx="5" fill="url(#vbD)" stroke="#8a6a2a" transform="rotate(12 163 63)"/><g fill="#1a1410" transform="rotate(12 163 63)"><circle cx="157" cy="57" r="2"/><circle cx="169" cy="57" r="2"/><circle cx="157" cy="63" r="2"/><circle cx="169" cy="63" r="2"/><circle cx="157" cy="69" r="2"/><circle cx="169" cy="69" r="2"/></g></g>
-      </svg></span>
-      <span class="live" aria-hidden="true">✦ YENİ</span>
-      <b>Tavla</b><small>Türk tavlası, mars 2</small>
-      <span class="play"><span class="p-new">Oyna</span><span class="p-resume">Devam et</span><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M3 1.5 9.5 6 3 10.5z"/></svg></span>
-    </button>
-    <button id="modeTourney" type="button" class="mcard tcard">
-      <span class="art" aria-hidden="true"><span class="trophy">
+  <div class="salon">
+    <aside class="sside" aria-label="Etkinlikler">
+      <button id="modeTourney" type="button" class="sban sb-tour"><span class="sb-art" aria-hidden="true"><span class="trophy">
         <svg class="tr-fire" viewBox="0 0 100 100"><defs>
           <radialGradient id="trF1" cx=".5" cy=".85" r=".75"><stop offset="0" stop-color="#ffdf6b"/><stop offset=".45" stop-color="#ff7a1a"/><stop offset="1" stop-color="#c1200a" stop-opacity="0"/></radialGradient>
           <radialGradient id="trF2" cx=".5" cy=".9" r=".7"><stop offset="0" stop-color="#fff6c4"/><stop offset=".5" stop-color="#ffc23a"/><stop offset="1" stop-color="#ff6a00" stop-opacity="0"/></radialGradient></defs>
@@ -140,19 +115,8 @@
           <path d="M22 54h20l2.5 6h-25z" fill="url(#trG)"/>
           <rect x="16" y="60" width="32" height="13" rx="2" fill="url(#trW)" stroke="#8a5a08" stroke-width=".8"/>
           <rect x="24" y="63.5" width="16" height="5.5" rx="1" fill="url(#trG)"/>
-        </svg></span></span>
-      <b>Turnuva</b><small id="tourneyHint">16 kişilik eleme</small><span class="live" aria-hidden="true">CANLI</span>
-    </button>
-    <button id="modeHazard" type="button" class="mcard hcard">
-      <span class="art" aria-hidden="true"><span class="tile c1 hz hz-zumrut"><b>7</b><i></i></span><span class="tile c2 hz hz-yakut"><b>×</b><i></i></span></span>
-      <b>Hazard 101</b><small>Renkli taşlar ortalığı katlar</small><span class="live new" aria-hidden="true">YENİ</span>
-    </button>
-    <button id="modeKart" type="button" class="mcard kcard">
-      <span class="art" aria-hidden="true"><span class="kc k-y num f0"><i class="kc-c tl">7</i><span class="kc-mid"><svg class="gem" viewBox="0 0 60 60"><path class="f0" d="M30 2 52 16v28L30 58 8 44V16z"/><path class="f1" d="M30 2 52 16 30 24 8 16z"/><path class="f2" d="M8 16 30 24v34L8 44z"/><path class="f3" d="M52 16 30 24v34l22-14z"/><path class="f4" d="M19 20h22l-11 7z"/></svg><b>7</b></span></span><span class="kc k-s act f1"><i class="kc-c tl">+2</i><span class="kc-mid"><svg class="gem" viewBox="0 0 60 60"><path class="f0" d="M30 2 52 16v28L30 58 8 44V16z"/><path class="f1" d="M30 2 52 16 30 24 8 16z"/><path class="f2" d="M8 16 30 24v34L8 44z"/><path class="f3" d="M52 16 30 24v34l22-14z"/><path class="f4" d="M19 20h22l-11 7z"/></svg><b>+2</b></span></span><span class="kc k-z num f2"><i class="kc-c tl">4</i><span class="kc-mid"><svg class="gem" viewBox="0 0 60 60"><path class="f0" d="M30 2 52 16v28L30 58 8 44V16z"/><path class="f1" d="M30 2 52 16 30 24 8 16z"/><path class="f2" d="M8 16 30 24v34L8 44z"/><path class="f3" d="M52 16 30 24v34l22-14z"/><path class="f4" d="M19 20h22l-11 7z"/></svg><b>4</b></span></span><span class="kc k-w act f3"><i class="kc-c tl">✦</i><span class="kc-mid"><span class="quad"><i class="q-y"></i><i class="q-s"></i><i class="q-z"></i><i class="q-k"></i></span></span></span></span>
-      <b>Dört Renk</b><small>Renk ya da sayı eşle</small><span class="live new" aria-hidden="true">YENİ</span>
-    </button>
-    <button id="modeRank" type="button" class="mcard rcard">
-      <span class="art" aria-hidden="true"><span class="rklogo">
+        </svg></span></span><span class="sb-txt"><b>Turnuva</b><small id="tourneyHint">16 kişilik eleme</small></span><span class="sb-tag">CANLI</span></button>
+      <button id="modeRank" type="button" class="sban sb-rank"><span class="sb-art" aria-hidden="true"><span class="rklogo">
         <svg viewBox="0 0 90 80"><defs>
           <linearGradient id="rkA" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#bfe3ff"/><stop offset=".25" stop-color="#5fb2ff"/><stop offset="1" stop-color="#1b4f8f"/></linearGradient>
           <linearGradient id="rkB" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff3bf"/><stop offset=".3" stop-color="#ffc93c"/><stop offset="1" stop-color="#9a6206"/></linearGradient>
@@ -168,18 +132,77 @@
           <path class="rk-tw t1" d="M14 30l1 3 3 1-3 1-1 3-1-3-3-1 3-1z" fill="#fff"/>
           <path class="rk-tw t2" d="M68 40l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8z" fill="#fff"/>
           <path class="rk-tw t3" d="M58 16l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8z" fill="#fff"/>
-        </svg></span></span>
-      <b>Sıralama</b><small id="rankHint">Haftalık liderlik</small><span id="rankTimer" class="live" aria-hidden="true"></span>
-    </button>
-  </section>
-  <nav class="dock" aria-label="Menü">
-    <button id="dockMarket" type="button" class="mkt"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9l1.5-5h13L20 9M4 9h16v2a2.5 2.5 0 0 1-5 0 2.5 2.5 0 0 1-5 0 2.5 2.5 0 0 1-5 0zM5 13v7h14v-7M10 20v-4h4v4"/></svg>Market</button>
-    <button id="dockMissions" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4h6v3H9zM7 5.5H5v15h14v-15h-2"/><path d="M8.5 12l2 2 4-4M8.5 17h7"/></svg>Görevler<span id="missionDot" class="dot" hidden></span></button>
-    <button id="dockFriends" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.6 2.7-6 6-6s6 2.4 6 6M16 5.2a3.2 3.2 0 0 1 0 5.6M18 14.4c2 .8 3 2.700 3 5.600"/></svg>Arkadaşlar<span id="friendDot" class="dot" hidden></span></button>
-    <button id="dockDaily" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="9" width="18" height="12" rx="2"/><path d="M12 9v12M3 13h18M12 9C9 9 7 7.800 7 6.200 7 4.700 8.200 4 9.400 4 11 4 12 6 12 9zM12 9c3 0 5-1.200 5-2.800C17 4.700 15.800 4 14.600 4 13 4 12 6 12 9z"/></svg>Günlük bonus<span id="dailyDot" class="dot" hidden>!</span></button>
-    <button id="dockAd" type="button" class="adb"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M10 9.2v5.6l4.8-2.8z"/></svg>Çip kazan<span id="adDot" class="dot" hidden></span></button>
-    <button id="dockRules" type="button" data-rules><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3zM5 17a3 3 0 0 1 3-3h11M9 8h6"/></svg>Kurallar</button>
-    <button id="dockMe" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="3.600"/><path d="M4.500 20c.6-4 3.600-6 7.500-6s6.900 2 7.500 6"/></svg>Profil</button>
+        </svg></span></span><span class="sb-txt"><b>Sıralama</b><small id="rankHint">Haftalık liderlik</small></span><span id="rankTimer" class="sb-tag" aria-hidden="true"></span></button>
+      <button id="dockMissions" type="button" class="sban sb-miss"><span class="sb-art" aria-hidden="true"><svg viewBox="0 0 48 48"><defs><linearGradient id="msP" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff8e6"/><stop offset="1" stop-color="#e8d5a8"/></linearGradient><linearGradient id="msC" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe08a"/><stop offset="1" stop-color="#b07a1c"/></linearGradient></defs><rect x="9" y="7" width="30" height="36" rx="4" fill="#7a4c1c"/><rect x="12" y="11" width="24" height="29" rx="2" fill="url(#msP)"/><rect x="17" y="4" width="14" height="7" rx="2.5" fill="url(#msC)"/><path d="M16 20l2.4 2.4 4.4-4.6M16 28l2.4 2.4 4.4-4.6" fill="none" stroke="#1f8a55" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/><path d="M25 20h7M25 28h7M16 35h16" stroke="#9c8a63" stroke-width="2.2" stroke-linecap="round"/></svg></span><span class="sb-txt"><b>Görevler</b><small>Her gün 3 görev</small></span><span id="missionDot" class="dot" hidden></span></button>
+    </aside>
+    <section class="shelf" aria-label="Oyunlar">
+      <div class="sl sl-klasik">
+        <button id="modeClassic" type="button" class="sl-card">
+          <span class="sl-plate"><b>Klasik 101</b><small>Seri, çift, okey</small></span>
+          <span class="sl-stage" aria-hidden="true"><span class="sl-rays"></span><span class="sl-art a-klasik"><span class="tile c0"><b>1</b><i></i></span><span class="tile c3"><b>0</b><i></i></span><span class="tile c2"><b>1</b><i></i></span></span><span class="sl-podium"></span></span>
+          <span class="sl-live none" data-live="okey"><i></i><span>Masa kur, ilk sen ol</span></span>
+          <span class="sl-resume">Devam et</span>
+        </button>
+        <div class="sl-acts"><button type="button" class="b3 blue" data-tables="okey">Masalar</button><button type="button" class="b3 amber" data-play="modeClassic">Oyna</button></div>
+      </div>
+      <div class="sl sl-hazard">
+        <button id="modeHazard" type="button" class="sl-card">
+          <span class="sl-plate"><b>Hazard 101</b><small>Renkli taşlar katlar</small></span>
+          <span class="sl-stage" aria-hidden="true"><span class="sl-rays"></span><span class="sl-art a-hazard"><span class="tile c1 hz hz-zumrut"><b>7</b><i></i></span><span class="tile c2 hz hz-yakut"><b>×</b><i></i></span></span><span class="sl-podium"></span></span>
+          <span class="sl-live none" data-live="hazard"><i></i><span>Masa kur, ilk sen ol</span></span>
+          <span class="sl-resume">Devam et</span>
+        </button>
+        <div class="sl-acts"><button type="button" class="b3 blue" data-tables="hazard">Masalar</button><button type="button" class="b3 amber" data-play="modeHazard">Oyna</button></div>
+      </div>
+      <div class="sl sl-tavla">
+        <button id="modeTavla" type="button" class="sl-card">
+          <span class="sl-plate"><b>Tavla</b><small>Türk tavlası, mars 2</small></span>
+          <span class="sl-stage" aria-hidden="true"><span class="sl-rays"></span><span class="sl-art a-tavla"><svg class="vboard" viewBox="0 0 200 120"><defs>
+        <linearGradient id="vbW" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#6a3816"/><stop offset=".5" stop-color="#3a1c0a"/><stop offset="1" stop-color="#2a1206"/></linearGradient>
+        <linearGradient id="vbG" x1="0" x2="1"><stop offset="0" stop-color="#8a5a08"/><stop offset=".3" stop-color="#e6ad2e"/><stop offset=".5" stop-color="#fff3bf"/><stop offset=".75" stop-color="#d99a22"/><stop offset="1" stop-color="#6e4604"/></linearGradient>
+        <radialGradient id="vbC1" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="#fff"/><stop offset=".8" stop-color="#dccdaa"/><stop offset="1" stop-color="#a99064"/></radialGradient>
+        <radialGradient id="vbC2" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="#5a5a60"/><stop offset=".8" stop-color="#0a0a0c"/><stop offset="1" stop-color="#000"/></radialGradient>
+        <linearGradient id="vbD" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fffdf6"/><stop offset="1" stop-color="#cdb88e"/></linearGradient></defs>
+        <rect x="4" y="8" width="192" height="104" rx="10" fill="url(#vbW)" stroke="url(#vbG)" stroke-width="2"/>
+        <rect x="13" y="16" width="81" height="88" rx="3" fill="#0d2a1f"/><rect x="106" y="16" width="81" height="88" rx="3" fill="#0d2a1f"/>
+        <g fill="#f1e2bc"><path d="M14 16h13l-6.5 38z"/><path d="M41 16h13l-6.5 38z"/><path d="M68 16h13l-6.5 38z"/><path d="M120 16h13l-6.5 38z"/><path d="M147 16h13l-6.5 38z"/><path d="M174 16h12l-6 38z"/>
+        <path d="M27.5 104h13l-6.5 -38z"/><path d="M54.5 104h13l-6.5 -38z"/><path d="M81 104h13l-6.5 -38z"/><path d="M107 104h13l-6.5 -38z"/><path d="M133 104h13l-6.5 -38z"/><path d="M160 104h13l-6.5 -38z"/></g>
+        <g fill="#8e1a20"><path d="M27.5 16h13l-6.5 38z"/><path d="M54.5 16h13l-6.5 38z"/><path d="M81 16h12l-6 38z"/><path d="M107 16h13l-6.5 38z"/><path d="M133 16h13l-6.5 38z"/><path d="M160 16h13l-6.5 38z"/>
+        <path d="M14 104h13l-6.5 -38z"/><path d="M41 104h13l-6.5 -38z"/><path d="M68 104h13l-6.5 -38z"/><path d="M120 104h13l-6.5 -38z"/><path d="M147 104h13l-6.5 -38z"/><path d="M174 104h12l-6 -38z"/></g>
+        <g stroke="#c9a24a" stroke-width=".8"><circle cx="20.5" cy="23" r="6.3" fill="url(#vbC2)"/><circle cx="20.5" cy="35" r="6.3" fill="url(#vbC2)"/><circle cx="180" cy="97" r="6.3" fill="url(#vbC2)"/><circle cx="153.5" cy="97" r="6.3" fill="url(#vbC2)"/><circle cx="153.5" cy="85" r="6.3" fill="url(#vbC2)"/></g>
+        <g stroke="#a88c58" stroke-width=".8"><circle cx="20.5" cy="97" r="6.3" fill="url(#vbC1)"/><circle cx="20.5" cy="85" r="6.3" fill="url(#vbC1)"/><circle cx="74.5" cy="23" r="6.3" fill="url(#vbC1)"/><circle cx="180" cy="23" r="6.3" fill="url(#vbC1)"/><circle cx="180" cy="35" r="6.3" fill="url(#vbC1)"/><circle cx="126.5" cy="97" r="6.3" fill="url(#vbC1)"/></g>
+        <rect x="94" y="8" width="12" height="104" fill="url(#vbW)"/><circle cx="100" cy="60" r="7" fill="#1a0c04" stroke="url(#vbG)" stroke-width="1.5"/>
+        <g class="vd1"><rect x="124" y="46" width="22" height="22" rx="5" fill="url(#vbD)" stroke="#8a6a2a" transform="rotate(-14 135 57)"/><g fill="#1a1410" transform="rotate(-14 135 57)"><circle cx="129" cy="51" r="2"/><circle cx="141" cy="51" r="2"/><circle cx="129" cy="63" r="2"/><circle cx="141" cy="63" r="2"/><circle cx="135" cy="57" r="2" fill="#b3141c"/></g></g>
+        <g class="vd2"><rect x="152" y="52" width="22" height="22" rx="5" fill="url(#vbD)" stroke="#8a6a2a" transform="rotate(12 163 63)"/><g fill="#1a1410" transform="rotate(12 163 63)"><circle cx="157" cy="57" r="2"/><circle cx="169" cy="57" r="2"/><circle cx="157" cy="63" r="2"/><circle cx="169" cy="63" r="2"/><circle cx="157" cy="69" r="2"/><circle cx="169" cy="69" r="2"/></g></g>
+      </svg></span><span class="sl-podium"></span></span>
+          <span class="sl-live none" data-live="tavla"><i></i><span>Masa kur, ilk sen ol</span></span>
+          <span class="sl-resume">Devam et</span>
+        </button>
+        <div class="sl-acts"><button type="button" class="b3 blue" data-tables="tavla">Masalar</button><button type="button" class="b3 amber" data-play="modeTavla">Oyna</button></div>
+      </div>
+      <div class="sl sl-kart">
+        <button id="modeKart" type="button" class="sl-card">
+          <span class="sl-plate"><b>Dört Renk</b><small>Renk ya da sayı eşle</small></span>
+          <span class="sl-stage" aria-hidden="true"><span class="sl-rays"></span><span class="sl-art a-kart"><span class="kc k-y num f0"><i class="kc-c tl">7</i><span class="kc-mid"><svg class="gem" viewBox="0 0 60 60"><path class="f0" d="M30 2 52 16v28L30 58 8 44V16z"/><path class="f1" d="M30 2 52 16 30 24 8 16z"/><path class="f2" d="M8 16 30 24v34L8 44z"/><path class="f3" d="M52 16 30 24v34l22-14z"/><path class="f4" d="M19 20h22l-11 7z"/></svg><b>7</b></span></span><span class="kc k-s act f1"><i class="kc-c tl">+2</i><span class="kc-mid"><svg class="gem" viewBox="0 0 60 60"><path class="f0" d="M30 2 52 16v28L30 58 8 44V16z"/><path class="f1" d="M30 2 52 16 30 24 8 16z"/><path class="f2" d="M8 16 30 24v34L8 44z"/><path class="f3" d="M52 16 30 24v34l22-14z"/><path class="f4" d="M19 20h22l-11 7z"/></svg><b>+2</b></span></span><span class="kc k-z num f2"><i class="kc-c tl">4</i><span class="kc-mid"><svg class="gem" viewBox="0 0 60 60"><path class="f0" d="M30 2 52 16v28L30 58 8 44V16z"/><path class="f1" d="M30 2 52 16 30 24 8 16z"/><path class="f2" d="M8 16 30 24v34L8 44z"/><path class="f3" d="M52 16 30 24v34l22-14z"/><path class="f4" d="M19 20h22l-11 7z"/></svg><b>4</b></span></span><span class="kc k-w act f3"><i class="kc-c tl">✦</i><span class="kc-mid"><span class="quad"><i class="q-y"></i><i class="q-s"></i><i class="q-z"></i><i class="q-k"></i></span></span></span></span><span class="sl-podium"></span></span>
+          <span class="sl-live none" data-live="kart"><i></i><span>Masa kur, ilk sen ol</span></span>
+          <span class="sl-resume">Devam et</span>
+        </button>
+        <div class="sl-acts"><button type="button" class="b3 blue" data-tables="kart">Masalar</button><button type="button" class="b3 amber" data-play="modeKart">Oyna</button></div>
+      </div>
+    </section>
+  </div>
+  <nav class="sfoot" aria-label="Menü">
+    <div class="sf-round">
+      <button id="dockFriends" type="button" class="rb" aria-label="Arkadaşlar"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.6 2.7-6 6-6s6 2.4 6 6M16 5.2a3.2 3.2 0 0 1 0 5.6M18 14.4c2 .8 3 2.700 3 5.600"/></svg><em>Arkadaşlar</em><span id="friendDot" class="dot" hidden></span></button>
+      <button id="dockMe" type="button" class="rb" aria-label="Profil"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="3.600"/><path d="M4.500 20c.6-4 3.600-6 7.500-6s6.900 2 7.500 6"/></svg><em>Profil</em></button>
+      <button id="dockRules" type="button" class="rb" data-rules aria-label="Kurallar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3zM5 17a3 3 0 0 1 3-3h11M9 8h6"/></svg><em>Kurallar</em></button>
+    </div>
+    <button id="quickBtn" type="button" class="hemen"><b>HEMEN OYNA</b><small id="onlineNum">Açık bir masaya otur</small></button>
+    <div class="sf-tiles">
+      <button id="dockMarket" type="button" class="tl mkt"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9l1.5-5h13L20 9M4 9h16v2a2.5 2.5 0 0 1-5 0 2.5 2.5 0 0 1-5 0 2.5 2.5 0 0 1-5 0zM5 13v7h14v-7M10 20v-4h4v4"/></svg><span>Market</span></button>
+      <button id="dockDaily" type="button" class="tl dly"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="9" width="18" height="12" rx="2"/><path d="M12 9v12M3 13h18M12 9C9 9 7 7.800 7 6.200 7 4.700 8.200 4 9.400 4 11 4 12 6 12 9zM12 9c3 0 5-1.200 5-2.800C17 4.700 15.800 4 14.600 4 13 4 12 6 12 9z"/></svg><span>Günlük bonus</span><span id="dailyDot" class="dot" hidden>!</span></button>
+      <button id="dockAd" type="button" class="tl adb"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M10 9.2v5.6l4.8-2.8z"/></svg><span>Çip kazan</span><span id="adDot" class="dot" hidden></span></button>
+    </div>
   </nav>
   <p class="credit">Yapımcı: <b>Alaz Studio</b></p>
 </main>
@@ -224,6 +247,7 @@
     <button id="resume" class="btn gold" hidden>Yarım kalan oyuna devam et</button>
     <div id="online">
       <div class="ne-voice" role="group" aria-label="Sesli sohbet"><span>Sesli sohbet</span><button type="button" data-voice="1" class="on">Evet</button><button type="button" data-voice="0">Hayır</button></div>
+      <div class="ne-open" role="group" aria-label="Masa görünürlüğü"><span>Masa</span><button type="button" data-open="1" class="on">Herkese açık</button><button type="button" data-open="0">Yalnız kodla</button></div>
       <button id="create" class="btn gold">Online masa kur</button>
       <form id="joinForm" class="row">
         <input id="code" inputmode="numeric" maxlength="5" placeholder="Masa kodu" aria-label="Masa kodu">
@@ -241,7 +265,8 @@
   <div class="col lb-left">
     <div class="codebar">
       <div class="lcode"><small>Masa kodu</small><div id="lobbyCode" class="code"></div></div>
-      <button id="share" class="btn invite" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 13.5l6.8 4M15.4 6.5l-6.8 4"/></svg><span>Davet et</span></button>
+      <button id="callBtn" class="btn gold callbtn" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.6 2.7-6 6-6s6 2.4 6 6M19 8v6M16 11h6"/></svg><span>Oyuncu çağır</span></button>
+      <button id="share" class="btn invite" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 13.5l6.8 4M15.4 6.5l-6.8 4"/></svg><span>Bağlantı</span></button>
     </div>
     <input id="shareUrl" readonly hidden aria-label="Davet bağlantısı">
     <div id="seats"></div>
@@ -364,5 +389,6 @@
 <script src="kart.js"></script>
 <script src="tavla.js"></script>
 <script src="tavla-ui.js"></script>
+<script src="lobi.js"></script>
 </body>
 </html>
