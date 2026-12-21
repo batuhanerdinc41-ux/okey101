@@ -2817,13 +2817,15 @@
     if (!admob) {
       admob = nativePlugin('AdMob');
       if (!admob) return null;
-      admobReady = admob.initialize({ initializeForTesting: ADMOB_TEST }).catch(() => { admob = null; });
+      admobReady = admob.initialize({ initializeForTesting: ADMOB_TEST }).catch((e) => { admob = null; adErr = 'başlatma: ' + adErrTxt(e); });
     }
     return admob;
   }
   // Reklam önceden yüklenir (reklam penceresi açılınca): oyuncu "izle"ye basınca beklemeden açılır.
   // Yüklenen reklam 50 dakika geçerli sayılır; yükleme hatası bir sonraki denemede yeniden sorulur.
   let adLoad = null, adLoadAt = 0;
+  let adErr = '';   // son reklam hatası (mesajda gösterilir; nedenini bulmak için)
+  const adErrTxt = (e) => String((e && (e.code || e.errorCode || e.message)) || e || '').replace(/\s+/g, ' ').slice(0, 60);
   function preloadAd() {
     const ad = nativeAds();
     if (!ad || (adLoad && Date.now() - adLoadAt < 50 * 60000)) return adLoad;
@@ -2832,7 +2834,7 @@
       if (!admob) throw new Error('admob yok');
       return ad.prepareRewardVideoAd({ adId: ADMOB_UNIT, isTesting: ADMOB_TEST });
     });
-    adLoad.catch(() => { adLoad = null; });
+    adLoad.catch((e) => { adLoad = null; adErr = adErrTxt(e); });
     return adLoad;
   }
   // iPhone: reklam kişiselleştirme izni (App Tracking Transparency) ilk reklamdan hemen önce bir kez sorulur.
@@ -2851,7 +2853,7 @@
     if (!admob) return null;
     const npa = IOS_APP ? !(await iosTrackingAllowed(ad)) : false;
     if (npa) { adLoad = null; await ad.prepareRewardVideoAd({ adId: ADMOB_UNIT, isTesting: ADMOB_TEST, npa: true }); }
-    else { try { await preloadAd(); } catch (e) { adLoad = null; await ad.prepareRewardVideoAd({ adId: ADMOB_UNIT, isTesting: ADMOB_TEST }); } }
+    else { try { await preloadAd(); } catch (e) { adLoad = null; adErr = adErrTxt(e); await ad.prepareRewardVideoAd({ adId: ADMOB_UNIT, isTesting: ADMOB_TEST }); } }
     adLoad = null;
     return new Promise((resolve) => {
       let earned = false, settled = false;
@@ -2870,7 +2872,7 @@
     if (NATIVE) {
       const t0 = Date.now();
       let r = null;
-      try { r = await nativeRewarded(); } catch (e) { r = null; }
+      try { r = await nativeRewarded(); } catch (e) { r = null; adErr = adErrTxt(e); }
       if (r === false) return false;
       if (r === true) {
         // sunucu reklamın en az belirli süre açık kaldığını kontrol eder
@@ -2879,7 +2881,7 @@
         return true;
       }
       // gerçek reklam birimi varken reklam yüklenemezse ödül yok; deneme biriminde deneme reklamına düşer
-      if (!ADMOB_TEST) { toast('Şu an reklam bulunamadı. Birkaç dakika sonra tekrar dene, hakkın gitmedi.'); return null; }
+      if (!ADMOB_TEST) { toast('Şu an reklam bulunamadı. Birkaç dakika sonra tekrar dene, hakkın gitmedi.' + (adErr ? ' (' + adErr + ')' : '')); return null; }
     }
     return showTestAd(sec);
   }
