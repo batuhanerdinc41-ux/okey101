@@ -30,7 +30,7 @@ document.documentElement.classList.toggle('sesli-sohbet', window.ALAZ_SESLI_SOHB
   // masa açarken seçilen sesli sohbet tercihi (son seçim hatırlanır)
   const voicePref = () => window.ALAZ_SESLI_SOHBET === true && store.get('net.voice') !== 0;
   async function create(kind, options) {
-    options = Object.assign({}, options, { voice: voicePref() });
+    options = Object.assign({}, options, { voice: voicePref(), open: !window.AlazLobi || window.AlazLobi.openPref() });
     const r = await H().post('api/create', Object.assign(look(), { game: kind, options }));
     if (r && r.code && r.token) store.set('net.' + kind, { code: r.code, token: r.token });
     return r || { error: 'Sunucuya ulaşılamadı.' };
@@ -112,7 +112,8 @@ document.documentElement.classList.toggle('sesli-sohbet', window.ALAZ_SESLI_SOHB
       <header class="nl-head"><button type="button" class="chip nl-back" aria-label="Masadan kalk">‹</button><h2>${esc(info.title)}</h2><span class="nl-live"><i></i>Online</span></header>
       <div class="nl-body">
         <div class="nl-code"><small>Masa kodu</small><b>${esc(snap.code)}</b>
-          <button type="button" class="btn gold nl-share"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7 8l5-5 5 5M5 13v6h14v-6"/></svg>Davet et</button>
+          <button type="button" class="btn gold nl-call"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.6 2.7-6 6-6s6 2.4 6 6M19 8v6M16 11h6"/></svg>Oyuncu çağır</button>
+          <button type="button" class="btn nl-share"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7 8l5-5 5 5M5 13v6h14v-6"/></svg>Bağlantı paylaş</button>
           <div class="nl-rows">${info.rows.map(([k, v]) => `<span><small>${esc(k)}</small><b>${esc(v)}</b></span>`).join('')}</div></div>
         <div class="nl-seats s${size}">${snap.seats.map((s, i) => seatCard(s, i, snap)).join('')}</div>
       </div>
@@ -120,6 +121,7 @@ document.documentElement.classList.toggle('sesli-sohbet', window.ALAZ_SESLI_SOHB
     </div>`;
     box.querySelector('.nl-back').onclick = act.leave;
     box.querySelector('.nl-share').onclick = () => share(snap.kind, snap.code);
+    box.querySelector('.nl-call').onclick = () => (window.AlazLobi ? window.AlazLobi.inviteSheet() : share(snap.kind, snap.code));
     const st = box.querySelector('.nl-start');
     if (st) st.onclick = act.start;
   }
@@ -129,6 +131,7 @@ document.documentElement.classList.toggle('sesli-sohbet', window.ALAZ_SESLI_SOHB
     if (!available()) return `<div class="net-entry off"><b>Arkadaşınla online</b><small>Online masalar internet sürümünde açılır.</small></div>`;
     return `<div class="net-entry"><b><i class="nl-dot"></i>Arkadaşınla online</b>
       <div class="ne-voice" role="group" aria-label="Sesli sohbet"${window.ALAZ_SESLI_SOHBET === true ? '' : ' hidden'}><span>Sesli sohbet</span><button type="button" data-voice="1" class="${voicePref() ? 'on' : ''}">Evet</button><button type="button" data-voice="0" class="${voicePref() ? '' : 'on'}">Hayır</button></div>
+      <div class="ne-open" role="group" aria-label="Masa görünürlüğü"><span>Masa</span><button type="button" data-open="1" class="${!window.AlazLobi || window.AlazLobi.openPref() ? 'on' : ''}">Herkese açık</button><button type="button" data-open="0" class="${window.AlazLobi && !window.AlazLobi.openPref() ? 'on' : ''}">Yalnız kodla</button></div>
       <div class="ne-row"><button type="button" class="btn ne-create" data-net="create">Online masa kur</button>
       <form class="ne-join" data-net-form><input inputmode="numeric" maxlength="5" placeholder="Masa kodu" aria-label="Masa kodu"><button type="submit" class="btn">Katıl</button></form></div></div>`;
   }

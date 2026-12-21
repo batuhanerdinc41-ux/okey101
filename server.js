@@ -34,6 +34,8 @@ const FILES = {
   '/tavla.css': ['tavla.css', 'text/css; charset=utf-8'],
   '/oyun-online.js': ['oyun-online.js', 'text/javascript; charset=utf-8'],
   '/oyun-online.css': ['oyun-online.css', 'text/css; charset=utf-8'],
+  '/lobi.js': ['lobi.js', 'text/javascript; charset=utf-8'],
+  '/lobi.css': ['lobi.css', 'text/css; charset=utf-8'],
   '/manifest.json': ['manifest.json', 'application/manifest+json'],
   '/logo.webp': ['logo.webp', 'image/webp'],
   '/icon-180.png': ['icon-180.png', 'image/png'],
@@ -224,7 +226,111 @@ function touchUser(b) {
 function forgetUser(uid) {
   const u = users.get(uid);
   if (u && fcIndex.get(u.fc) === uid) fcIndex.delete(u.fc);
+  if (u && u.inboxT) inboxTokens.delete(u.inboxT);
   users.delete(uid); requests.delete(uid); accepted.delete(uid); board.delete(uid);
+}
+
+/* ---------- açık masalar, çevrimiçi oyuncular, masa davetleri ----------
+   Ücretsiz sunucu yorulmasın diye sürekli sorgu yok: liste yalnız pencere açılınca (ve elle yenileyince) istenir,
+   davetler oyuncunun açık tuttuğu tek bir canlı bağlantıdan (/inbox) anında gider. Bağlantı kurulamazsa
+   davet 25 sn'lik presence yanıtıyla da gelir. */
+const ONLINE_MS = 45000;          // son 45 sn içinde haber veren oyuncu çevrimiçi sayılır
+const INV_TTL = 90000;            // davet 90 sn geçerli
+const INV_PER_MIN = 8;            // bir oyuncu dakikada en çok 8 davet gönderir
+const INV_SAME_MS = 45000;        // aynı oyuncuya 45 sn'de bir davet
+const INV_BOX = 10;               // bir oyuncunun bekleyen davet sınırı
+const inboxTokens = new Map();    // canlı bağlantı anahtarı -> uid
+let inboxCount = 0;
+const kindOf = (room) => room.kind || 'okey';
+const GAME_TITLE = { okey: '101 Okey', tavla: 'Tavla', kart: 'Dört Renk' };
+// listede görünür: botlu tek kişilik ya da turnuva masası değil, sahibi "kodla" seçmemiş, masada bağlı biri var
+const roomListed = (room) => !room.solo && !(room.options && (room.options.open === false || room.options.tourney)) && room.clients.size > 0 && room.humans().length > 0;
+// oturulabilir mi: okey bekleme odasında boş/bot koltuk; oyun sürerken yalnız çipsiz masada botun yerine
+function roomSpace(room) {
+  if (room.kind) return room.hasSpace();
+  if (room.humans().length >= 4) return false;
+  if (room.status === 'lobby' || room.status === 'matchEnd') return true;
+  return !(room.options && room.options.stake > 0) && room.seats.some((s) => s && s.bot);
+}
+function tableTags(kind, o) {
+  if (kind === 'tavla') return [`${o.len} sayı`, `${o.turnTime} sn`];
+  if (kind === 'kart') return [`${o.rounds} el`, `${o.turnTime} sn`];
+  return [o.hazard ? 'Hazard' : 'Klasik', o.yardimli ? 'Yardımlı' : 'Yardımsız', o.esli ? 'Eşli' : 'Tek', ...(o.katlamali ? ['Katlamalı'] : []), `${o.rounds} el`];
+}
+function tableInfo(room) {
+  const o = room.options || {}, kind = kindOf(room), host = room.seats[room.host];
+  return {
+    code: room.code, game: kind, size: room.seats.length, state: room.status === 'lobby' ? 'lobby' : 'play',
+    host: host && !host.bot ? host.name : '', space: roomSpace(room),
+    stake: kind === 'tavla' ? o.entry || 0 : o.stake || 0, table: kind === 'tavla' ? -1 : (o.table === undefined ? -1 : o.table),
+    minLevel: kind === 'tavla' ? o.minLevel || 1 : 0, tableName: o.tableName || '',
+    seats: room.seats.map((s) => (s ? { name: s.name, level: s.bot ? 0 : s.level || 1, pic: s.pic === undefined ? -1 : s.pic, bot: !!s.bot, fc: s.bot ? '' : s.fc || '' } : null)),
+    tags: tableTags(kind, o),
+  };
+}
+let statCache = { at: 0, v: null };
+function lobbyStats() {
+  const now = Date.now();
+  if (statCache.v && now - statCache.at < 5000) return statCache.v;
+  let online = 0;
+  for (const u of users.values()) if (now - u.seen < ONLINE_MS) online++;
+  const play = { okey: 0, hazard: 0, tavla: 0, kart: 0 }, open = { okey: 0, hazard: 0, tavla: 0, kart: 0 };
+  for (const r of rooms.values()) {
+    const k = kindOf(r) === 'okey' && r.options && r.options.hazard ? 'hazard' : kindOf(r), n = r.humans().filter((s) => s.connected !== false).length;
+    play[k] += n;
+    if (roomListed(r) && roomSpace(r)) open[k]++;
+  }
+  statCache = { at: now, v: { online: Math.max(online, play.okey + play.hazard + play.tavla + play.kart), play, open } };
+  return statCache.v;
+}
+// arkadaş kodu -> oyuncunun oturduğu masa (her istekte bir kez kurulur)
+function seatIndex() {
+  const m = new Map();
+  for (const r of rooms.values()) for (const s of r.seats) if (s && !s.bot && s.fc && s.connected !== false) m.set(s.fc, r);
+  return m;
+}
+const isFriend = (a, b) => a.friends.has(b.uid) && b.friends.has(a.uid);
+const blocks = (a, b) => !!(a.blk && a.blk.has(b.fc));
+function canInvite(from, to) {
+  if (blocks(to, from) || blocks(from, to)) return false;
+  if (to.inv === 'off') return false;
+  if (to.inv === 'friends') return isFriend(from, to);
+  return true;
+}
+// hesabı doğrulanan oyuncu (adı ve seviyesi sunucudaki kayıttan)
+async function verifiedUser(body) {
+  let pr = null;
+  try { pr = body && body.key ? await accounts.peek(body.uid, body.key) : null; } catch { pr = null; }
+  if (!pr) return null;
+  return touchUser({ uid: body.uid, name: pr.name, level: Profile.levelInfo(pr.xp).level, pic: pr.pic });
+}
+function pendingInvites(u) {
+  const now = Date.now();
+  u.inbox = (u.inbox || []).filter((x) => x.exp > now && rooms.has(x.code));
+  return u.inbox.map(publicInvite);
+}
+const publicInvite = (x) => ({ id: x.id, game: x.game, title: GAME_TITLE[x.game], code: x.code, exp: x.exp, left: Math.max(0, x.exp - Date.now()), from: x.from, stake: x.stake, tableName: x.tableName, tags: x.tags });
+function inboxPush(u, event, data) {
+  if (!u.sse) return false;
+  const line = `event: ${event}\ndata: ${JSON.stringify(data)}\n\n`;
+  for (const res of u.sse) { try { res.write(line); } catch {} }
+  return u.sse.size > 0;
+}
+function note(u, text) {
+  if (!u) return;
+  if (!inboxPush(u, 'note', { text })) { u.notes = (u.notes || []).concat({ text, at: Date.now() }).slice(-5); }
+}
+// basit hız sınırı: aynı oyuncu (ya da adres) aynı işi en sık `ms` aralıkla yapar
+const hits = new Map();
+function tooFast(key, ms) {
+  const now = Date.now(), t = hits.get(key) || 0;
+  if (now - t < ms) return true;
+  hits.set(key, now);
+  if (hits.size > 20000) for (const [k, v] of hits) if (now - v > 60000) hits.delete(k);
+  return false;
+}
+function cleanBlk(list) {
+  return new Set((Array.isArray(list) ? list : []).slice(0, 100).map(String).filter((x) => /^[A-Z0-9]{4}-[A-Z0-9]{4}$/.test(x)));
 }
 
 // Gizlilik sayfası: iletişim e-postası Render'daki CONTACT_EMAIL ayarından gelir
@@ -273,6 +379,22 @@ function command(room, seat, body) {
 async function handle(req, res) {
   const url = new URL(req.url, 'http://x');
 
+  // Canlı davet kutusu: davetler ve kısa notlar anında gelir (yalnız 25 sn'de bir sessiz nabız)
+  if (req.method === 'GET' && url.pathname === '/inbox') {
+    const u = users.get(inboxTokens.get(String(url.searchParams.get('t') || '')) || '');
+    res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache, no-transform', 'X-Accel-Buffering': 'no', Connection: 'keep-alive' });
+    if (!u || inboxCount >= 4000) return res.end('event: gone\ndata: {}\n\n');
+    if (!u.sse) u.sse = new Set();
+    if (u.sse.size >= 3) { const old = u.sse.values().next().value; u.sse.delete(old); inboxCount--; try { old.end(); } catch {} }
+    u.sse.add(res); inboxCount++;
+    u.seen = Date.now();
+    res.write('retry: 4000\n\n');
+    res.write(`event: hello\ndata: ${JSON.stringify({ invites: pendingInvites(u) })}\n\n`);
+    const beat = setInterval(() => res.write(': ping\n\n'), 25000);
+    req.on('close', () => { clearInterval(beat); if (u.sse.delete(res)) inboxCount--; });
+    return;
+  }
+
   if (req.method === 'GET' && url.pathname === '/events') {
     const room = rooms.get(url.searchParams.get('code'));
     const token = url.searchParams.get('token');
@@ -313,6 +435,9 @@ async function handle(req, res) {
       if (!u) return json(res, 400, { error: 'Geçersiz oyuncu.' });
       u.code = /^\d{5}$/.test(String(body.code)) ? String(body.code) : '';
       boardUpdate(u, body.week);
+      if (typeof body.vis === 'boolean') u.vis = body.vis;
+      if (['all', 'friends', 'off'].includes(body.inv)) u.inv = body.inv;
+      if (Array.isArray(body.blk)) u.blk = cleanBlk(body.blk);
       u.friends = new Set((Array.isArray(body.friends) ? body.friends : []).slice(0, 50).map(String));
       const out = {};
       for (const fid of u.friends) {
@@ -324,7 +449,9 @@ async function handle(req, res) {
       const got = accepted.get(u.uid) || [];
       accepted.delete(u.uid);
       const bv = board.has(u.uid) ? boardView(u.uid) : null;
-      return json(res, 200, { friends: out, requests: requests.get(u.uid) || [], accepted: got, rank: bv ? bv.rank : 0 });
+      const notes = u.notes || [];
+      u.notes = [];
+      return json(res, 200, { friends: out, requests: requests.get(u.uid) || [], accepted: got, rank: bv ? bv.rank : 0, stats: lobbyStats(), invites: pendingInvites(u), notes });
     }
     if (url.pathname === '/api/leaderboard') {
       const u = touchUser(body);
@@ -376,6 +503,93 @@ async function handle(req, res) {
         accepted.set(req.uid, got.slice(-30));
       }
       return json(res, 200, { ok: true });
+    }
+    // Açık masalar: herkese açık, oturulabilir masalar (oyuna göre süzülebilir)
+    if (url.pathname === '/api/tables') {
+      const ip = String(req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0].trim();
+      if (tooFast('t:' + (String(body.uid || '') || ip), 1500)) return json(res, 429, { error: 'Biraz bekle, liste az önce yenilendi.' });
+      const want = ['okey', 'tavla', 'kart'].includes(body.game) ? body.game : '';
+      const list = [];
+      for (const r of rooms.values()) if (roomListed(r) && (!want || kindOf(r) === want)) list.push(tableInfo(r));
+      const hum = (t) => t.seats.filter((s) => s && !s.bot).length;
+      list.sort((a, b) => (b.space - a.space) || ((a.state === 'lobby' ? 0 : 1) - (b.state === 'lobby' ? 0 : 1)) || (hum(b) - hum(a)));
+      return json(res, 200, { tables: list.slice(0, 40), total: list.length, stats: lobbyStats() });
+    }
+    // Çevrimiçi oyuncular: davet listesi (çevrimiçi görünmeyi kapatanlar ve engellenenler çıkmaz)
+    if (url.pathname === '/api/online') {
+      const me = await verifiedUser(body);
+      if (!me) return json(res, 401, { error: 'Hesabın doğrulanamadı. Uygulamayı yeniden açıp tekrar dene.' });
+      if (Array.isArray(body.blk)) me.blk = cleanBlk(body.blk);
+      if (tooFast('o:' + me.uid, 1500)) return json(res, 429, { error: 'Biraz bekle, liste az önce yenilendi.' });
+      const now = Date.now(), at = seatIndex(), out = [];
+      for (const u of users.values()) {
+        if (u.uid === me.uid || now - u.seen > ONLINE_MS || u.vis === false || blocks(me, u) || blocks(u, me)) continue;
+        const r = at.get(u.fc);
+        out.push({ uid: u.uid, name: u.name, level: u.level, pic: u.pic === undefined ? -1 : u.pic, fc: u.fc, friend: isFriend(me, u),
+          st: r ? (r.status === 'lobby' ? 'masa' : 'oyun') : 'menu', game: r ? kindOf(r) : '', here: !!(r && r.code === String(body.code || '')), can: canInvite(me, u) });
+      }
+      const rank = (p) => (p.friend ? 0 : 4) + (p.st === 'menu' ? 0 : p.st === 'masa' ? 1 : 2) + (p.can ? 0 : 8);
+      out.sort((a, b) => rank(a) - rank(b) || b.level - a.level);
+      return json(res, 200, { players: out.slice(0, 60), total: out.length, stats: lobbyStats() });
+    }
+    // Masaya davet: gönderen masada oturuyor olmalı, masada yer olmalı, alan davetleri açık tutmalı
+    if (url.pathname === '/api/invite') {
+      const me = await verifiedUser(body);
+      if (!me) return json(res, 401, { error: 'Hesabın doğrulanamadı. Uygulamayı yeniden açıp tekrar dene.' });
+      const room = rooms.get(String(body.code || ''));
+      const seat = room ? room.seatOf(body.token) : -1;
+      if (!room || seat < 0) return json(res, 403, { error: 'Davet etmek için masada oturuyor olmalısın.' });
+      if (room.solo || (room.options && room.options.tourney)) return json(res, 409, { error: 'Bu masaya davet gönderilemez.' });
+      if (!roomSpace(room)) return json(res, 409, { error: 'Masada boş yer yok.' });
+      const to = users.get(String(body.to || ''));
+      const now = Date.now();
+      if (!to || to.uid === me.uid || now - to.seen > ONLINE_MS) return json(res, 404, { error: 'Bu oyuncu şu an çevrimiçi değil.' });
+      if (!canInvite(me, to)) return json(res, 403, { error: to.inv === 'friends' ? 'Bu oyuncu yalnız arkadaşlarından davet alıyor.' : 'Bu oyuncu şu an davet almıyor.' });
+      me.invLog = (me.invLog || []).filter((t) => now - t < 60000);
+      if (me.invLog.length >= INV_PER_MIN) return json(res, 429, { error: 'Çok sık davet gönderdin. Bir dakika bekle.' });
+      if (!me.invTo) me.invTo = new Map();
+      if (now - (me.invTo.get(to.uid) || 0) < INV_SAME_MS) return json(res, 429, { error: `${to.name} adlı oyuncuyu az önce davet ettin.` });
+      to.inbox = (to.inbox || []).filter((x) => x.exp > now && x.fromUid !== me.uid);
+      if (to.inbox.length >= INV_BOX) return json(res, 429, { error: 'Bu oyuncunun bekleyen daveti çok, biraz sonra dene.' });
+      const t = tableInfo(room);
+      const inv = { id: crypto.randomBytes(6).toString('hex'), fromUid: me.uid, game: t.game, code: room.code, exp: now + INV_TTL,
+        from: { name: me.name, level: me.level, pic: me.pic === undefined ? -1 : me.pic, fc: me.fc, friend: isFriend(me, to) },
+        stake: t.stake, tableName: t.tableName, tags: t.tags };
+      to.inbox.push(inv);
+      me.invLog.push(now);
+      me.invTo.set(to.uid, now);
+      if (me.invTo.size > 200) for (const [k, v] of me.invTo) if (now - v > INV_SAME_MS) me.invTo.delete(k);
+      const live = inboxPush(to, 'invite', publicInvite(inv));
+      return json(res, 200, { ok: true, name: to.name, live });
+    }
+    // Davete cevap: kabul edilirse masanın hâlâ yeri var mı bakılır; reddedilirse gönderene kısa not gider
+    if (url.pathname === '/api/invite/answer') {
+      const me = await verifiedUser(body);
+      if (!me) return json(res, 401, { error: 'Hesabın doğrulanamadı.' });
+      if (['all', 'friends', 'off'].includes(body.inv)) me.inv = body.inv;
+      const list = me.inbox || [];
+      const k = list.findIndex((x) => x.id === String(body.id || ''));
+      if (k < 0) return json(res, 410, { error: 'Davetin süresi doldu.' });
+      const [inv] = list.splice(k, 1);
+      const sender = users.get(inv.fromUid);
+      if (!body.accept) {
+        if (!body.quiet) note(sender, `${me.name} davetine şimdilik katılmıyor.`);
+        return json(res, 200, { ok: true });
+      }
+      const room = rooms.get(inv.code);
+      if (!room || inv.exp < Date.now()) return json(res, 410, { error: 'Bu masa kapanmış.' });
+      if (!roomSpace(room)) return json(res, 409, { error: 'Masa doldu.' });
+      note(sender, `${me.name} davetini kabul etti, masaya geliyor.`);
+      return json(res, 200, { ok: true, game: inv.game, code: inv.code });
+    }
+    // Canlı davet kutusu için kısa ömürlü anahtar (hesap anahtarı adres satırına yazılmasın diye)
+    if (url.pathname === '/api/inbox/open') {
+      const me = await verifiedUser(body);
+      if (!me) return json(res, 401, { error: 'Hesabın doğrulanamadı.' });
+      if (me.inboxT) inboxTokens.delete(me.inboxT);
+      me.inboxT = crypto.randomBytes(16).toString('hex');
+      inboxTokens.set(me.inboxT, me.uid);
+      return json(res, 200, { t: me.inboxT, invites: pendingInvites(me) });
     }
     if (url.pathname === '/api/auth/google') {
       if (!GOOGLE_ID) return json(res, 503, { error: 'Google girişi bu sunucuda henüz açık değil.' });
@@ -501,7 +715,7 @@ setInterval(() => {
       rooms.delete(code);
     }
   for (const [uid, u] of users)
-    if (Date.now() - u.seen > 24 * 3600 * 1000) { users.delete(uid); if (fcIndex.get(u.fc) === uid) fcIndex.delete(u.fc); requests.delete(uid); accepted.delete(uid); }
+    if (Date.now() - u.seen > 24 * 3600 * 1000 && !(u.sse && u.sse.size)) { users.delete(uid); if (fcIndex.get(u.fc) === uid) fcIndex.delete(u.fc); if (u.inboxT) inboxTokens.delete(u.inboxT); requests.delete(uid); accepted.delete(uid); }
 }, 600000).unref();
 
 server.listen(PORT, () => {

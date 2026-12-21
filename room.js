@@ -88,6 +88,7 @@
         hazard: !!o.hazard,
         bot: ['kolay', 'orta', 'zor'].includes(o.bot) ? o.bot : 'orta',
   voice: o.voice === undefined ? true : !!o.voice,   // masa açılırken seçilir: sesli sohbet olsun mu
+        open: o.open === undefined ? true : !!o.open,   // herkese açık masa: lobideki açık masalar listesinde görünür
         tourney: typeof o.tourney === 'string' ? o.tourney.replace(/[^a-z0-9:-]/gi, '').slice(0, 40) : '',
         ...this.sanitizeStake(o),
       };

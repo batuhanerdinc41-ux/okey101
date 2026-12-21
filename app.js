@@ -2295,7 +2295,7 @@
   $('#create').onclick = async () => {
     const sel = stakeSel();
     $('#create').disabled = true;
-    const r = await post('api/create', { ...myLook(), name: myName(), uid: prof && prof.uid, level: prof ? myLevel() : 1, pic: myPic(), options: { yardimli: homeMode(), bot: botLevel(), hazard: setupMode === 'hazard', stake: sel.amt, table: sel.t, voice: !window.AlazNet || window.AlazNet.voicePref() } });
+    const r = await post('api/create', { ...myLook(), name: myName(), uid: prof && prof.uid, level: prof ? myLevel() : 1, pic: myPic(), options: { yardimli: homeMode(), bot: botLevel(), hazard: setupMode === 'hazard', stake: sel.amt, table: sel.t, voice: !window.AlazNet || window.AlazNet.voicePref(), open: !window.AlazLobi || window.AlazLobi.openPref() } });
     $('#create').disabled = false;
     if (r.error) return toast(r.error);
     connect(r.code, r.token);
@@ -2460,7 +2460,7 @@
       if (f.uid === rmAsk) return `<div class="fr ask"><span class="avw">${avatar((friendInfo[f.uid] || {}).name || f.name, 1, (friendInfo[f.uid] || {}).pic !== undefined ? friendInfo[f.uid].pic : f.pic)}</span><span class="fn"><b>${esc((friendInfo[f.uid] || {}).name || f.name)}</b><small>Arkadaşlıktan çıkarılsın mı? Emin misin?</small></span><button type="button" class="btn small red" data-act="rm-yes" data-uid="${esc(f.uid)}">Sil</button><button type="button" class="btn small" data-act="rm-no">Vazgeç</button></div>`;
       const i = friendInfo[f.uid] || {};
       const st = i.room ? 'Masada, katılabilirsin' : i.on ? 'Çevrimiçi' : 'Çevrimdışı';
-      return `<div class="fr"><span class="avw">${avatar(i.name || f.name, 1, i.pic !== undefined ? i.pic : f.pic)}<s class="${i.on ? 'on' : ''}"></s></span><span class="fn"><b>${esc(i.name || f.name)}</b><small>${i.level ? 'Seviye ' + i.level + ' · ' : ''}${st}</small></span>${i.room ? `<button type="button" class="btn small gold" data-act="join" data-code="${i.room}">Katıl</button>` : ''}<button type="button" class="x" data-act="rm" data-uid="${esc(f.uid)}" aria-label="Arkadaşı sil">✕</button></div>`;
+      return `<div class="fr"><span class="avw">${avatar(i.name || f.name, 1, i.pic !== undefined ? i.pic : f.pic)}<s class="${i.on ? 'on' : ''}"></s></span><span class="fn"><b>${esc(i.name || f.name)}</b><small>${i.level ? 'Seviye ' + i.level + ' · ' : ''}${st}</small></span>${i.room ? `<button type="button" class="btn small gold" data-act="join" data-code="${i.room}" data-game="${esc(i.game || 'okey')}">Katıl</button>` : ''}<button type="button" class="x" data-act="rm" data-uid="${esc(f.uid)}" aria-label="Arkadaşı sil">✕</button></div>`;
     }).join('');
   }
   function friendsSheet(force) {
@@ -2487,7 +2487,7 @@
     } else if (a === 'rm') { rmAsk = b.dataset.uid; paintFriends(); }
     else if (a === 'rm-yes') { rmAsk = ''; P.removeFriend(prof, b.dataset.uid); saveProfile(); paintFriends(); toast('Arkadaş silindi'); }
     else if (a === 'rm-no') { rmAsk = ''; paintFriends(); }
-    else if (a === 'join') { closeSheet(); joinCode(b.dataset.code); }
+    else if (a === 'join') { closeSheet(); if (window.AlazLobi && b.dataset.game) window.AlazLobi.joinAny(b.dataset.game, b.dataset.code); else joinCode(b.dataset.code); }
     else if (a === 'acc' || a === 'rej') respondFriend(b.dataset.uid, a === 'acc');
     else if (a === 'gift') sendGift(b.dataset.to, b.dataset.id);
     else if (a === 'pfriend') addFriendCode(b.dataset.fc);
@@ -2526,8 +2526,9 @@
   async function presence() {
     if (OFFLINE || !prof) return;
     P.weekRoll(prof, Date.now());
-    const r = await post('api/presence', { uid: prof.uid, key: acctKey(), name: prof.name, level: myLevel(), pic: myPic(), week: prof.week, code: conn && conn.online && snap && snap.code && !snap.solo ? snap.code : '', friends: prof.friends.map((f) => f.uid) });
+    const r = await post('api/presence', { uid: prof.uid, key: acctKey(), name: prof.name, level: myLevel(), pic: myPic(), week: prof.week, code: conn && conn.online && snap && snap.code && !snap.solo ? snap.code : '', friends: prof.friends.map((f) => f.uid), ...(window.AlazLobi ? window.AlazLobi.presenceExtra() : {}) });
     if (!r || r.error) return;
+    if (window.AlazLobi) window.AlazLobi.onPresence(r);
     if (r.rank) {
       if (prof.weekRank && r.rank < prof.weekRank) banner(`Sıralamada yükseldin: ${r.rank}. sıra`, 'up');
       prof.weekRank = r.rank;
@@ -3693,6 +3694,9 @@
   }
   // Tavla ekranı (tavla-ui.js) da aynı köprüyü kullanır; ona gereken ek parçalar
   Object.assign(window.AlazHost, { P0, record, show, OFFLINE, post, API, SITE, myLevel, myLook });
+  // lobi.js için: hesap anahtarı, okey masasına katılma, oturulan okey masası, arkadaş durumu
+  Object.assign(window.AlazHost, { key: acctKey, joinCode, presence: () => presence(), friendInfo: () => friendInfo,
+    okeyRoom: () => (conn && conn.online && snap && snap.code && !snap.solo ? { kind: 'okey', code: snap.code, token: (store.get('okey.session') || {}).token, lobby: snap.status === 'lobby' } : null) });
   layout();
   if (!prof) { store.del('okey.session'); show('login'); }
   else {
