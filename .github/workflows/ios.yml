@@ -1,0 +1,215 @@
+# ALAZ 101 Okey iPhone paketi (App Store). Mac gerekmez: GitHub'ın macOS makinesinde derlenir.
+#
+# Apple bilgileri YOKKEN: imzasız derleme yapılır (kodun iPhone için derlendiğini gösterir),
+#   simülatörde açılış denenir, ekran görüntüsü ve imzasız arşiv Actions > son çalışma > Artifacts'a konur.
+#
+# Apple bilgileri girilince (Settings > Secrets and variables > Actions > New repository secret):
+#   APPSTORE_KEY_ID          App Store Connect > Users and Access > Integrations > App Store Connect API anahtarının Key ID'si
+#   APPSTORE_ISSUER_ID       Aynı sayfadaki Issuer ID
+#   APPSTORE_PRIVATE_KEY     İndirilen AuthKey_XXXX.p8 dosyasının içeriği (Not Defteri ile açıp tamamı)
+#   (eş adlar da olur: ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_P8_BASE64 = .p8'in base64 hali)
+#   APPLE_TEAM_ID            İsteğe bağlı. Verilmezse kayıtlı com.alaz.okey101 kimliğinden bulunur.
+# Anahtarın erişimi Admin olmalı: GitHub'ın Mac'i dağıtım sertifikasını Apple'ın bulutunda bu yetkiyle oluşturur.
+# com.alaz.okey101, developer.apple.com > Identifiers'ta önceden kayıtlı olmalı.
+# imzalı .ipa üretilir. "Run workflow" ile testflight_yukle seçilirse paket App Store Connect'e (TestFlight) yüklenir.
+# Yükleme yalnızca elle başlatılınca yapılır; her push'ta yapılmaz.
+name: iOS
+on:
+  workflow_dispatch:
+    inputs:
+      version_name:
+        description: "Sürüm adı (ör. 1.0.0)"
+        required: false
+        default: "1.0.0"
+      mac:
+        description: "GitHub Mac makinesi (biri sırada kalırsa diğerini seç)"
+        type: choice
+        options: [macos-26-intel, macos-26]
+        default: macos-26-intel
+      testflight_yukle:
+        description: "İmzalı paketi App Store Connect'e (TestFlight) yükle"
+        type: boolean
+        required: false
+        default: false
+  push:
+    branches: [main, ios-app-store]
+    paths:
+      - "android-app/package.json"
+      - "android-app/capacitor.config.json"
+      - "android-app/ios/**"
+      - "android-app/scripts/**"
+      - "index.html"
+      - "app.js"
+      - "style.css"
+      - "engine.js"
+      - "bot.js"
+      - "room.js"
+      - "profile.js"
+      - "kart.css"
+      - "kart-engine.js"
+      - "kart.js"
+      - "tavla.js"
+      - "tavla-ui.js"
+      - "tavla.css"
+      - "oyun-online.js"
+      - "oyun-online.css"
+      - "lobi.js"
+      - "lobi.css"
+      - ".github/workflows/ios.yml"
+
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    # Apple Silicon (macos-26) makineleri sık dolu kalıyor; varsayılan Intel Mac (macOS 26, Xcode 26)
+    runs-on: ${{ github.event.inputs.mac || 'macos-26-intel' }}
+    timeout-minutes: 60
+    permissions:
+      contents: write
+    defaults:
+      run:
+        shell: bash
+        working-directory: android-app
+    env:
+      BUILD_NUMBER: ${{ github.run_number }}
+      VERSION_NAME: ${{ github.event.inputs.version_name || '1.0.0' }}
+      HAS_APPLE: ${{ secrets.APPSTORE_PRIVATE_KEY != '' || secrets.ASC_KEY_P8_BASE64 != '' }}
+      KEY_ID: ${{ secrets.APPSTORE_KEY_ID || secrets.ASC_KEY_ID }}
+      ISSUER: ${{ secrets.APPSTORE_ISSUER_ID || secrets.ASC_ISSUER_ID }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+      - name: Xcode
+        run: |
+          X=$(ls -d /Applications/Xcode_26*.app 2>/dev/null | sort -V | tail -1)
+          if [ -n "$X" ]; then sudo xcode-select -s "$X"; fi
+          xcodebuild -version
+      - name: Paketler
+        run: npm install
+      - name: Web dosyaları ve Capacitor (iOS)
+        env:
+          # AdMob hesabı açılınca Settings > Secrets and variables > Actions > Variables:
+          # ADMOB_IOS_APP_ID (ca-app-pub-...~...) ve ADMOB_IOS_REWARDED (ca-app-pub-.../...)
+          OKEY_ADMOB_REWARDED_IOS: ${{ vars.ADMOB_IOS_REWARDED }}
+          ADMOB_IOS_APP_ID: ${{ vars.ADMOB_IOS_APP_ID }}
+        run: |
+          npm run sync:ios
+          if [ -n "$ADMOB_IOS_APP_ID" ]; then
+            /usr/libexec/PlistBuddy -c "Set :GADApplicationIdentifier $ADMOB_IOS_APP_ID" ios/App/App/Info.plist
+          fi
+      - name: Paket bağımlılıkları (Swift Package Manager)
+        run: xcodebuild -resolvePackageDependencies -project ios/App/App.xcodeproj -scheme App
+
+      # 1) İmzasız derleme: Apple hesabı olmadan da çalışır
+      - name: İmzasız iPhone derlemesi
+        run: |
+          xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Release \
+            -destination 'generic/platform=iOS' -archivePath "$RUNNER_TEMP/App-imzasiz.xcarchive" \
+            MARKETING_VERSION="$VERSION_NAME" CURRENT_PROJECT_VERSION="$BUILD_NUMBER" \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            archive | tail -n 40
+          cd "$RUNNER_TEMP" && ditto -c -k --keepParent App-imzasiz.xcarchive alaz-ios-imzasiz-arsiv.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: alaz-ios-imzasiz-arsiv
+          path: ${{ runner.temp }}/alaz-ios-imzasiz-arsiv.zip
+          retention-days: 14
+
+      # 2) Simülatörde açılış denemesi ve ekran görüntüsü (iPhone 6.9")
+      - name: Simülatörde aç ve ekran görüntüsü al
+        continue-on-error: true
+        run: |
+          xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Debug \
+            -destination 'generic/platform=iOS Simulator' -derivedDataPath "$RUNNER_TEMP/sim" \
+            CODE_SIGNING_ALLOWED=NO build | tail -n 20
+          APP=$(ls -d "$RUNNER_TEMP"/sim/Build/Products/Debug-iphonesimulator/App.app)
+          DEV=$(xcrun simctl list devices available -j | node -e 'const d=JSON.parse(require("fs").readFileSync(0));const l=Object.values(d.devices).flat();const p=l.find(x=>/Pro Max/.test(x.name))||l.find(x=>/iPhone/.test(x.name));console.log(p.udid)')
+          xcrun simctl boot "$DEV" || true
+          xcrun simctl bootstatus "$DEV" -b
+          xcrun simctl install "$DEV" "$APP"
+          xcrun simctl launch "$DEV" com.alaz.okey101
+          mkdir -p "$RUNNER_TEMP/ekran"
+          sleep 25 && xcrun simctl io "$DEV" screenshot "$RUNNER_TEMP/ekran/acilis-25sn.png"
+          sleep 35 && xcrun simctl io "$DEV" screenshot "$RUNNER_TEMP/ekran/acilis-60sn.png"
+          xcrun simctl spawn "$DEV" log show --last 2m --predicate 'process == "App"' > "$RUNNER_TEMP/ekran/uygulama-gunlugu.txt" || true
+      - name: Simülatör görüntülerini ios-ekran dalına koy
+        if: always() && github.event_name == 'push'
+        continue-on-error: true
+        working-directory: ${{ runner.temp }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          [ -d ekran ] || exit 0
+          cd ekran
+          git init -q -b ios-ekran
+          git -c user.name="github-actions" -c user.email="github-actions@users.noreply.github.com" add .
+          git -c user.name="github-actions" -c user.email="github-actions@users.noreply.github.com" commit -q -m "iOS simülatör ekranı ${GITHUB_SHA::7}"
+          git push -f "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" ios-ekran
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: alaz-ios-simulator-ekran
+          path: ${{ runner.temp }}/ekran
+          if-no-files-found: ignore
+          retention-days: 14
+
+      # 3) İmzalı paket: yalnızca Apple bilgileri GitHub Secrets'ta varsa
+      - name: App Store Connect anahtarı ve Team ID
+        if: env.HAS_APPLE == 'true'
+        env:
+          P8_RAW: ${{ secrets.APPSTORE_PRIVATE_KEY }}
+          P8_B64: ${{ secrets.ASC_KEY_P8_BASE64 }}
+          TEAM_SECRET: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/asc"
+          K="$RUNNER_TEMP/asc/AuthKey_$KEY_ID.p8"
+          if [ -n "$P8_RAW" ]; then printf '%s\n' "$P8_RAW" | tr -d '\r' > "$K"; else echo "$P8_B64" | base64 --decode > "$K"; fi
+          grep -q "BEGIN PRIVATE KEY" "$K" || { echo "::error::.p8 anahtarı okunamadı. APPSTORE_PRIVATE_KEY'e dosyanın tamamını (BEGIN/END satırlarıyla) yapıştır."; exit 1; }
+          [ -n "$KEY_ID" ] && [ -n "$ISSUER" ] || { echo "::error::APPSTORE_KEY_ID ve APPSTORE_ISSUER_ID gizli bilgileri eksik."; exit 1; }
+          TEAM="$TEAM_SECRET"
+          if [ -z "$TEAM" ]; then TEAM=$(node scripts/asc-takim.js "$K" "$KEY_ID" "$ISSUER" com.alaz.okey101) || { echo "::error::Team ID bulunamadı (yukarıdaki iletiye bak)."; exit 1; }; fi
+          echo "TEAM=$TEAM" >> "$GITHUB_ENV"
+          echo "Team ID bulundu (${#TEAM} karakter)"
+      # İmza dışa aktarırken atılır: Xcode, API anahtarıyla Apple'ın bulutundaki dağıtım sertifikasını ve
+      # App Store profilini kendisi alır. Arşivde geliştirme imzası istenmez; yeni hesapta kayıtlı cihaz olmadığı için
+      # geliştirme profili oluşturulamıyordu ("Your team has no devices").
+      - name: İmzalanacak arşiv
+        if: env.HAS_APPLE == 'true'
+        run: ditto "$RUNNER_TEMP/App-imzasiz.xcarchive" "$RUNNER_TEMP/App.xcarchive"
+      - name: İpa çıkar (ve istenirse TestFlight'a yükle)
+        if: env.HAS_APPLE == 'true'
+        env:
+          UPLOAD: ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.testflight_yukle == 'true' }}
+        run: |
+          DEST=export; [ "$UPLOAD" = "true" ] && DEST=upload
+          cat > "$RUNNER_TEMP/ExportOptions.plist" <<EOF
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0"><dict>
+            <key>method</key><string>app-store-connect</string>
+            <key>destination</key><string>$DEST</string>
+            <key>teamID</key><string>$TEAM</string>
+            <key>signingStyle</key><string>automatic</string>
+            <key>uploadSymbols</key><true/>
+            <key>manageAppVersionAndBuildNumber</key><false/>
+          </dict></plist>
+          EOF
+          xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/App.xcarchive" \
+            -exportOptionsPlist "$RUNNER_TEMP/ExportOptions.plist" -exportPath "$RUNNER_TEMP/ipa" \
+            -allowProvisioningUpdates \
+            -authenticationKeyPath "$RUNNER_TEMP/asc/AuthKey_$KEY_ID.p8" \
+            -authenticationKeyID "$KEY_ID" -authenticationKeyIssuerID "$ISSUER"
+          echo "Sürüm $VERSION_NAME ($BUILD_NUMBER), hedef: $DEST"
+      - uses: actions/upload-artifact@v4
+        if: env.HAS_APPLE == 'true'
+        with:
+          name: alaz-ios-app-store-ipa
+          path: ${{ runner.temp }}/ipa
+          if-no-files-found: ignore
+      - name: Anahtarı sil
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/asc"
