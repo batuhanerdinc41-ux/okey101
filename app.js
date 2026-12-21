@@ -2665,10 +2665,10 @@
       renderMenu();
     } finally { adBusy = false; }
   }
-  // Android uygulamasında AdMob ödüllü reklamı. Şimdilik Google'ın deneme reklam birimi;
-  // AdMob hesabı açılınca window.OKEY_ADMOB_REWARDED ile gerçek birim verilir.
-  const ADMOB_UNIT = window.OKEY_ADMOB_REWARDED || 'ca-app-pub-3940256099942544/5224354917';
-  const ADMOB_TEST = !window.OKEY_ADMOB_REWARDED;
+  // Android uygulamasında AdMob ödüllü reklamı (gerçek birim). Yalnızca "Reklamı izle" düğmesine basılınca açılır.
+  // window.OKEY_ADMOB_REWARDED verilirse (ör. deneme birimi için) o kullanılır.
+  const ADMOB_UNIT = window.OKEY_ADMOB_REWARDED || 'ca-app-pub-2158600232406548/8398251102';
+  const ADMOB_TEST = false;
   let admob = null, admobReady = null;
   function nativeAds() {
     if (!NATIVE || !window.Capacitor || !window.Capacitor.registerPlugin) return null;
