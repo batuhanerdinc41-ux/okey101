@@ -33,6 +33,11 @@ on:
         type: boolean
         required: false
         default: false
+      sertifika_sakla:
+        description: "Deneme: geçici sertifika ve profili Apple'dan silme (kimlikleri günlüğe yazılır; sonra elle silinir)"
+        type: boolean
+        required: false
+        default: false
   push:
     branches: [main, ios-app-store]
     paths:
@@ -313,7 +318,9 @@ jobs:
         if: always()
         run: |
           # Dağıtım sertifikası sayısı sınırlı olduğundan her çalışmada oluşturulan sertifika ve profil Apple'dan silinir
-          if [ -f "$RUNNER_TEMP/imza/kimlikler.json" ] && [ -f "$RUNNER_TEMP/asc/AuthKey_$KEY_ID.p8" ]; then
+          if [ "${{ github.event.inputs.sertifika_sakla }}" = "true" ]; then
+            echo "::warning::sertifika_sakla seçili: geçici sertifika ve profil Apple'da SİLİNMEDİ. Kimlikler:"; cat "$RUNNER_TEMP/imza/kimlikler.json" 2>/dev/null || true
+          elif [ -f "$RUNNER_TEMP/imza/kimlikler.json" ] && [ -f "$RUNNER_TEMP/asc/AuthKey_$KEY_ID.p8" ]; then
             node scripts/asc-imza.js sil "$RUNNER_TEMP/asc/AuthKey_$KEY_ID.p8" "$KEY_ID" "$ISSUER" "$RUNNER_TEMP/imza" || true
           fi
           [ -n "$KC" ] && security delete-keychain "$KC" || true
