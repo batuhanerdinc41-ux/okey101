@@ -1392,6 +1392,24 @@
     $('#overlay').hidden = false;
   }
   const closeSheet = () => { $('#overlay').hidden = true; friendsOpen = false; rmAsk = ''; };
+  /* Yatay kısa ekranda pencere kaydırma istemesin: önce genişler, sığmazsa orantılı küçülür (zoom) */
+  let fitBusy = false;
+  function fitSheet() {
+    const s = $('#sheet'), o = $('#overlay');
+    if (!s || !o || o.hidden || fitBusy) return;
+    fitBusy = true;
+    s.style.zoom = ''; s.style.maxHeight = 'none';
+    const avail = o.clientHeight - 20;
+    const h0 = s.offsetHeight;
+    if (innerWidth > innerHeight && avail > 120 && h0 > avail) {
+      const z = Math.max(0.55, avail / h0);
+      s.style.zoom = z.toFixed(3);
+      if (z > 0.55) s.style.maxHeight = 'none'; else s.style.maxHeight = '';
+    } else s.style.maxHeight = '';
+    fitBusy = false;
+  }
+  { const sh = $('#sheet'); if (sh && window.MutationObserver) { let q = 0; new MutationObserver(() => { cancelAnimationFrame(q); q = requestAnimationFrame(fitSheet); }).observe(sh, { childList: true, subtree: true, characterData: true }); }
+    addEventListener('resize', () => requestAnimationFrame(fitSheet)); }
   const confirmSheet = (text, yes, fn) => sheet(`<p>${esc(text)}</p>`, [['Vazgeç', '', null], [yes, 'red', fn]]);
 
   /* ---- gizlilik politikası oyunun içinde açılır, "Oyuna dön" ile kapanır */
@@ -3536,7 +3554,7 @@
         <p class="note sm tsetnow">${tSetText(tSet())}</p>
         <p class="note sm">Masandaki rakipler</p><div class="opps">${opp}</div>
         <div class="tprizes"><small>Final ödülleri</small>${prizes}</div>`,
-      [['Kapat', '', null], ['Çekil', 'red', () => confirmSheet('Turnuvadan çekilirsen giriş ücretin iade edilmez.', 'Çekil', () => { P.tourneyAbandon(prof); const sv = store.get('okey.local'); if (sv && sv.options && sv.options.tourney) store.del('okey.local'); const ps = store.get('okey.solo'); if (ps && ps.options && ps.options.tourney) dropPausedSolo(); saveProfile(); toast('Turnuvadan çekildin'); })],
+      [['Kapat', '', null], ['Çekil', 'red', () => confirmSheet('Turnuvadan çekilirsen giriş ücretin (Elmas) iade edilmez.', 'Çekil', () => { P.tourneyAbandon(prof); const sv = store.get('okey.local'); if (sv && sv.options && sv.options.tourney) store.del('okey.local'); const ps = store.get('okey.solo'); if (ps && ps.options && ps.options.tourney) dropPausedSolo(); saveProfile(); toast('Turnuvadan çekildin'); })],
         ['Masaya otur', 'gold', resumeTourney]], 'tsheet');
       return;
     }
@@ -3545,9 +3563,9 @@
       const st = P.tourneyStatus(prof, d, now);
       return `<button type="button" class="tcup${st.ok ? '' : ' off'}${d.hazard ? ' hzc' : ''}" data-act="tpick" data-id="${d.id}">
         <span class="ticon">${d.icon}</span><b>${d.name}</b><small>${d.desc}</small>
-        <span class="tfee"><i class="coin sm" aria-hidden="true"></i>${fmt(d.entry)}</span>
-        <span class="tprize">Şampiyon: <b>${fmt(P.tourneyPrize(d, 1))}</b></span>
-        ${st.ok ? '' : `<em>${d.weekly && prof.tourneyWeek === P.weekKey(now) ? 'Bu hafta katıldın' : 'Çipin yetersiz'}</em>`}</button>`;
+        <span class="tfee gm">${gemIco('xs')}<b>${fmt(d.gems)}</b> Elmas</span>
+        <span class="tprize">Şampiyon: <i class="coin sm" aria-hidden="true"></i><b>${fmt(P.tourneyPrize(d, 1))}</b></span>
+        ${st.ok ? '' : `<em>${d.weekly && prof.tourneyWeek === P.weekKey(now) ? 'Bu hafta katıldın' : 'Elmasın yetersiz'}</em>`}</button>`;
     }).join('');
     const last = prof.tourneyLast && P.tourneyDef(prof.tourneyLast.id);
     const lastTxt = last ? `Son turnuvan: ${last.name}, ${prof.tourneyLast.stage === 2 ? prof.tourneyLast.place + '. oldun' : P.T_STAGES[prof.tourneyLast.stage] + 'de elendin'}${prof.tourneyLast.prize ? `, +${fmt(prof.tourneyLast.prize)} çip` : ''}.` : '16 kişilik eleme. Her masada en az puanlı 2 oyuncu üst tura çıkar. Rakipler bilgisayar oyuncularıdır.';
@@ -3557,12 +3575,16 @@
     const d = P.tourneyDef(id);
     if (!d) return;
     const st = P.tourneyStatus(prof, d, Date.now());
-    if (!st.ok) return toast(st.msg);
+    if (!st.ok) {
+      toast(st.msg);
+      if (st.needGems && iap() && !OFFLINE) setTimeout(() => marketSheet('gems'), 500);
+      return;
+    }
     sheet(`<div class="th"><span class="ticon">${d.icon}</span><div><h2>${d.name}</h2><p class="note">${d.desc}</p></div></div>
       <div class="tprizes">${[1, 2, 3, 4].map((k) => `<span><small>${k}.</small><b>${fmt(P.tourneyPrize(d, k))}</b></span>`).join('')}</div>
       ${tSetHtml(tSet())}
-      <p class="note">Giriş ücreti <b>${fmt(d.entry)} çip</b>. Her turda ${d.rounds} el oynanır${d.hazard ? ', Hazard 101 kurallarıyla' : ''}, her hamle için ${T_TURN} saniye. Çipin: ${fmt(prof.chips)}.</p>`,
-    [['Vazgeç', '', tourneySheet], [`Katıl · ${fmt(d.entry)}`, 'gold', () => {
+      <p class="note">Giriş ücreti <b class="gm">${gemIco('xs')}${fmt(d.gems)} Elmas</b>, ödüller çip. Her turda ${d.rounds} el oynanır${d.hazard ? ', Hazard 101 kurallarıyla' : ''}, her hamle için ${T_TURN} saniye. Elmasın: ${fmt(prof.gems)}.</p>`,
+    [['Vazgeç', '', tourneySheet], [`Katıl · ${fmt(d.gems)} Elmas`, 'gold', () => {
       store.set('okey.tset', tSet());
       if (!P.tourneyStart(prof, d, Date.now())) return toast('Turnuvaya katılınamadı.');
       saveProfile();

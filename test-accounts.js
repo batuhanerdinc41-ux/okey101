@@ -119,7 +119,7 @@ const test = async (name, fn) => { await fn(); passed++; };
   await test('turnuva: telefon ve sunucu aynı tohumla aynı eşleşmeyi üretir', async () => {
     const def = P.TOURNEYS[0];
     const local = P.newProfile({ name: 'Tur', uid: 'uCCCCCCCCCC1' });
-    local.chips = 1e6;
+    local.chips = 1e6; local.gems = 300;
     const o = await A.open({ uid: local.uid, local });
     const k = o.body.key;
     const mine = P.normalize(JSON.parse(JSON.stringify(o.body.profile)));
@@ -132,7 +132,7 @@ const test = async (name, fn) => { await fn(); passed++; };
   await test('turnuva masası sunucuda: hamle süresi 60 sn, katlamalı/katlamasız ve yardımlı/yardımsız oyuncunun seçimi', async () => {
     const def = P.TOURNEYS[0];
     const local = P.newProfile({ name: 'Tur2', uid: 'uCCCCCCCCCC2' });
-    local.chips = 1e6;
+    local.chips = 1e6; local.gems = 300;
     const o = await A.open({ uid: local.uid, local });
     const key = o.body.key;
     const r = await A.act({ uid: local.uid, key, acts: [{ f: 'tourneyStart', a: [def.id, 778] }] });

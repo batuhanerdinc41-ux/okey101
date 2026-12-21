@@ -580,10 +580,10 @@ test('turnuva masası: hamle süresi sayar, süre dolunca hamle otomatik yapıl�
 test('turnuva: giriş, tur atlama, final ödülü', () => {
   const P = require('./profile.js');
   const now = Date.UTC(2026, 11, 14, 9);
-  const p = P.newProfile({ name: 'Batu' }); p.chips = 30000;
+  const p = P.newProfile({ name: 'Batu' }); p.chips = 30000; p.gems = 500;
   const d = P.tourneyDef('gunluk');
   const t = P.tourneyStart(p, d, now, seeded(1));
-  assert.ok(t); assert.strictEqual(p.chips, 30000 - d.entry);
+  assert.ok(t); assert.strictEqual(p.gems, 500 - d.gems); assert.strictEqual(p.chips, 30000);   // giriş Elmas, çip değişmez
   assert.strictEqual(t.field.length, 16); assert.strictEqual(new Set(t.field).size, 16);
   assert.strictEqual(P.tourneyStatus(p, d, now).ok, false);                // devam eden turnuva var
   let r = P.tourneyFinish(p, [20, 100, 50, 300], now, seeded(2));          // 1. oldum
@@ -601,7 +601,7 @@ test('turnuva: giriş, tur atlama, final ödülü', () => {
 test('turnuva: elenme, çekilme, haftalık şampiyona haftada bir', () => {
   const P = require('./profile.js');
   const now = Date.UTC(2026, 11, 14, 9);
-  const p = P.newProfile({ name: 'A' }); p.chips = 500000;
+  const p = P.newProfile({ name: 'A' }); p.chips = 500000; p.gems = 5000;
   P.tourneyStart(p, P.tourneyDef('usta'), now, seeded(5));
   const r = P.tourneyFinish(p, [300, 10, 20, 40], now, seeded(6));
   assert.ok(r.finished && !r.advanced); assert.strictEqual(r.prize, 0); assert.strictEqual(p.tourney, null);
@@ -610,9 +610,9 @@ test('turnuva: elenme, çekilme, haftalık şampiyona haftada bir', () => {
   assert.ok(P.tourneyAbandon(p));
   assert.strictEqual(P.tourneyStatus(p, sp, now).ok, false);               // bu hafta katıldı
   assert.strictEqual(P.tourneyStatus(p, sp, now + 7 * 24 * 3600e3).ok, true);
-  const poor = P.newProfile({ name: 'B' }); poor.chips = 100;
+  const poor = P.newProfile({ name: 'B' }); poor.chips = 9e6; poor.gems = 10;   // çipi çok ama Elmas'ı yok
   assert.strictEqual(P.tourneyStart(poor, P.tourneyDef('gunluk'), now), null);
-  assert.strictEqual(poor.chips, 100);
+  assert.strictEqual(poor.gems, 10); assert.strictEqual(P.tourneyStatus(poor, P.tourneyDef('gunluk'), now).needGems, true);
   // eşitlikte koltuk sırası
   assert.strictEqual(P.placeOf([50, 50, 10, 90], 0).place, 3);   // eşitlikte ben geride kalırım
   assert.strictEqual(P.placeOf([202, -50, 202, 202], 0).place, 4); // açamayanlar arasında tur atlanmaz
