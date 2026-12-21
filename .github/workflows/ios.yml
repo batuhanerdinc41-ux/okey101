@@ -174,17 +174,12 @@ jobs:
           if [ -z "$TEAM" ]; then TEAM=$(node scripts/asc-takim.js "$K" "$KEY_ID" "$ISSUER" com.alaz.okey101) || { echo "::error::Team ID bulunamadı (yukarıdaki iletiye bak)."; exit 1; }; fi
           echo "TEAM=$TEAM" >> "$GITHUB_ENV"
           echo "Team ID bulundu (${#TEAM} karakter)"
-      - name: İmzalı arşiv (App Store)
+      # İmza dışa aktarırken atılır: Xcode, API anahtarıyla Apple'ın bulutundaki dağıtım sertifikasını ve
+      # App Store profilini kendisi alır. Arşivde geliştirme imzası istenmez; yeni hesapta kayıtlı cihaz olmadığı için
+      # geliştirme profili oluşturulamıyordu ("Your team has no devices").
+      - name: İmzalanacak arşiv
         if: env.HAS_APPLE == 'true'
-        run: |
-          xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Release \
-            -destination 'generic/platform=iOS' -archivePath "$RUNNER_TEMP/App.xcarchive" \
-            MARKETING_VERSION="$VERSION_NAME" CURRENT_PROJECT_VERSION="$BUILD_NUMBER" \
-            DEVELOPMENT_TEAM="$TEAM" CODE_SIGN_STYLE=Automatic \
-            -allowProvisioningUpdates \
-            -authenticationKeyPath "$RUNNER_TEMP/asc/AuthKey_$KEY_ID.p8" \
-            -authenticationKeyID "$KEY_ID" -authenticationKeyIssuerID "$ISSUER" \
-            archive | tail -n 40
+        run: ditto "$RUNNER_TEMP/App-imzasiz.xcarchive" "$RUNNER_TEMP/App.xcarchive"
       - name: İpa çıkar (ve istenirse TestFlight'a yükle)
         if: env.HAS_APPLE == 'true'
         env:
