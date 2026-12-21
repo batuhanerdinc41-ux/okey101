@@ -2137,7 +2137,7 @@
   let googleOn = false, googleLoading = false;
   // Uygulamada (Android/iPhone) giriş yerel eklentiyle (SocialLogin): Google, iPhone'da Apple, ayarlıysa Facebook.
   // Düğme yalnızca sunucuda ayarı olan sağlayıcı için görünür; yoksa misafir girişi kalır.
-  let socialOn = null, socialLoading = false;
+  let socialOn = null, socialLoading = false, socialCfg = null;
   const socialPlugin = () => nativePlugin('SocialLogin');
   async function initNativeLogin() {
     if (socialOn || socialLoading) return;
@@ -2160,7 +2160,7 @@
     if (cfg.facebook && cfg.facebook.appId && (!IOS_APP || window.OKEY_FB_IOS === cfg.facebook.appId)) { init.facebook = { appId: cfg.facebook.appId, clientToken: cfg.facebook.clientToken }; on.facebook = true; }
     if (!Object.keys(init).length) return;
     try { await sl.initialize(init); } catch (e) { console.warn('SocialLogin', e); return; }
-    socialOn = on;
+    socialOn = on; socialCfg = cfg;
     $('#googleWrap').hidden = !on.google;
     $('#appleBtn').hidden = !on.apple;
     $('#facebookBtn').hidden = !on.facebook;
@@ -2177,7 +2177,9 @@
     } catch (e) {
       const why = String((e && (e.code || e.message)) || e || '').slice(0, 90);
       if (provider === 'apple' && /1001|canceled/i.test(why)) return;   // Apple penceresini kapattı
-      return toast(SOCIAL_NAME[provider] + ' girişi tamamlanamadı' + (why ? ' (' + why + ')' : '') + '. Tekrar dene.');
+      // Google'da istemci kimliğinin proje numarası (tire öncesi) da gösterilir: panelde Android istemcisiyle aynı projede mi, buradan görülür
+      const gid = provider === 'google' && socialCfg && socialCfg.google ? ' · ' + String(socialCfg.google).split('-')[0] : '';
+      return toast(SOCIAL_NAME[provider] + ' girişi tamamlanamadı' + (why ? ' (' + why + gid + ')' : '') + '. Tekrar dene.');
     }
     const r0 = (res && res.result) || {};
     const tok = (x) => (x && typeof x === 'object' ? x.token : x) || '';
