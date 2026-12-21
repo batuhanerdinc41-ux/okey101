@@ -29,9 +29,6 @@ public class MainActivity extends BridgeActivity {
         wv.setBackgroundColor(0xFF0B1D3A);
         // Telefonun "yazı boyutu / ekran boyutu" ayarı oyun ölçülerini bozmasın
         wv.getSettings().setTextZoom(100);
-        // Sayfanın viewport ayarı (küçük ekranda 360 yüksekliğe sığdırma, app.js) Chrome'daki gibi uygulansın
-        wv.getSettings().setUseWideViewPort(true);
-        wv.getSettings().setLoadWithOverviewMode(false);
         // Donanım hızlandırma pencere düzeyinde açık (manifest). WebView'i ayrıca bir donanım katmanına
         // çizdirmek her karede fazladan kopya demek; zayıf telefonlarda kasmaya yol açıyordu.
         wv.setLayerType(android.view.View.LAYER_TYPE_NONE, null);

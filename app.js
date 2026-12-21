@@ -86,21 +86,7 @@
     if (pl) nativePlugins[name] = pl;
     return pl;
   }
-  // Android uygulaması: ekranın kısa kenarı 360'tan küçükse (küçük telefon ya da büyük "ekran boyutu" ayarı)
-  // sayfa 360 yüksekliğe göre dizilir ve ekrana küçültülür; böylece el kartları ve alt düğmeler taşmaz.
-  if (NATIVE && IS_ANDROID) {
-    const vpMeta = document.querySelector('meta[name="viewport"]'), vp0 = vpMeta ? vpMeta.content : '';
-    const fitAndroid = () => {
-      const S = Math.min(screen.width, screen.height), L = Math.max(screen.width, screen.height);
-      if (!vpMeta || !S) return;
-      const k = S < 360 ? Math.max(0.72, S / 360) : 1;
-      const w = Math.round((window.innerWidth >= window.innerHeight * k ? L : S) / k);
-      const want = k < 1 ? `width=${w}, initial-scale=${k.toFixed(3)}, minimum-scale=${k.toFixed(3)}, maximum-scale=${k.toFixed(3)}, user-scalable=no, viewport-fit=cover` : vp0;
-      if (vpMeta.content !== want) vpMeta.content = want;
-    };
-    fitAndroid();
-    window.addEventListener('orientationchange', () => setTimeout(fitAndroid, 120));
-  }
+  if (NATIVE && IS_ANDROID) document.documentElement.classList.add('and-app');
   const SERVER = String(window.OKEY_SERVER || (NATIVE ? 'https://okey101-tuqa.onrender.com/' : '')).replace(/\/*$/, '/');
   const API = SERVER.length > 1 ? SERVER : '';
   const SITE = API || location.origin + location.pathname.replace(/[^/]*$/, '');
