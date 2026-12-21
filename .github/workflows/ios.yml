@@ -21,6 +21,11 @@ on:
         description: "Sürüm adı (ör. 1.0.0)"
         required: false
         default: "1.0.0"
+      mac:
+        description: "GitHub Mac makinesi (biri sırada kalırsa diğerini seç)"
+        type: choice
+        options: [macos-26-intel, macos-26]
+        default: macos-26-intel
       testflight_yukle:
         description: "İmzalı paketi App Store Connect'e (TestFlight) yükle"
         type: boolean
@@ -58,7 +63,8 @@ concurrency:
 
 jobs:
   build:
-    runs-on: macos-26
+    # Apple Silicon (macos-26) makineleri sık dolu kalıyor; varsayılan Intel Mac (macOS 26, Xcode 26)
+    runs-on: ${{ github.event.inputs.mac || 'macos-26-intel' }}
     timeout-minutes: 60
     permissions:
       contents: write
