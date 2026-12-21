@@ -273,13 +273,19 @@ jobs:
           </dict></plist>
           EOF
           # Yükleme "Completing upload" sonrası bazen kapanmayıp saatlerce bekliyor; paket o noktada Apple'a ulaşmış olur.
-          # 15 dakikada bitmezse ve yükleme tamamlandı satırı varsa başarılı sayılır.
+          # 25 dakikada bitmezse ve yükleme tamamlandı satırı varsa başarılı sayılır.
           set +e
-          timeout 900 xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/App.xcarchive" \
+          LOG="$RUNNER_TEMP/export.log"
+          xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/App.xcarchive" \
             -exportOptionsPlist "$RUNNER_TEMP/ExportOptions.plist" -exportPath "$RUNNER_TEMP/ipa" \
             -authenticationKeyPath "$RUNNER_TEMP/asc/AuthKey_$KEY_ID.p8" \
-            -authenticationKeyID "$KEY_ID" -authenticationKeyIssuerID "$ISSUER" 2>&1 | tee "$RUNNER_TEMP/export.log"
-          RC=${PIPESTATUS[0]}
+            -authenticationKeyID "$KEY_ID" -authenticationKeyIssuerID "$ISSUER" > "$LOG" 2>&1 &
+          XP=$!
+          tail -f "$LOG" & TP=$!
+          SECS=0
+          while kill -0 "$XP" 2>/dev/null && [ "$SECS" -lt 1500 ]; do sleep 5; SECS=$((SECS+5)); done
+          if kill -0 "$XP" 2>/dev/null; then kill "$XP" 2>/dev/null; sleep 2; RC=124; else wait "$XP"; RC=$?; fi
+          sleep 1; kill "$TP" 2>/dev/null
           set -e
           if [ "$RC" = "124" ] && grep -q "Completing upload\|Waiting for package to begin processing" "$RUNNER_TEMP/export.log"; then
             echo "::warning::xcodebuild yükleme sonrası kapanmadı (zaman aşımı); paket App Store Connect'e ulaştı."; RC=0
