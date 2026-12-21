@@ -295,7 +295,7 @@ jobs:
       - name: Çıkan paketteki çerçeve imzaları (denetim)
         if: env.HAS_APPLE == 'true'
         run: |
-          IPA=$(ls "$RUNNER_TEMP"/ipa/*.ipa 2>/dev/null | head -1)
+          IPA=$(ls "$RUNNER_TEMP"/ipa/*.ipa 2>/dev/null | head -1 || true)
           if [ -z "$IPA" ]; then echo "ipa dosyası yok (doğrudan yükleme seçildi); arşivdeki imzalar denetleniyor"; APP="$RUNNER_TEMP/App.xcarchive/Products/Applications/App.app";
           else rm -rf "$RUNNER_TEMP/denetim" && mkdir "$RUNNER_TEMP/denetim" && unzip -q "$IPA" -d "$RUNNER_TEMP/denetim"; APP="$RUNNER_TEMP/denetim/Payload/App.app"; fi
           for f in "$APP"/Frameworks/*.framework; do
