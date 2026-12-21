@@ -3226,8 +3226,8 @@
   for (const b of document.querySelectorAll('.gfxbtn')) b.onclick = (e) => { e.stopPropagation(); toggleGfx(); };
   paintGfx();
   /* Kare ölçer: oyuncu grafik ayarını kendisi seçmediyse ve tam grafikteyse, her 20 saniyede 3 saniye
-     boyunca saniyedeki kare sayısını ölçer. Üst üste iki ölçümde oyun takılıyorsa (saniyede 38 kareden az
-     ya da 3 saniyede 5'ten çok uzun kare) düşük grafiği kendiliğinden açar. Ölçüm dışında hiçbir şey çalışmaz. */
+     boyunca saniyedeki kare sayısını ölçer. Üst üste iki ölçümde oyun takılıyorsa (saniyede 50 kareden az
+     ya da 3 saniyede 4'ten çok uzun kare) düşük grafiği kendiliğinden açar. Ölçüm dışında hiçbir şey çalışmaz. */
   (function frameWatch() {
     if (lowGfx || gfxChoice() !== null || typeof requestAnimationFrame !== 'function') return;
     let bad = 0, timer = 0;
@@ -3246,7 +3246,7 @@
         if (now - t0 < 3000) { requestAnimationFrame(step); return; }
         document.removeEventListener('visibilitychange', onHide);
         const fps = (frames - 1) * 1000 / (now - t0);
-        const slow = fps < 38 || longs > 5;
+        const slow = fps < 50 || longs > 4;
         bad = slow ? bad + 1 : 0;
         if (bad >= 2) {
           lowGfx = true;
