@@ -56,7 +56,24 @@ jobs:
       # GitHub'ın Ubuntu makinesinde Android SDK hazır kurulu (ANDROID_HOME)
       - name: Paketler
         run: npm install
+      # Gerçek AdMob kimlikleri: depo ayarlarında (Settings > Secrets and variables > Actions > Variables)
+      # ADMOB_ANDROID_APP_ID (ca-app-pub-...~...) ve ADMOB_ANDROID_REWARDED (ca-app-pub-.../...) girilirse
+      # pakete onlar konur. Boşsa Google'ın deneme kimlikleri kalır (deneme reklamı gösterilir).
+      - name: AdMob kimliği
+        env:
+          ADMOB_APP_ID: ${{ vars.ADMOB_ANDROID_APP_ID }}
+          ADMOB_REWARDED: ${{ vars.ADMOB_ANDROID_REWARDED }}
+        run: |
+          if [ -n "$ADMOB_APP_ID" ] && [ -n "$ADMOB_REWARDED" ]; then
+            sed -i "s|<string name=\"admob_app_id\">[^<]*</string>|<string name=\"admob_app_id\">$ADMOB_APP_ID</string>|" android/app/src/main/res/values/strings.xml
+            echo "AdMob: gerçek kimlikler ($ADMOB_APP_ID, $ADMOB_REWARDED)"
+          else
+            echo "AdMob: deneme kimlikleri (ADMOB_ANDROID_APP_ID ve ADMOB_ANDROID_REWARDED birlikte girilmemiş)"
+          fi
+          grep admob_app_id android/app/src/main/res/values/strings.xml
       - name: Web dosyaları ve Capacitor
+        env:
+          OKEY_ADMOB_REWARDED: ${{ vars.ADMOB_ANDROID_APP_ID != '' && vars.ADMOB_ANDROID_REWARDED || '' }}
         run: npm run sync
       - name: Deneme APK
         run: cd android && chmod +x gradlew && ./gradlew assembleDebug --no-daemon
