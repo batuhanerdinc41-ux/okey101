@@ -570,9 +570,9 @@
   const GEM_PACKS = [
     { id: 'elmas_120', name: 'Bir avuç', gems: 120, price: '29,99 ₺' },
     { id: 'elmas_650', name: 'Kese', gems: 650, bonus: 8, price: '149,99 ₺' },
-    { id: 'elmas_1400', name: 'Sandık', gems: 1400, bonus: 16, price: '299,99 ₺', tag: 'En çok tercih' },
+    { id: 'elmas_1.400', name: 'Sandık', gems: 1400, bonus: 16, price: '299,99 ₺', tag: 'En çok tercih' },
     { id: 'elmas_3000', name: 'Hazine', gems: 3000, bonus: 25, price: '599,99 ₺' },
-    { id: 'elmas_8000', name: 'Kraliyet', gems: 8000, bonus: 33, price: '1.499,99 ₺', tag: 'En iyi değer' },
+    { id: 'elmas_8.000', name: 'Kraliyet', gems: 8000, bonus: 33, price: '1.499,99 ₺', tag: 'En iyi değer' },
   ];
   const shopList = (kind) => (kind === 'frame' ? FRAMES : kind === 'rack' ? RACKS : null);
   const shopItem = (kind, id) => { const l = shopList(kind); return l ? l.find((x) => x.id === id) || null : null; };
