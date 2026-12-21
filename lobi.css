@@ -284,3 +284,65 @@
 .seg3 button.on { color: #241806; background: linear-gradient(180deg, #ffe08a, #e3a63a); }
 .sb-tour .sb-txt, .sb-rank .sb-txt { padding-top: 12px; }
 .tiny .sb-tour .sb-txt, .tiny .sb-rank .sb-txt { padding-top: 8px; }
+
+/* ===== düzeltmeler (21 Ara, iPhone yatay ekran) ===== */
+/* ayarlar: geniş, iki sütunlu panel, yazılar sığar */
+#menu #setPop { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-content: start; gap: 6px 8px;
+  width: min(640px, calc(var(--W, 100vw) - 36px)); min-width: 0; max-height: calc(var(--H, 100vh) - 70px); }
+#menu #setPop .sp-title, #menu #setPop .setlinks { grid-column: 1 / -1; }
+#menu #setPop .setline, #menu #setPop .setout { margin-top: 0; align-self: stretch; display: flex; align-items: center; }
+#menu #setPop .setout { justify-content: center; }
+#menu #setPop .setline[hidden] { display: none; }
+#menu #setPop .setrow > span:first-child { min-width: 0; }
+#menu #setPop .setrow .sr-sub { white-space: normal; }
+#menu #setPop .chip.invbtn, #menu #setPop .chip.visbtn { width: auto; min-width: 66px; padding: 0 12px; font-size: 13.5px; font-weight: 800; white-space: nowrap; }
+#menu #setPop .chip.invbtn.off, #menu #setPop .chip.visbtn.off { color: var(--muted, #9fb3a8); }
+
+/* üst çubuk: isim ve seviye yazısı sığsın */
+#menu #meBtn { flex: 1 1 230px; min-width: 214px; }
+#menu .who b { font-size: 16px; }
+#menu .who small { overflow: hidden; text-overflow: ellipsis; }
+body.dar #menu .minilogo { display: none; }
+body.dar #menu .mbar { gap: 6px; }
+body.dar #menu #wheelBtn { padding: 4px 10px 4px 5px; gap: 5px; }
+body.dar #menu #wheelBtn svg { width: 32px; height: 32px; }
+body.dar #menu #wheelBtn b { font-size: 12px; }
+body.dar #menu #wheelBtn small { font-size: 12px; }
+body.dar #menu #chipsBtn, body.dar #menu #gemsBtn { gap: 6px; padding: 6px 6px 6px 9px; }
+body.dar #menu #chipsBtn b, body.dar #menu #gemsBtn b { font-size: 15px; }
+body.dar #menu #chipsBtn u, body.dar #menu #gemsBtn u { width: 21px; height: 21px; font-size: 15px; }
+body.dar #menu #chipsBtn .coin { width: 19px; height: 19px; }
+
+/* sol afişler: yazılar kartın içinde kalsın */
+.salon { grid-template-columns: clamp(158px, 20.5%, 200px) minmax(0, 1fr); }
+.sban { gap: 6px; padding: 5px 7px 5px 5px; }
+.sb-art { width: clamp(34px, 10.5vh, 50px); }
+.sb-txt { flex: 1 1 auto; min-width: 0; }
+.sb-txt b { font-size: clamp(14px, 4.1vh, 18px); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; letter-spacing: 0; }
+.sb-txt small { font-size: 11.5px; }
+
+/* Tavla ve Dört Renk kartları: hareketli */
+.a-tavla .vboard { animation: tvFloat 4.2s ease-in-out infinite; transform-origin: 50% 60%; }
+.a-tavla .vboard .vd1 { animation: vdice 3.2s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
+.a-tavla .vboard .vd2 { animation: vdice 3.2s ease-in-out .35s infinite; transform-box: fill-box; transform-origin: center; }
+.a-tavla::after, .a-kart::after { content: ''; position: absolute; top: 12%; bottom: 12%; left: -30%; width: 22%; transform: skewX(-18deg); pointer-events: none;
+  background: linear-gradient(90deg, transparent, rgba(255,255,255,.22), transparent); animation: artShine 4.6s ease-in-out infinite; }
+.a-kart::after { animation-delay: 1.4s; }
+.a-kart .kc.f0 { animation: slFan0 3.4s ease-in-out infinite; }
+.a-kart .kc.f1 { animation: slFan1 3.4s ease-in-out infinite; }
+.a-kart .kc.f2 { animation: slFan2 3.4s ease-in-out infinite; }
+.a-kart .kc.f3 { animation: slFan3 3.4s ease-in-out infinite; }
+.a-kart .kc.f3::before { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; z-index: 2; box-shadow: inset 0 0 12px 3px rgba(140,190,255,.75); opacity: 0; animation: kcGlow 3.4s ease-in-out infinite; }
+.a-hazard .tile:nth-child(1) { animation: hzSway1 3s ease-in-out infinite; }
+.a-hazard .tile:nth-child(2) { animation: hzSway2 3s ease-in-out infinite; }
+@keyframes tvFloat { 0%, 100% { transform: translateY(0) rotate(-1.2deg); } 50% { transform: translateY(-5px) rotate(1.2deg); } }
+@keyframes artShine { 0%, 50% { left: -30%; } 80%, 100% { left: 120%; } }
+@keyframes slFan0 { 0%, 100% { transform: rotate(-24deg) translateX(-8px); } 50% { transform: rotate(-31deg) translateX(-13px) translateY(-3px); } }
+@keyframes slFan1 { 0%, 100% { transform: rotate(-8deg); } 50% { transform: rotate(-11deg) translateY(-4px); } }
+@keyframes slFan2 { 0%, 100% { transform: rotate(8deg); } 50% { transform: rotate(11deg) translateY(-4px); } }
+@keyframes slFan3 { 0%, 100% { transform: rotate(24deg) translateX(8px); } 50% { transform: rotate(31deg) translateX(13px) translateY(-3px); } }
+@keyframes kcGlow { 0%, 100% { opacity: 0; } 50% { opacity: 1; } }
+@keyframes hzSway1 { 0%, 100% { transform: rotate(-9deg); } 50% { transform: rotate(-13deg) translateY(-4px); } }
+@keyframes hzSway2 { 0%, 100% { transform: rotate(9deg) translateY(4px); } 50% { transform: rotate(13deg) translateY(0); } }
+.lite .a-tavla .vboard, .lite .a-tavla .vboard .vd1, .lite .a-tavla .vboard .vd2, .lite .a-kart .kc, .lite .a-kart .kc::before, .lite .a-tavla::after, .lite .a-kart::after, .lite .a-hazard .tile { animation: none !important; }
+@media (prefers-reduced-motion: reduce) { .a-tavla .vboard, .a-tavla .vboard .vd1, .a-tavla .vboard .vd2, .a-kart .kc, .a-kart .kc::before, .a-tavla::after, .a-kart::after, .a-hazard .tile { animation: none; } }

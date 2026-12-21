@@ -357,6 +357,11 @@
     else if (a === 'new') { H().closeSheet(); const id = { hazard: 'modeHazard', tavla: 'modeTavla', kart: 'modeKart' }[tab] || 'modeClassic'; const c = document.getElementById(id); if (c) c.click(); }
     else if (a === 'link') { const r = curRoom(); H().closeSheet(); if (!r) return; if (r.kind === 'okey') { const s = $('#share'); if (s) s.click(); } else if (window.AlazNet) window.AlazNet.share(r.kind, r.code); }
   });
+  // dar sahne (ör. iPhone yatay, çentik payıyla): üst çubuk sıkışmasın
+  const narrow = () => { const st = $('#stage'); if (st) document.body.classList.toggle('dar', st.clientWidth < 860); };
+  addEventListener('resize', () => setTimeout(narrow, 60));
+  addEventListener('orientationchange', () => setTimeout(narrow, 300));
+  setTimeout(narrow, 0); setTimeout(narrow, 800);
   const qb = $('#quickBtn'); if (qb) qb.onclick = quick;
   const ib = $('#inboxBtn'); if (ib) ib.onclick = inboxSheet;
   const cb = $('#callBtn'); if (cb) cb.onclick = () => inviteSheet();
