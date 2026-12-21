@@ -49,6 +49,18 @@
   const VARS = {};
   const setVar = (n, v) => { if (VARS[n] === v) return; VARS[n] = v; document.documentElement.style.setProperty(n, v); };
   const NATIVE = !!(window.Capacitor && typeof window.Capacitor.isNativePlatform === 'function' && window.Capacitor.isNativePlatform());
+  // Capacitor eklentisi (AdMob, NativePurchases). Köprü yalnızca Capacitor.Plugins altına eklenti vekilleri koyar;
+  // Capacitor.registerPlugin ise @capacitor/core ile gelir ve bu sayfa onu yüklemez: yoksa Plugins'ten alınır.
+  const nativePlugins = {};
+  function nativePlugin(name) {
+    if (!NATIVE || !window.Capacitor) return null;
+    if (nativePlugins[name]) return nativePlugins[name];
+    let pl = null;
+    if (typeof window.Capacitor.registerPlugin === 'function') { try { pl = window.Capacitor.registerPlugin(name); } catch (e) { pl = null; } }
+    if (!pl && window.Capacitor.Plugins) pl = window.Capacitor.Plugins[name] || null;
+    if (pl) nativePlugins[name] = pl;
+    return pl;
+  }
   const SERVER = String(window.OKEY_SERVER || (NATIVE ? 'https://okey101-tuqa.onrender.com/' : '')).replace(/\/*$/, '/');
   const API = SERVER.length > 1 ? SERVER : '';
   const SITE = API || location.origin + location.pathname.replace(/[^/]*$/, '');
@@ -2700,9 +2712,10 @@
   const ADMOB_TEST = false;
   let admob = null, admobReady = null;
   function nativeAds() {
-    if (!NATIVE || !window.Capacitor || !window.Capacitor.registerPlugin) return null;
+    if (!NATIVE) return null;
     if (!admob) {
-      admob = window.Capacitor.registerPlugin('AdMob');
+      admob = nativePlugin('AdMob');
+      if (!admob) return null;
       admobReady = admob.initialize({ initializeForTesting: ADMOB_TEST }).catch(() => { admob = null; });
     }
     return admob;
@@ -2780,7 +2793,7 @@
   }
 
   /* Gerçek parayla çip: yalnızca Android uygulamasında, Google Play ile. Çipi sunucu Google'a sorup verir. */
-  const iap = () => (NATIVE && window.Capacitor && window.Capacitor.registerPlugin ? window.Capacitor.registerPlugin('NativePurchases') : null);
+  const iap = () => nativePlugin('NativePurchases');
   let chipPrices = null, buyBusy = '', priceErr = '', priceAt = 0;
   const IAP_IDS = P.CHIP_PACKS.concat(P.GEM_PACKS).map((x) => x.id);   // çip ve Elmas paketleri (Play ürün kimlikleri)
   async function loadChipPrices() {
