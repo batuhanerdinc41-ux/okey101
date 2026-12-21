@@ -68,6 +68,27 @@
   const VARS = {};
   const setVar = (n, v) => { if (VARS[n] === v) return; VARS[n] = v; document.documentElement.style.setProperty(n, v); };
   const NATIVE = !!(window.Capacitor && typeof window.Capacitor.isNativePlatform === 'function' && window.Capacitor.isNativePlatform());
+  // iPhone uygulaması (App Store): ödeme App Store ile, reklam izni (ATT) sorulur, promosyon kodu ve Google girişi gösterilmez
+  const IOS_APP = NATIVE && typeof window.Capacitor.getPlatform === 'function' && window.Capacitor.getPlatform() === 'ios';
+  if (IOS_APP) {
+    document.documentElement.classList.add('ios-app');
+    // iPhone uygulamasında giriş misafir hesabıyla: henüz çalışmayan Google/Apple düğmeleri gösterilmez (style.css .ios-app)
+    const ln = document.querySelector('#login .panel > .note');
+    if (ln) ln.textContent = 'Oyuncu adını yaz, hemen oynamaya başla. Hesabın sunucuda saklanır.';
+  }
+  // Capacitor eklentisi (AdMob, NativePurchases). Köprü (native-bridge.js) yalnızca Capacitor.Plugins altına eklenti
+  // vekilleri koyar; Capacitor.registerPlugin ise @capacitor/core yüklenince gelir ve bu sayfa onu yüklemez.
+  // Önceden registerPlugin yoksa eklenti hiç bulunamıyor, iPhone'da market "Uygulamada" yazıp kilitli kalıyordu.
+  const nativePlugins = {};
+  function nativePlugin(name) {
+    if (!NATIVE || !window.Capacitor) return null;
+    if (nativePlugins[name]) return nativePlugins[name];
+    let pl = null;
+    if (typeof window.Capacitor.registerPlugin === 'function') { try { pl = window.Capacitor.registerPlugin(name); } catch (e) { pl = null; } }
+    if (!pl && window.Capacitor.Plugins) pl = window.Capacitor.Plugins[name] || null;
+    if (pl) nativePlugins[name] = pl;
+    return pl;
+  }
   const SERVER = String(window.OKEY_SERVER || (NATIVE ? 'https://okey101-tuqa.onrender.com/' : '')).replace(/\/*$/, '/');
   const API = SERVER.length > 1 ? SERVER : '';
   const SITE = API || location.origin + location.pathname.replace(/[^/]*$/, '');
@@ -2460,9 +2481,9 @@
     if (!OFFLINE && adLeft()) { buttons.push([`Reklam izle · +${fmt(P.AD_REWARD)}`, 'gold', watchAd]); if (NATIVE) preloadAd(); }
     if (iap() && !OFFLINE) buttons.push(['Çip satın al', 'gold', () => marketSheet('chips')]);
     sheet(`<h2>${fmt(prof.chips)} çip</h2>
-      <form class="promo" id="promoForm" autocomplete="off"><label for="promoIn">Promosyon kodu</label>
+      ${IOS_APP ? '' : `<form class="promo" id="promoForm" autocomplete="off"><label for="promoIn">Promosyon kodu</label>
         <div class="promo-row"><input id="promoIn" type="text" maxlength="32" placeholder="Kodu yaz" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="done"><button class="btn gold" id="promoGo" type="submit">Kullan</button></div>
-        <p class="promo-msg" id="promoMsg" role="status" aria-live="polite"></p></form>
+        <p class="promo-msg" id="promoMsg" role="status" aria-live="polite"></p></form>`}
       <table><tr><th>Masa</th><th>Giriş</th><th>Çip aralığı</th><th>Seviye</th></tr>${rows}</table>
       <p class="note">${r.low && !r.ready ? `Çipin bitti. Acil çip ${P.duration(r.wait)} sonra. ` : ''}Çipler oyun içi puandır, gerçek paraya çevrilmez ve geri alınamaz.${OFFLINE ? ' Hesabın bu cihazda saklanır.' : ' Hesabın sunucuda saklanır.'}</p>`, buttons);
     const form = $('#promoForm');
@@ -2661,7 +2682,11 @@
 
   /* Reklam izle, çip kazan. Ödülü sunucu verir; reklam en az P.AD_WATCH saniye açık kalmalı.
      Gerçek reklam ağı bağlanınca showRewarded() onu kullanır; o zamana kadar deneme reklamı gösterilir. */
-  const adLeft = () => (prof ? P.adStatus(prof, Date.now()).left : 0);
+  // iPhone'da gerçek AdMob ödüllü reklam birimi. Boş bırakılırsa reklam bölümü gizlenir (App Store'a deneme reklamı gitmesin).
+  const ADMOB_IOS_UNIT = window.OKEY_ADMOB_REWARDED_IOS || 'ca-app-pub-2158600232406548/2165858557';
+  const IOS_NO_ADS = IOS_APP && !ADMOB_IOS_UNIT;
+  if (IOS_NO_ADS) document.documentElement.classList.add('ios-noads');
+  const adLeft = () => (IOS_NO_ADS ? 0 : prof ? P.adStatus(prof, Date.now()).left : 0);
   function paintAdDot() {
     const d = $('#adDot');
     if (!d || !prof) return;
@@ -2669,6 +2694,7 @@
     d.hidden = !n; d.textContent = n;
   }
   function adSheet(why) {
+    if (IOS_NO_ADS) return;
     if (OFFLINE) return toast('Reklam izleyerek çip kazanma online sürümde açılır.');
     if (NATIVE && adLeft()) preloadAd();
     const st = P.adStatus(prof, Date.now());
@@ -2696,15 +2722,16 @@
       renderMenu();
     } finally { adBusy = false; }
   }
-  // Android uygulamasında AdMob ödüllü reklamı (gerçek birim). Yalnızca "Reklamı izle" düğmesine basılınca açılır.
-  // window.OKEY_ADMOB_REWARDED verilirse (ör. deneme birimi için) o kullanılır.
-  const ADMOB_UNIT = window.OKEY_ADMOB_REWARDED || 'ca-app-pub-2158600232406548/8398251102';
+  // Android ve iPhone uygulamasında AdMob ödüllü reklamı (gerçek birimler). Yalnızca "Reklamı izle" düğmesine basılınca açılır.
+  // window.OKEY_ADMOB_REWARDED (Android) ve window.OKEY_ADMOB_REWARDED_IOS verilirse onlar kullanılır.
+  const ADMOB_UNIT = IOS_APP ? ADMOB_IOS_UNIT : (window.OKEY_ADMOB_REWARDED || 'ca-app-pub-2158600232406548/8398251102');
   const ADMOB_TEST = false;
   let admob = null, admobReady = null;
   function nativeAds() {
-    if (!NATIVE || !window.Capacitor || !window.Capacitor.registerPlugin) return null;
+    if (!NATIVE) return null;
     if (!admob) {
-      admob = window.Capacitor.registerPlugin('AdMob');
+      admob = nativePlugin('AdMob');
+      if (!admob) return null;
       admobReady = admob.initialize({ initializeForTesting: ADMOB_TEST }).catch(() => { admob = null; });
     }
     return admob;
@@ -2723,12 +2750,23 @@
     adLoad.catch(() => { adLoad = null; });
     return adLoad;
   }
+  // iPhone: reklam kişiselleştirme izni (App Tracking Transparency) ilk reklamdan hemen önce bir kez sorulur.
+  // İzin verilmezse kişiselleştirilmemiş reklam istenir (npa).
+  async function iosTrackingAllowed(ad) {
+    try {
+      let s = (await ad.trackingAuthorizationStatus()).status;
+      if (s === 'notDetermined') { await ad.requestTrackingAuthorization(); s = (await ad.trackingAuthorizationStatus()).status; }
+      return s === 'authorized';
+    } catch (e) { return false; }
+  }
   async function nativeRewarded() {
     const ad = nativeAds();
     if (!ad) return null;
     await admobReady;
     if (!admob) return null;
-    try { await preloadAd(); } catch (e) { adLoad = null; await ad.prepareRewardVideoAd({ adId: ADMOB_UNIT, isTesting: ADMOB_TEST }); }
+    const npa = IOS_APP ? !(await iosTrackingAllowed(ad)) : false;
+    if (npa) { adLoad = null; await ad.prepareRewardVideoAd({ adId: ADMOB_UNIT, isTesting: ADMOB_TEST, npa: true }); }
+    else { try { await preloadAd(); } catch (e) { adLoad = null; await ad.prepareRewardVideoAd({ adId: ADMOB_UNIT, isTesting: ADMOB_TEST }); } }
     adLoad = null;
     return new Promise((resolve) => {
       let earned = false, settled = false;
@@ -2796,8 +2834,10 @@
       <p class="note">${!OFFLINE && adLeft() ? `Kısa bir reklam izleyerek ${fmt(P.AD_REWARD)} çip kazanabilirsin. Bugün ${adLeft()} hakkın var.` : 'Acil çip hakkın hazır.'}</p>`, buttons, 'adsheet');
   }
 
-  /* Gerçek parayla çip: yalnızca Android uygulamasında, Google Play ile. Çipi sunucu Google'a sorup verir. */
-  const iap = () => (NATIVE && window.Capacitor && window.Capacitor.registerPlugin ? window.Capacitor.registerPlugin('NativePurchases') : null);
+  /* Gerçek parayla çip: Android uygulamasında Google Play, iPhone uygulamasında App Store ile.
+     Çipi sunucu verir: Google'a sorar ya da Apple'ın imzalı işlem kaydını doğrular. */
+  const STORE = IOS_APP ? 'App Store' : 'Google Play';
+  const iap = () => nativePlugin('NativePurchases');
   let chipPrices = null, buyBusy = '', priceErr = '', priceAt = 0;
   const IAP_IDS = P.CHIP_PACKS.concat(P.GEM_PACKS).map((x) => x.id);   // çip ve Elmas paketleri (Play ürün kimlikleri)
   async function loadChipPrices() {
@@ -2815,8 +2855,14 @@
     }
     paintMarket();
   }
+  // StoreKit'in istediği UUID biçiminde, oyuncu kimliğinden türeyen sabit etiket (sunucu apple.js accountUuid ile aynı)
+  async function iosAccountToken(uid) {
+    const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('alaz-okey:' + uid));
+    const h = Array.from(new Uint8Array(buf), (b) => b.toString(16).padStart(2, '0')).join('');
+    return `${h.slice(0, 8)}-${h.slice(8, 12)}-4${h.slice(13, 16)}-${'89ab'[parseInt(h[16], 16) & 3]}${h.slice(17, 20)}-${h.slice(20, 32)}`;
+  }
   async function sendPurchase(id, token, quiet) {
-    const r = await serverCall('api/buy', { productId: id, token });
+    const r = await serverCall('api/buy', IOS_APP ? { productId: id, token, platform: 'ios' } : { productId: id, token });
     if (r.granted) { fanfare(); banner(`+${fmt(r.granted)} çip yüklendi`, 'up'); }
     else if (r.pending && !quiet) toast(r.error);
     else if (r.error && !quiet && !r.done) toast(r.error);
@@ -2828,6 +2874,11 @@
     if (!p || buyBusy || OFFLINE || !prof) return;
     buyBusy = id; paintMarket();
     try {
+      if (IOS_APP) {
+        const tx = await p.purchaseProduct({ productIdentifier: id, productType: 'inapp', appAccountToken: await iosAccountToken(prof.uid), isConsumable: true, autoAcknowledgePurchases: false });
+        if (tx && tx.jwsRepresentation) await iosDeliver(tx);
+        return;
+      }
       const tx = await p.purchaseProduct({ productIdentifier: id, productType: 'inapp', appAccountToken: 'u-' + prof.uid, isConsumable: false, autoAcknowledgePurchases: false });
       const token = tx && (tx.purchaseToken || tx.transactionId);
       if (token) await sendPurchase(id, token);
@@ -2838,10 +2889,30 @@
       if (!/cancel/i.test(m)) toast('Satın alma tamamlanamadı. Ücret alındıysa çipin otomatik yüklenecek.');
     } finally { buyBusy = ''; paintMarket(); }
   }
+  // iPhone: sunucu çipi yükleyince (ya da kalıcı olarak reddedince) işlem StoreKit'te bitirilir; bitmeyen işlem sonra yeniden denenir
+  async function iosDeliver(t, quiet) {
+    const p = iap();
+    if (!p || !t || !t.jwsRepresentation || !IAP_IDS.includes(t.productIdentifier)) return;
+    const r = await sendPurchase(t.productIdentifier, t.jwsRepresentation, quiet);
+    if (r && r.done && t.transactionId) { try { await p.finishTransaction({ transactionId: String(t.transactionId) }); } catch (e) { /* sonra yeniden */ } }
+  }
+  let iosListen = false;
   // Uygulama açılınca yarım kalan satın almalar (çip yüklenmeden kapanan uygulama, onay bekleyen ödeme) tamamlanır
   async function recoverPurchases() {
     const p = iap();
     if (!p || OFFLINE || !prof) return;
+    if (IOS_APP) {
+      if (!iosListen) {
+        iosListen = true;
+        // "Satın almayı sor" gibi sonradan onaylanan ödemeler
+        try { p.addListener('transactionUpdated', (t) => { if (t && t.needsFinish) iosDeliver(t, true); }); } catch (e) {}
+      }
+      try {
+        const r = await p.getUnfinishedTransactions();
+        for (const t of (r && r.transactions) || []) await iosDeliver(t, true);
+      } catch (e) { /* sonra yeniden denenir */ }
+      return;
+    }
     try {
       const r = await p.getPurchases({ productType: 'inapp' });
       for (const t of (r && r.purchases) || []) {
@@ -2882,7 +2953,8 @@
   function priceWhy(can, list) {
     if (!can || !chipPrices || list.some((x) => chipPrices[x.id])) return '';
     if (!priceErr) return '';
-    const why = /BILLING_UNAVAILABLE/.test(priceErr) ? 'Bu cihazda Google Play ödemesi açık değil.'
+    const why = IOS_APP ? 'Paketler App Store\'dan alınamadı. İnternetini kontrol et.'
+      : /BILLING_UNAVAILABLE/.test(priceErr) ? 'Bu cihazda Google Play ödemesi açık değil.'
       : /NETWORK|SERVICE/.test(priceErr) ? 'Google Play\'e bağlanılamadı.'
       : 'Paketler Google Play\'den alınamadı. Oyunu Play Store\'dan yüklediğinden emin ol.';
     return `<p class="note mk-note">${why} Marketi kapatıp açınca yeniden denenir.</p>`;
@@ -2892,8 +2964,8 @@
     const packs = P.GEM_PACKS.map((g) => `<div class="pack${g.tag ? ' hot' : ''}">${g.tag ? `<em class="ptag">${g.tag}</em>` : ''}
         <span class="pgems">${gemIco('lg')}</span><b>${fmt(g.gems)}</b><small>${g.name}${g.bonus ? ` · %${g.bonus} bonus` : ''}</small>${packBtn(g.id, can)}</div>`).join('') + priceWhy(can, P.GEM_PACKS);
     return `<div class="packs">${packs}</div>
-      <p class="note mk-note">${can ? 'Ödeme Google Play ile yapılır. Elmas yalnızca oyunda kullanılır, gerçek paraya çevrilemez ve geri alınamaz.'
-        : 'Elmas satın alma Android uygulamasında açılır.'} Elmas'ı oyunda da kazanırsın: üst üste her gün gir, günlük görevlerin üçünü bitir, rozet kazan, çarkta nadir Elmas dilimini yakala.</p>`;
+      <p class="note mk-note">${can ? `Ödeme ${STORE} ile yapılır. Elmas yalnızca oyunda kullanılır, gerçek paraya çevrilemez ve geri alınamaz.`
+        : 'Elmas satın alma mobil uygulamada açılır.'} Elmas'ı oyunda da kazanırsın: üst üste her gün gir, günlük görevlerin üçünü bitir, rozet kazan, çarkta nadir Elmas dilimini yakala.</p>`;
   }
   function chipsBody() {
     const can = !!iap() && !OFFLINE;
@@ -2903,8 +2975,8 @@
         <span class="pchip"><i></i><i></i><i></i></span><b>${fmt(c.chips)}</b><small>${c.name} · çip</small>${btn}</div>`;
     }).join('') + priceWhy(can, P.CHIP_PACKS);
     return `<div class="packs">${packs}</div>
-      <p class="note mk-note">${can ? 'Ödeme Google Play ile yapılır. Çip yalnızca oyunda kullanılır, gerçek paraya çevrilemez ve geri alınamaz.'
-        : 'Çip satın alma Android uygulamasında açılacak. Çip yalnızca oyunda kullanılır, gerçek paraya çevrilemez.'}</p>`;
+      <p class="note mk-note">${can ? `Ödeme ${STORE} ile yapılır. Çip yalnızca oyunda kullanılır, gerçek paraya çevrilemez ve geri alınamaz.`
+        : 'Çip satın alma mobil uygulamada açılır. Çip yalnızca oyunda kullanılır, gerçek paraya çevrilemez.'}</p>`;
   }
 
   /* Market */

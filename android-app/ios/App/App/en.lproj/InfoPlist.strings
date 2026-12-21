@@ -1,0 +1,3 @@
+/* App name and permission texts (English) */
+"CFBundleDisplayName" = "ALAZ 101 Okey";
+"NSUserTrackingUsageDescription" = "Allowing this lets rewarded ads be more relevant to you. The game and your chip rewards work the same if you say no.";

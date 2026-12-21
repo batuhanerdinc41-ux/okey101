@@ -47,5 +47,5 @@ Tarayıcıda çalışan, ana ekrana eklenince uygulama gibi tam ekran açılan b
 - Kalıcı kayıt: Render'da `UPSTASH_REDIS_REST_URL` ve `UPSTASH_REDIS_REST_TOKEN` ortam değişkenleri varsa Upstash Redis kullanılır.
   Yoksa sunucunun diskine yazılır; Render'ın ücretsiz planında bu kayıt sunucu yeniden başlayınca silinir.
 - Google ile giriş için Render'da `GOOGLE_CLIENT_ID` tanımlanmalı.
-- Reklam izle, çip kazan: günde 5 kez, her biri 2.000 çip. Android'de Google AdMob ödüllü reklamı, "Reklamı izle" düğmesine basılınca gösterilir.
+- Reklam izle, çip kazan: günde 5 kez, her biri 2.000 çip. Android ve iPhone'da Google AdMob ödüllü reklamı, "Reklamı izle" düğmesine basılınca gösterilir.
 - Testler: `npm test` (oyun kuralları + hesap testleri).

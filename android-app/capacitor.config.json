@@ -5,5 +5,11 @@
   "android": {
     "backgroundColor": "#0b1d3a",
     "allowMixedContent": false
+  },
+  "ios": {
+    "backgroundColor": "#0b1d3a",
+    "contentInset": "never",
+    "scrollEnabled": false,
+    "allowsLinkPreview": false
   }
 }

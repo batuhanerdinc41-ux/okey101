@@ -2566,3 +2566,6 @@ html.and #melds::before, html.and #melds::after { animation: none !important; fi
 .compact #sheet td, .compact #sheet th { padding: 3px 5px; }
 .compact #sheet .note { margin: 0; font-size: 12px; line-height: 1.3; }
 .compact #sheet .promo { gap: 4px; }
+/* iPhone uygulaması (App Store): giriş misafir hesabıyla; henüz açık olmayan Google ve Apple düğmeleri gizli */
+.ios-app #googleWrap, .ios-app #appleBtn, .ios-app #login .or { display: none !important; }
+.ios-noads #dockAd { display: none !important; }

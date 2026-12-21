@@ -11,7 +11,12 @@ fs.mkdirSync(out, { recursive: true });
 for (const f of files) fs.copyFileSync(path.join(root, f), path.join(out, f));
 // Sunucu adresi: OKEY_SERVER ortam değişkeniyle değiştirilebilir
 const server = process.env.OKEY_SERVER || 'https://okey101-tuqa.onrender.com/';
+// Gerçek AdMob ödüllü reklam birimleri (verilmezse Google'ın deneme birimi; iPhone'da reklam bölümü gizli kalır)
+const ads = {};
+if (process.env.OKEY_ADMOB_REWARDED) ads.OKEY_ADMOB_REWARDED = process.env.OKEY_ADMOB_REWARDED;
+if (process.env.OKEY_ADMOB_REWARDED_IOS) ads.OKEY_ADMOB_REWARDED_IOS = process.env.OKEY_ADMOB_REWARDED_IOS;
+const adJs = Object.entries(ads).map(([k, v]) => `window.${k}=${JSON.stringify(v)};`).join('');
 const html = fs.readFileSync(path.join(out, 'index.html'), 'utf8')
-  .replace('<script src="engine.js"></script>', `<script>window.OKEY_SERVER=${JSON.stringify(server)};</script>\n<script src="engine.js"></script>`);
+  .replace('<script src="engine.js"></script>', `<script>window.OKEY_SERVER=${JSON.stringify(server)};${adJs}</script>\n<script src="engine.js"></script>`);
 fs.writeFileSync(path.join(out, 'index.html'), html);
 console.log('www hazır:', files.length, 'dosya, sunucu', server);

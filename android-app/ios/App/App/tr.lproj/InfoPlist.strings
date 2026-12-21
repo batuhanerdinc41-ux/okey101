@@ -1,0 +1,3 @@
+/* Uygulama adı ve izin metinleri (Türkçe) */
+"CFBundleDisplayName" = "ALAZ 101 Okey";
+"NSUserTrackingUsageDescription" = "İzin verirsen ödüllü reklamlar sana daha uygun seçilir. İzin vermesen de oyun ve çip ödülleri aynı şekilde çalışır.";

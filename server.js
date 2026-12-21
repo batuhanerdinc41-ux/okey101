@@ -666,7 +666,7 @@ async function handle(req, res) {
     return json(res, 404, { error: 'Yok.' });
   }
 
-  if (req.method === 'GET' && url.pathname === '/api/config') return json(res, 200, { google: GOOGLE_ID, buy: accounts.buyReady() });
+  if (req.method === 'GET' && url.pathname === '/api/config') return json(res, 200, { google: GOOGLE_ID, buy: accounts.buyReady(), buyIos: accounts.buyIosReady() });
   if (url.pathname === '/healthz') return json(res, 200, { ok: true, version: (process.env.RENDER_GIT_COMMIT || 'yerel').slice(0, 7), rooms: rooms.size, accounts: accounts.info() });
 
   if (req.method === 'GET' && LEGAL[url.pathname]) {
