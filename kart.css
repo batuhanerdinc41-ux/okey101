@@ -41,7 +41,7 @@
 .kc-mid b.sym svg { width: calc(var(--cw) * .44); height: calc(var(--cw) * .44); display: block; fill: none; stroke: #fff; stroke-width: 3.2; stroke-linecap: round; stroke-linejoin: round; filter: drop-shadow(0 1px 1px #000) drop-shadow(0 0 2px rgba(0,0,0,.8)); }
 .kc-c { position: absolute; font: 800 calc(var(--cw) * .2)/1 var(--body); font-style: normal; color: rgb(var(--kc)); text-shadow: 0 0 4px rgba(var(--kc), .55); }
 .kc-c svg { width: calc(var(--cw) * .2); height: calc(var(--cw) * .2); fill: none; stroke: currentColor; stroke-width: 3.4; stroke-linecap: round; stroke-linejoin: round; display: block; }
-.kc-c.ktl { top: calc(var(--cw) * .1); left: calc(var(--cw) * .11); }
+.kc-c.tl { top: calc(var(--cw) * .1); left: calc(var(--cw) * .11); }
 .kc-c.br { bottom: calc(var(--cw) * .1); right: calc(var(--cw) * .11); transform: rotate(180deg); }
 .kc.k-w .kc-c { color: var(--gold-hi); }
 /* joker: dört taş, pusula gibi */

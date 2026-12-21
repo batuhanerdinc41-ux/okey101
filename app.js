@@ -86,7 +86,21 @@
     if (pl) nativePlugins[name] = pl;
     return pl;
   }
-  if (NATIVE && IS_ANDROID) document.documentElement.classList.add('and-app');
+  // Android uygulaması: ekranın kısa kenarı 360'tan küçükse (küçük telefon ya da büyük "ekran boyutu" ayarı)
+  // sayfa 360 yüksekliğe göre dizilir ve ekrana küçültülür; böylece el kartları ve alt düğmeler taşmaz.
+  if (NATIVE && IS_ANDROID) {
+    const vpMeta = document.querySelector('meta[name="viewport"]'), vp0 = vpMeta ? vpMeta.content : '';
+    const fitAndroid = () => {
+      const S = Math.min(screen.width, screen.height), L = Math.max(screen.width, screen.height);
+      if (!vpMeta || !S) return;
+      const k = S < 360 ? Math.max(0.72, S / 360) : 1;
+      const w = Math.round((window.innerWidth >= window.innerHeight * k ? L : S) / k);
+      const want = k < 1 ? `width=${w}, initial-scale=${k.toFixed(3)}, minimum-scale=${k.toFixed(3)}, maximum-scale=${k.toFixed(3)}, user-scalable=no, viewport-fit=cover` : vp0;
+      if (vpMeta.content !== want) vpMeta.content = want;
+    };
+    fitAndroid();
+    window.addEventListener('orientationchange', () => setTimeout(fitAndroid, 120));
+  }
   const SERVER = String(window.OKEY_SERVER || (NATIVE ? 'https://okey101-tuqa.onrender.com/' : '')).replace(/\/*$/, '/');
   const API = SERVER.length > 1 ? SERVER : '';
   const SITE = API || location.origin + location.pathname.replace(/[^/]*$/, '');
@@ -2817,15 +2831,13 @@
     if (!admob) {
       admob = nativePlugin('AdMob');
       if (!admob) return null;
-      admobReady = admob.initialize({ initializeForTesting: ADMOB_TEST }).catch((e) => { admob = null; adErr = 'başlatma: ' + adErrTxt(e); });
+      admobReady = admob.initialize({ initializeForTesting: ADMOB_TEST }).catch(() => { admob = null; });
     }
     return admob;
   }
   // Reklam önceden yüklenir (reklam penceresi açılınca): oyuncu "izle"ye basınca beklemeden açılır.
   // Yüklenen reklam 50 dakika geçerli sayılır; yükleme hatası bir sonraki denemede yeniden sorulur.
   let adLoad = null, adLoadAt = 0;
-  let adErr = '';   // son reklam hatası (mesajda gösterilir; nedenini bulmak için)
-  const adErrTxt = (e) => String((e && (e.code || e.errorCode || e.message)) || e || '').replace(/\s+/g, ' ').slice(0, 60);
   function preloadAd() {
     const ad = nativeAds();
     if (!ad || (adLoad && Date.now() - adLoadAt < 50 * 60000)) return adLoad;
@@ -2834,7 +2846,7 @@
       if (!admob) throw new Error('admob yok');
       return ad.prepareRewardVideoAd({ adId: ADMOB_UNIT, isTesting: ADMOB_TEST });
     });
-    adLoad.catch((e) => { adLoad = null; adErr = adErrTxt(e); });
+    adLoad.catch(() => { adLoad = null; });
     return adLoad;
   }
   // iPhone: reklam kişiselleştirme izni (App Tracking Transparency) ilk reklamdan hemen önce bir kez sorulur.
@@ -2853,7 +2865,7 @@
     if (!admob) return null;
     const npa = IOS_APP ? !(await iosTrackingAllowed(ad)) : false;
     if (npa) { adLoad = null; await ad.prepareRewardVideoAd({ adId: ADMOB_UNIT, isTesting: ADMOB_TEST, npa: true }); }
-    else { try { await preloadAd(); } catch (e) { adLoad = null; adErr = adErrTxt(e); await ad.prepareRewardVideoAd({ adId: ADMOB_UNIT, isTesting: ADMOB_TEST }); } }
+    else { try { await preloadAd(); } catch (e) { adLoad = null; await ad.prepareRewardVideoAd({ adId: ADMOB_UNIT, isTesting: ADMOB_TEST }); } }
     adLoad = null;
     return new Promise((resolve) => {
       let earned = false, settled = false;
@@ -2872,7 +2884,7 @@
     if (NATIVE) {
       const t0 = Date.now();
       let r = null;
-      try { r = await nativeRewarded(); } catch (e) { r = null; adErr = adErrTxt(e); }
+      try { r = await nativeRewarded(); } catch (e) { r = null; }
       if (r === false) return false;
       if (r === true) {
         // sunucu reklamın en az belirli süre açık kaldığını kontrol eder
@@ -2881,7 +2893,7 @@
         return true;
       }
       // gerçek reklam birimi varken reklam yüklenemezse ödül yok; deneme biriminde deneme reklamına düşer
-      if (!ADMOB_TEST) { toast('Şu an reklam bulunamadı. Birkaç dakika sonra tekrar dene, hakkın gitmedi.' + (adErr ? ' (' + adErr + ')' : '')); return null; }
+      if (!ADMOB_TEST) { toast('Şu an reklam bulunamadı. Birkaç dakika sonra tekrar dene, hakkın gitmedi.'); return null; }
     }
     return showTestAd(sec);
   }

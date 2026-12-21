@@ -47,7 +47,7 @@
     const f = face(c), kind = c.c ? 'k-' + c.c : 'k-w';
     const name = K.describe(c);
     return `<div class="kc ${kind} ${typeof c.v === 'number' ? 'num' : 'act'} ${extra}" data-id="${c.id}" ${attrs} aria-label="${esc(name)}">`
-      + `<i class="kc-c ktl">${f.corner}</i><span class="kc-mid">${f.center}</span><i class="kc-c br">${f.corner}</i></div>`;
+      + `<i class="kc-c tl">${f.corner}</i><span class="kc-mid">${f.center}</span><i class="kc-c br">${f.corner}</i></div>`;
   }
   // Masanın ortasında yatan yön halkası: üç kavisli ok, oklar sıranın gittiği yönü gösterir.
   // Çizim saat yönünün tersine (yön +1: ben → sağ → üst → sol). Ters yönde halka aynalanır.
