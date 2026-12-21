@@ -13,7 +13,7 @@ fs.writeFileSync(tmp, '<!doctype html><meta charset="utf-8"><meta name="viewport
     const p = await ctx.newPage();
     await p.goto('file://' + tmp); await p.waitForTimeout(1500);
     rep[w + 'x' + h] = await p.evaluate(() => {
-      document.querySelectorAll('main.page').forEach((m) => { m.hidden = true; });
+      document.querySelectorAll('main.page').forEach((m) => { m.hidden = true; }); const sp = document.getElementById('splash'); if (sp) sp.remove();
       const l = document.querySelector('#lobby'); l.hidden = false;
       const c = document.querySelector('#lobbyCode'); c.textContent = '28135'; c.dataset.table = 'Usta Masa';
       document.body.click();
