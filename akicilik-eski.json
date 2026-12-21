@@ -1,0 +1,35 @@
+{
+  "label": "eski",
+  "lite": false,
+  "menu": {
+    "sureSn": 10,
+    "isMs": 9137,
+    "betikMs": 69,
+    "yerlesimMs": 1532,
+    "stilMs": 3162,
+    "yerlesimSayisi": 556,
+    "stilSayisi": 556,
+    "kare": 554,
+    "takilanKare50": 0,
+    "takilanKare100": 0,
+    "uzunIs": 0,
+    "uzunIsMs": 0
+  },
+  "oyun": {
+    "sureSn": 30,
+    "isMs": 17513,
+    "betikMs": 756,
+    "yerlesimMs": 276,
+    "stilMs": 6085,
+    "yerlesimSayisi": 168,
+    "stilSayisi": 1904,
+    "kare": 1774,
+    "takilanKare50": 3,
+    "takilanKare100": 0,
+    "uzunIs": 2,
+    "uzunIsMs": 131,
+    "benimHamle": 7
+  },
+  "liteSonunda": false,
+  "hatalar": []
+}

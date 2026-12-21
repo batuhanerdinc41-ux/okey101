@@ -1,0 +1,35 @@
+{
+  "label": "yeni-tam",
+  "lite": false,
+  "menu": {
+    "sureSn": 10,
+    "isMs": 9132,
+    "betikMs": 84,
+    "yerlesimMs": 1559,
+    "stilMs": 2903,
+    "yerlesimSayisi": 566,
+    "stilSayisi": 566,
+    "kare": 563,
+    "takilanKare50": 0,
+    "takilanKare100": 0,
+    "uzunIs": 0,
+    "uzunIsMs": 0
+  },
+  "oyun": {
+    "sureSn": 30,
+    "isMs": 8768,
+    "betikMs": 622,
+    "yerlesimMs": 323,
+    "stilMs": 1798,
+    "yerlesimSayisi": 217,
+    "stilSayisi": 1892,
+    "kare": 1774,
+    "takilanKare50": 3,
+    "takilanKare100": 0,
+    "uzunIs": 3,
+    "uzunIsMs": 175,
+    "benimHamle": 6
+  },
+  "liteSonunda": false,
+  "hatalar": []
+}
