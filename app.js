@@ -46,6 +46,19 @@
     const ln = document.querySelector('#login .panel > .note');
     if (ln) ln.textContent = 'Oyuncu adını yaz, hemen oynamaya başla. Hesabın sunucuda saklanır.';
   }
+  // Capacitor eklentisi (AdMob, NativePurchases). Köprü (native-bridge.js) yalnızca Capacitor.Plugins altına eklenti
+  // vekilleri koyar; Capacitor.registerPlugin ise @capacitor/core yüklenince gelir ve bu sayfa onu yüklemez.
+  // Önceden registerPlugin yoksa eklenti hiç bulunamıyor, iPhone'da market "Uygulamada" yazıp kilitli kalıyordu.
+  const nativePlugins = {};
+  function nativePlugin(name) {
+    if (!NATIVE || !window.Capacitor) return null;
+    if (nativePlugins[name]) return nativePlugins[name];
+    let pl = null;
+    if (typeof window.Capacitor.registerPlugin === 'function') { try { pl = window.Capacitor.registerPlugin(name); } catch (e) { pl = null; } }
+    if (!pl && window.Capacitor.Plugins) pl = window.Capacitor.Plugins[name] || null;
+    if (pl) nativePlugins[name] = pl;
+    return pl;
+  }
   const SERVER = String(window.OKEY_SERVER || (NATIVE ? 'https://okey101-tuqa.onrender.com/' : '')).replace(/\/*$/, '/');
   const API = SERVER.length > 1 ? SERVER : '';
   const SITE = API || location.origin + location.pathname.replace(/[^/]*$/, '');
@@ -2684,9 +2697,10 @@
   const ADMOB_TEST = false;
   let admob = null, admobReady = null;
   function nativeAds() {
-    if (!NATIVE || !window.Capacitor || !window.Capacitor.registerPlugin) return null;
+    if (!NATIVE) return null;
     if (!admob) {
-      admob = window.Capacitor.registerPlugin('AdMob');
+      admob = nativePlugin('AdMob');
+      if (!admob) return null;
       admobReady = admob.initialize({ initializeForTesting: ADMOB_TEST }).catch(() => { admob = null; });
     }
     return admob;
@@ -2776,7 +2790,7 @@
   /* Gerçek parayla çip: Android uygulamasında Google Play, iPhone uygulamasında App Store ile.
      Çipi sunucu verir: Google'a sorar ya da Apple'ın imzalı işlem kaydını doğrular. */
   const STORE = IOS_APP ? 'App Store' : 'Google Play';
-  const iap = () => (NATIVE && window.Capacitor && window.Capacitor.registerPlugin ? window.Capacitor.registerPlugin('NativePurchases') : null);
+  const iap = () => nativePlugin('NativePurchases');
   let chipPrices = null, buyBusy = '', priceErr = '', priceAt = 0;
   const IAP_IDS = P.CHIP_PACKS.concat(P.GEM_PACKS).map((x) => x.id);   // çip ve Elmas paketleri (Play ürün kimlikleri)
   async function loadChipPrices() {
