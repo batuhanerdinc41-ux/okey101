@@ -27,7 +27,7 @@
 
         </activity>
 
-        <!-- AdMob uygulama kimliği. Şimdilik Google'ın DENEME kimliği; AdMob hesabı açılınca kendi kimliğinle değiştir. -->
+        <!-- AdMob uygulama kimliği (values/strings.xml içindeki admob_app_id) -->
         <meta-data
             android:name="com.google.android.gms.ads.APPLICATION_ID"
             android:value="@string/admob_app_id" />

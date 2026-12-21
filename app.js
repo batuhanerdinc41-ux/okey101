@@ -2639,8 +2639,9 @@
 
   /* Reklam izle, çip kazan. Ödülü sunucu verir; reklam en az P.AD_WATCH saniye açık kalmalı.
      Gerçek reklam ağı bağlanınca showRewarded() onu kullanır; o zamana kadar deneme reklamı gösterilir. */
-  // iPhone'da gerçek AdMob birimi (window.OKEY_ADMOB_REWARDED_IOS) yokken reklam bölümü gizli: App Store'a deneme reklamı gitmesin
-  const IOS_NO_ADS = IOS_APP && !window.OKEY_ADMOB_REWARDED_IOS;
+  // iPhone'da gerçek AdMob ödüllü reklam birimi. Boş bırakılırsa reklam bölümü gizlenir (App Store'a deneme reklamı gitmesin).
+  const ADMOB_IOS_UNIT = window.OKEY_ADMOB_REWARDED_IOS || 'ca-app-pub-2158600232406548/2165858557';
+  const IOS_NO_ADS = IOS_APP && !ADMOB_IOS_UNIT;
   if (IOS_NO_ADS) document.documentElement.classList.add('ios-noads');
   const adLeft = () => (IOS_NO_ADS ? 0 : prof ? P.adStatus(prof, Date.now()).left : 0);
   function paintAdDot() {
@@ -2677,12 +2678,10 @@
       renderMenu();
     } finally { adBusy = false; }
   }
-  // Android uygulamasında AdMob ödüllü reklamı. Şimdilik Google'ın deneme reklam birimi;
-  // AdMob hesabı açılınca window.OKEY_ADMOB_REWARDED ile gerçek birim verilir.
-  // iPhone'da ayrı birim: window.OKEY_ADMOB_REWARDED_IOS (yoksa Google'ın iOS deneme birimi)
-  const ADMOB_REAL = IOS_APP ? window.OKEY_ADMOB_REWARDED_IOS : window.OKEY_ADMOB_REWARDED;
-  const ADMOB_UNIT = ADMOB_REAL || (IOS_APP ? 'ca-app-pub-3940256099942544/1712485313' : 'ca-app-pub-3940256099942544/5224354917');
-  const ADMOB_TEST = !ADMOB_REAL;
+  // Android ve iPhone uygulamasında AdMob ödüllü reklamı (gerçek birimler). Yalnızca "Reklamı izle" düğmesine basılınca açılır.
+  // window.OKEY_ADMOB_REWARDED (Android) ve window.OKEY_ADMOB_REWARDED_IOS verilirse onlar kullanılır.
+  const ADMOB_UNIT = IOS_APP ? ADMOB_IOS_UNIT : (window.OKEY_ADMOB_REWARDED || 'ca-app-pub-2158600232406548/8398251102');
+  const ADMOB_TEST = false;
   let admob = null, admobReady = null;
   function nativeAds() {
     if (!NATIVE || !window.Capacitor || !window.Capacitor.registerPlugin) return null;

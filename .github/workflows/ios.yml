@@ -92,8 +92,9 @@ jobs:
         run: npm install
       - name: Web dosyaları ve Capacitor (iOS)
         env:
-          # AdMob hesabı açılınca Settings > Secrets and variables > Actions > Variables:
-          # ADMOB_IOS_APP_ID (ca-app-pub-...~...) ve ADMOB_IOS_REWARDED (ca-app-pub-.../...)
+          # AdMob kimlikleri kodda: Info.plist (GADApplicationIdentifier) ve app.js (ADMOB_IOS_UNIT).
+          # Değiştirmek istersen Settings > Secrets and variables > Actions > Variables:
+          # ADMOB_IOS_APP_ID (ca-app-pub-...~...) ve ADMOB_IOS_REWARDED (ca-app-pub-.../...) kodtakilerin yerine geçer.
           OKEY_ADMOB_REWARDED_IOS: ${{ vars.ADMOB_IOS_REWARDED }}
           ADMOB_IOS_APP_ID: ${{ vars.ADMOB_IOS_APP_ID }}
         run: |
@@ -177,9 +178,33 @@ jobs:
       # İmza dışa aktarırken atılır: Xcode, API anahtarıyla Apple'ın bulutundaki dağıtım sertifikasını ve
       # App Store profilini kendisi alır. Arşivde geliştirme imzası istenmez; yeni hesapta kayıtlı cihaz olmadığı için
       # geliştirme profili oluşturulamıyordu ("Your team has no devices").
-      - name: İmzalanacak arşiv
+      # Önceki imzasız arşivde gömülü çerçeveler (GoogleMobileAds, UserMessagingPlatform) imzasız kalıyordu ve
+      # App Store Connect "Invalid Signature (90035)" veriyordu. Bu yüzden imzalanacak arşiv, Apple Distribution
+      # kimliğiyle (Apple'ın bulutundaki sertifika, API anahtarıyla) baştan imzalı alınır: Xcode uygulamayla birlikte
+      # Frameworks/ içindeki her çerçeveyi de aynı sertifikayla imzalar. Yalnızca dağıtım kimliği istendiği için
+      # geliştirme profili ve kayıtlı cihaz gerekmez.
+      - name: İmzalı arşiv (gömülü çerçeveler dahil)
         if: env.HAS_APPLE == 'true'
-        run: ditto "$RUNNER_TEMP/App-imzasiz.xcarchive" "$RUNNER_TEMP/App.xcarchive"
+        run: |
+          xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Release \
+            -destination 'generic/platform=iOS' -archivePath "$RUNNER_TEMP/App.xcarchive" \
+            MARKETING_VERSION="$VERSION_NAME" CURRENT_PROJECT_VERSION="$BUILD_NUMBER" \
+            DEVELOPMENT_TEAM="$TEAM" CODE_SIGN_STYLE=Automatic CODE_SIGN_IDENTITY="Apple Distribution" \
+            OTHER_CODE_SIGN_FLAGS="--timestamp" \
+            -allowProvisioningUpdates \
+            -authenticationKeyPath "$RUNNER_TEMP/asc/AuthKey_$KEY_ID.p8" \
+            -authenticationKeyID "$KEY_ID" -authenticationKeyIssuerID "$ISSUER" \
+            archive | tail -n 40
+      - name: Gömülü çerçeveler imzalı mı (denetim)
+        if: env.HAS_APPLE == 'true'
+        run: |
+          APP="$RUNNER_TEMP/App.xcarchive/Products/Applications/App.app"
+          codesign --verify --deep --strict --verbose=2 "$APP"
+          for f in "$APP"/Frameworks/*.framework; do
+            [ -d "$f" ] || continue
+            codesign --verify --strict "$f" || { echo "::error::$(basename "$f") imzasız"; exit 1; }
+            echo "imzalı: $(basename "$f") -> $(codesign -dvv "$f" 2>&1 | grep -m1 '^Authority=')"
+          done
       - name: İpa çıkar (ve istenirse TestFlight'a yükle)
         if: env.HAS_APPLE == 'true'
         env:
@@ -194,6 +219,7 @@ jobs:
             <key>destination</key><string>$DEST</string>
             <key>teamID</key><string>$TEAM</string>
             <key>signingStyle</key><string>automatic</string>
+            <key>signingCertificate</key><string>Apple Distribution</string>
             <key>uploadSymbols</key><true/>
             <key>manageAppVersionAndBuildNumber</key><false/>
           </dict></plist>
