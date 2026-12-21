@@ -218,3 +218,9 @@ html.lite .tv-board .ck[data-src] { animation: none; }
 .tv-scoretab td:first-child { text-align: left; color: var(--muted); }
 html.lite .tv-board { transform: none; }
 .tv-botav svg { position: static; }
+
+/* Yatay telefon: tahta, 3B eğimle ekranın altından taşmasın */
+.tv-wrap { padding: 4px 0 10px; box-sizing: border-box; }
+.tv-board { height: 94%; transform-origin: 50% 50%; }
+.tv-roll { width: 88%; }
+@media (max-height: 340px) { .tv-board { height: 92%; } }

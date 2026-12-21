@@ -155,11 +155,13 @@
   /* ---- turnuva ----
      16 kişilik eleme: Çeyrek final (4 masa) → Yarı final (2 masa) → Final.
      Her masadan en az puanlı 2 oyuncu üst tura çıkar. Finalde sıralamaya göre ödül. */
+  // Giriş ücreti ELMAS (gems). Ödüller çip: entry, finaldeki sıraya göre T_PRIZE ile çarpılan ödül tabanıdır (çip).
+  // Elmas gerçek parayla alındığı için ödül Elmas değil çiptir; botlara karşı Elmas kazanılıp satış boşa çıkmasın.
   const TOURNEYS = [
-    { id: 'gunluk', name: 'Günlük Kupa', entry: 2000, rounds: 2, icon: '🥉', desc: 'Hızlı eleme, her masada 2 el' },
-    { id: 'usta', name: 'Usta Kupası', entry: 15000, rounds: 3, icon: '🥈', desc: 'Her masada 3 el, daha büyük ödül' },
-    { id: 'hazard', name: 'Hazard Kupası', entry: 25000, rounds: 2, hazard: true, icon: '⚡', desc: 'Hazard 101 kurallarıyla, çarpanlı eller' },
-    { id: 'sampiyona', name: 'Haftalık Şampiyona', entry: 100000, rounds: 3, weekly: true, icon: '👑', desc: 'Haftada bir kez katılınır' },
+    { id: 'gunluk', name: 'Günlük Kupa', gems: 60, entry: 8000, rounds: 2, icon: '🥉', desc: 'Hızlı eleme, her masada 2 el' },
+    { id: 'usta', name: 'Usta Kupası', gems: 150, entry: 40000, rounds: 3, icon: '🥈', desc: 'Her masada 3 el, daha büyük ödül' },
+    { id: 'hazard', name: 'Hazard Kupası', gems: 250, entry: 80000, rounds: 2, hazard: true, icon: '⚡', desc: 'Hazard 101 kurallarıyla, çarpanlı eller' },
+    { id: 'sampiyona', name: 'Haftalık Şampiyona', gems: 600, entry: 300000, rounds: 3, weekly: true, icon: '👑', desc: 'Haftada bir kez katılınır' },
   ];
   const T_STAGES = ['Çeyrek final', 'Yarı final', 'Final'];
   const T_TURN = 60;                    // turnuvada hamle süresi (saniye), normal masanın varsayılanı
@@ -171,7 +173,7 @@
   function tourneyStatus(p, def, now) {
     if (!def) return { ok: false, msg: 'Turnuva bulunamadı.' };
     if (p.tourney) return { ok: false, msg: 'Devam eden bir turnuvan var.' };
-    if (p.chips < def.entry) return { ok: false, msg: `Çipin yetersiz. ${def.name} için ${fmt(def.entry)} çip gerekir.` };
+    if ((p.gems | 0) < def.gems) return { ok: false, needGems: true, msg: `Elmasın yetersiz. ${def.name} için ${fmt(def.gems)} Elmas gerekir.` };
     if (def.weekly && p.tourneyWeek === weekKey(now)) return { ok: false, msg: 'Bu hafta Şampiyona\'ya katıldın. Pazartesi yeniden açılır.' };
     return { ok: true, msg: '' };
   }
@@ -184,11 +186,11 @@
     r = r || Math.random;
     const st = tourneyStatus(p, def, now);
     if (!st.ok) return null;
-    p.chips -= def.entry;
+    p.gems -= def.gems;
     if (def.weekly) p.tourneyWeek = weekKey(now);
     const field = [p.name, ...pickRandom(T_NAMES.filter((n) => n !== p.name), 15, r)];
     const others = pickRandom([...Array(15).keys()].map((i) => i + 1), 15, r);
-    p.tourney = { id: def.id, entry: def.entry, stage: 0, field, table: [0, ...others.slice(0, 3)], alive: [...Array(16).keys()], log: [], key: Math.floor(r() * 1e9).toString(36), at: now };
+    p.tourney = { id: def.id, entry: def.entry, gems: def.gems, stage: 0, field, table: [0, ...others.slice(0, 3)], alive: [...Array(16).keys()], log: [], key: Math.floor(r() * 1e9).toString(36), at: now };
     return p.tourney;
   }
   // Benim masamdaki 3 rakibin adı (koltuk sırasıyla)

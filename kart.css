@@ -172,7 +172,7 @@
 .kt-timer i { position: absolute; inset: 0; right: auto; width: calc(var(--p, 1) * 100%); background: linear-gradient(90deg, #e3b25a, #fff1c2); border-radius: 4px; transition: width .25s linear; }
 .kt-timer.low i { background: linear-gradient(90deg, #d42a48, #ff8a9c); }
 .kt-timer b { position: absolute; right: -26px; top: -4px; font: 700 12px/1 var(--body); color: var(--gold-hi); }
-.kt-hand { position: absolute; left: 150px; right: 150px; bottom: max(4px, var(--sab)); height: calc(var(--cw) * 1.46 + 22px); z-index: 4; }
+.kt-hand { position: absolute; left: 150px; right: 150px; bottom: max(18px, calc(var(--sab) + 10px)); height: calc(var(--cw) * 1.46 + 22px); z-index: 4; }
 .kt-hand .kc { position: absolute; bottom: 4px; transform: translateY(var(--dy)) rotate(var(--rot)); transform-origin: 50% 140%; transition: transform .18s ease, filter .2s; cursor: pointer; }
 .kt-hand .kc.ok { transform: translateY(calc(var(--dy) - 12px)) rotate(var(--rot)); box-shadow: inset 0 0 0 1.5px rgba(255,232,170,1), inset 0 0 0 3px #000, inset 0 0 0 4px rgba(var(--kc), 1), inset 0 0 14px rgba(var(--kc), .45), 0 0 16px rgba(var(--kc), .75), 0 8px 14px -4px #000; }
 .kt-hand .kc.no { filter: brightness(.55) saturate(.6); }
