@@ -2569,7 +2569,18 @@ html.and #melds::before, html.and #melds::after { animation: none !important; fi
 .compact #sheet td, .compact #sheet th { padding: 3px 5px; }
 .compact #sheet .note { margin: 0; font-size: 12px; line-height: 1.3; }
 .compact #sheet .promo { gap: 4px; }
-/* iPhone uygulaması (App Store): giriş misafir hesabıyla; henüz açık olmayan Google ve Apple düğmeleri gizli */
 /* iPhone ve Android uygulaması: giriş düğmeleri yalnızca ayarlı olan sağlayıcılar için görünür (app.js) */
 .sso[hidden], #googleWrap[hidden] { display: none !important; }
 .ios-noads #dockAd { display: none !important; }
+/* Yatay telefon: pencereler geniş açılır, kaydırma yok (app.js fitSheet sığmayanı küçültür) */
+@media (orientation: landscape) and (max-height: 500px) {
+  #overlay { padding: 8px 10px; }
+  #sheet { max-width: min(860px, 100%); padding: 10px 16px; gap: 6px; max-height: 100%; }
+  #sheet.pcsheet { max-width: 420px; }
+  #sheet h2 { font-size: 18px; margin: 0; }
+  #sheet .buttons { margin-top: 2px; }
+}
+@media (orientation: landscape) and (max-height: 500px) {
+  #sheet ul { grid-template-columns: 1fr 1fr; column-gap: 20px; }
+}
+

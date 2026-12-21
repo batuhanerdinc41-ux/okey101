@@ -239,3 +239,8 @@ html.lite .tv-board { transform: none; }
 .compact .tv-setup .net-entry .ne-row .btn { padding: 7px 12px; }
 .compact .tv-setup .net-entry .ne-join input { padding: 7px 8px; font-size: 14px; }
 .compact .tv-rule { font-size: 11px; }
+/* Yatay telefon: tahta, 3B eğimle ekranın altından taşmasın */
+.tv-wrap { padding: 4px 0 10px; box-sizing: border-box; }
+.tv-board { height: 94%; transform-origin: 50% 50%; }
+.tv-roll { width: 88%; }
+@media (max-height: 340px) { .tv-board { height: 92%; } }
