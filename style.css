@@ -2601,6 +2601,11 @@ html.and-app #menu.page { padding-bottom: 14px !important; padding-left: max(18p
 }
 
 /* Özel masa: masa kodu ile "Oyuncu çağır" / "Bağlantı" düğmeleri üst üste binmesin; yer yoksa düğmeler alta geçer */
-#lobby .codebar { flex-wrap: wrap; }
-#lobby .lcode { flex: none; min-width: max-content; }
-#lobby .codebar .btn { flex: 1 1 auto; min-width: 0; }
+#lobby .codebar { flex-wrap: nowrap; justify-content: flex-start; }
+#lobby .lcode { flex: 1 1 auto; min-width: max-content; margin-right: auto; }
+#lobbyCode { flex-wrap: nowrap; white-space: nowrap; }
+/* Bağlantı: yalnız simge; Oyuncu çağır: küçük ve sağda (masa kodu hep tam görünür) */
+#lobby #share { flex: none; width: 38px; height: 38px; padding: 0; justify-content: center; }
+#lobby #share span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+#lobby #callBtn { flex: none; padding: 7px 10px; font-size: 12.5px; gap: 5px; }
+#lobby #callBtn svg { width: 15px; height: 15px; }

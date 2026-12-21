@@ -41,6 +41,7 @@ jobs:
         run: git worktree add ../eski ${{ inputs.eski }} && (cd ../eski && python3 build.py) && cp ../eski/okey101-deneme.html eski.html
       - run: npm install --no-save playwright@1.49.1 && npx playwright install --with-deps chromium
       - run: node .github/scripts/android-ekran.js yeni yeni.html
+      - run: node .github/scripts/lobi-kod.js yeni.html ekran-yeni
       - if: inputs.eski != ''
         run: node .github/scripts/android-ekran.js eski eski.html
       - name: Sonuçları android-ekran dalına koy
