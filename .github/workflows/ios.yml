@@ -67,7 +67,7 @@ jobs:
   build:
     # Apple Silicon (macos-26) makineleri sık dolu kalıyor; varsayılan Intel Mac (macOS 26, Xcode 26)
     runs-on: ${{ github.event.inputs.mac || 'macos-26-intel' }}
-    timeout-minutes: 60
+    timeout-minutes: 90
     permissions:
       contents: write
     defaults:
@@ -145,6 +145,7 @@ jobs:
 
       # 2) Simülatörde açılış denemesi ve ekran görüntüsü (iPhone 6.9")
       - name: Simülatörde aç ve ekran görüntüsü al
+        if: github.event.inputs.testflight_yukle != 'true'
         continue-on-error: true
         run: |
           xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Debug \
@@ -271,10 +272,19 @@ jobs:
             <key>manageAppVersionAndBuildNumber</key><false/>
           </dict></plist>
           EOF
-          xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/App.xcarchive" \
+          # Yükleme "Completing upload" sonrası bazen kapanmayıp saatlerce bekliyor; paket o noktada Apple'a ulaşmış olur.
+          # 15 dakikada bitmezse ve yükleme tamamlandı satırı varsa başarılı sayılır.
+          set +e
+          timeout 900 xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/App.xcarchive" \
             -exportOptionsPlist "$RUNNER_TEMP/ExportOptions.plist" -exportPath "$RUNNER_TEMP/ipa" \
             -authenticationKeyPath "$RUNNER_TEMP/asc/AuthKey_$KEY_ID.p8" \
-            -authenticationKeyID "$KEY_ID" -authenticationKeyIssuerID "$ISSUER"
+            -authenticationKeyID "$KEY_ID" -authenticationKeyIssuerID "$ISSUER" 2>&1 | tee "$RUNNER_TEMP/export.log"
+          RC=${PIPESTATUS[0]}
+          set -e
+          if [ "$RC" = "124" ] && grep -q "Completing upload\|Waiting for package to begin processing" "$RUNNER_TEMP/export.log"; then
+            echo "::warning::xcodebuild yükleme sonrası kapanmadı (zaman aşımı); paket App Store Connect'e ulaştı."; RC=0
+          fi
+          [ "$RC" = "0" ] || exit "$RC"
           echo "Sürüm $VERSION_NAME ($BUILD_NUMBER), hedef: $DEST"
       - name: Çıkan paketteki çerçeve imzaları (denetim)
         if: env.HAS_APPLE == 'true'
