@@ -37,6 +37,7 @@ const FILES = {
   '/lobi.js': ['lobi.js', 'text/javascript; charset=utf-8'],
   '/lobi.css': ['lobi.css', 'text/css; charset=utf-8'],
   '/manifest.json': ['manifest.json', 'application/manifest+json'],
+  '/app-ads.txt': ['app-ads.txt', 'text/plain; charset=utf-8'],
   '/logo.webp': ['logo.webp', 'image/webp'],
   '/icon-180.png': ['icon-180.png', 'image/png'],
   '/icon-512.png': ['icon-512.png', 'image/png'],
