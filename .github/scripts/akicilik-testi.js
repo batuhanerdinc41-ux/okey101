@@ -20,7 +20,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     if (lf === 'izle') {
       Object.defineProperty(navigator, 'hardwareConcurrency', { get: () => 8 });
       Object.defineProperty(navigator, 'deviceMemory', { get: () => 8 });
-    } else if (lf !== 'auto') localStorage.setItem('okey.lowfx', lf);
+    } else if (lf !== 'auto') { localStorage.setItem('okey.lowfx', lf); localStorage.setItem('okey.gfxv', '2'); }
     localStorage.setItem('okey.music', '0');
     window.__frames = []; window.__long = [];
     let last = performance.now();

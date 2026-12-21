@@ -2548,3 +2548,21 @@ html.and .tv-over { background-color: rgba(0, 0, 0, .72); }
 /* Masanın ortasındaki büyük ALAZ yazısının parıltısı (filtre + yazı içi kayan ışık) oyun boyunca her karede
    iki büyük yazıyı yeniden çizdiriyordu. Android'de yazı aynı kalır, yalnızca sürekli parıltı durur. */
 html.and #melds::before, html.and #melds::after { animation: none !important; filter: drop-shadow(0 0 8px rgba(240,193,76,.14)); }
+
+/* Pencereler (çip, günlük bonus, reklam, market...): içerik ekrana sığmazsa pencere kendi içinde kayar,
+   öğeler sıkışıp birbirinin üstüne binmez; düğmeler pencerenin altında hep görünür kalır. */
+#sheet > * { flex-shrink: 0; }
+#sheet:has(> .buttons) { padding-bottom: 0; }
+#sheet > .buttons { position: sticky; bottom: 0; z-index: 4; margin-top: 0; padding: 10px 0 12px;
+  background: linear-gradient(180deg, transparent, var(--sheet-bg, var(--panel-solid)) 38%); }
+.compact #sheet > .buttons { padding: 7px 0 10px; }
+.tiny #sheet > .buttons { padding: 5px 0 7px; }
+#sheet.mksheet { --sheet-bg: #101827; }
+#sheet.ranksheet { --sheet-bg: #0c1626; }
+#sheet.wheelsheet > .buttons { position: static; padding: 0; background: none; }
+#sheet.wheelsheet:has(> .buttons) { padding-bottom: 12px; }
+.compact #sheet h2 { font-size: 19px; margin: 0; }
+.compact #sheet table { font-size: 13px; }
+.compact #sheet td, .compact #sheet th { padding: 3px 5px; }
+.compact #sheet .note { margin: 0; font-size: 12px; line-height: 1.3; }
+.compact #sheet .promo { gap: 4px; }

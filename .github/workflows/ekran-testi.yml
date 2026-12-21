@@ -1,6 +1,11 @@
 name: Ekran testi
 on:
   workflow_dispatch:
+    inputs:
+      eski:
+        description: Android denetiminde karşılaştırılacak eski sürüm (commit), boşsa yalnız yeni
+        required: false
+        default: ''
 permissions:
   contents: write
 jobs:
@@ -20,3 +25,28 @@ jobs:
           git init -q && git checkout -q -b ekran-testi
           git add . && git -c user.name="ci" -c user.email="ci@local" commit -q -m "ekran testi ${GITHUB_SHA::7}"
           git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" ekran-testi
+
+  # Android yatay telefon denetimi: kesik düğmeler ve taşan ekranlar (android-ekran dalına)
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: python3 build.py && cp okey101-deneme.html yeni.html
+      - if: inputs.eski != ''
+        run: git worktree add ../eski ${{ inputs.eski }} && (cd ../eski && python3 build.py) && cp ../eski/okey101-deneme.html eski.html
+      - run: npm install --no-save playwright@1.49.1 && npx playwright install --with-deps chromium
+      - run: node .github/scripts/android-ekran.js yeni yeni.html
+      - if: inputs.eski != ''
+        run: node .github/scripts/android-ekran.js eski eski.html
+      - name: Sonuçları android-ekran dalına koy
+        run: |
+          mkdir sonuc && mv ekran-* sonuc/
+          cd sonuc
+          git init -q && git checkout -q -b android-ekran
+          git add . && git -c user.name="ci" -c user.email="ci@local" commit -q -m "android ekran ${GITHUB_SHA::7}"
+          git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" android-ekran

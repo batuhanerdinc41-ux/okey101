@@ -1,6 +1,22 @@
 /* Telefon arayüzü */
 (function () {
   'use strict';
+  // Android uygulamasında Capacitor'ın yerel köprüsü (native-bridge) yalnızca nativePromise/addListener verir;
+  // registerPlugin @capacitor/core paketinden gelir ve bu oyun paketleyici kullanmadığı için yoktu.
+  // Bu yüzden Google Play satın alma (NativePurchases) ve AdMob eklentilerine hiç ulaşılamıyordu:
+  // market "Uygulamada" diyordu, reklam hiç açılmıyordu. Aynı işi gören küçük karşılığı burada.
+  (function () {
+    const cap = window.Capacitor;
+    if (!cap || typeof cap.registerPlugin === 'function' || typeof cap.nativePromise !== 'function') return;
+    const made = {};
+    cap.registerPlugin = (name) => made[name] || (made[name] = new Proxy({}, {
+      get(_, m) {
+        if (typeof m !== 'string' || m === 'then') return undefined;
+        if (m === 'addListener') return (ev, cb) => Promise.resolve(cap.addListener(name, ev, cb));
+        return (opts) => cap.nativePromise(name, m, opts || {});
+      },
+    }));
+  })();
   const E = window.Okey, Bot = window.OkeyBot, Room = window.OkeyRoom, P0 = window.OkeyProfile;
   // Profil işlemleri hem telefonda hemen uygulanır hem de sunucuya bildirilir (hesap sunucuda tutulur).
   // Sunucu aynı kuralı kendi saatiyle tekrar uygular; asıl bakiye sunucudakidir.
@@ -37,9 +53,12 @@
   const WEAK_DEVICE = (navigator.deviceMemory > 0 && navigator.deviceMemory <= 3)
     || (IS_ANDROID && (navigator.hardwareConcurrency || 8) <= 4)
     || (IS_ANDROID && CHROME_MAJOR > 0 && CHROME_MAJOR < 90);
+  // Bu sürümden önce yapılan grafik seçimi sayılmaz (okey.gfxv yoksa): Android'de herkes hafif modla başlar,
+  // tam grafik isteyen Ayarlar > Düşük grafik'ten kapatır ve bu seçim artık hatırlanır.
+  try { if (localStorage.getItem('okey.gfxv') !== '2') { localStorage.removeItem('okey.lowfx'); localStorage.removeItem('okey.lowfx.auto'); localStorage.setItem('okey.gfxv', '2'); } } catch {}
   const gfxChoice = () => { try { const v = localStorage.getItem('okey.lowfx'); return v === '1' ? true : v === '0' ? false : null; } catch { return null; } };
   const gfxAutoSaved = () => { try { return localStorage.getItem('okey.lowfx.auto') === '1'; } catch { return false; } };
-  let lowGfx = (() => { const c = gfxChoice(); return c !== null ? c : (WEAK_DEVICE || gfxAutoSaved()); })();
+  let lowGfx = (() => { const c = gfxChoice(); return c !== null ? c : (IS_ANDROID || WEAK_DEVICE || gfxAutoSaved()); })();
   document.documentElement.classList.toggle('lite', lowGfx);
   // Android'de arka plan bulanıklığı (backdrop-filter) her karede pahalı: yerine biraz daha koyu zemin
   document.documentElement.classList.toggle('and', IS_ANDROID);
@@ -2438,7 +2457,7 @@
     if (P.wheelStatus(prof, Date.now()).ready) buttons.push(['Günlük çark', 'gold', wheelSheet]);
     else if (d.ready) buttons.push(['Günlük bonus', 'gold', dailySheet]);
     if (r.ready) buttons.push([`Acil çip +${r.reward}`, 'gold', () => { const n = P.claimRescue(prof, Date.now()); saveProfile(); toast(`+${n} çip`); }]);
-    if (!OFFLINE && adLeft()) buttons.push([`Reklam izle · +${fmt(P.AD_REWARD)}`, 'gold', watchAd]);
+    if (!OFFLINE && adLeft()) { buttons.push([`Reklam izle · +${fmt(P.AD_REWARD)}`, 'gold', watchAd]); if (NATIVE) preloadAd(); }
     if (iap() && !OFFLINE) buttons.push(['Çip satın al', 'gold', () => marketSheet('chips')]);
     sheet(`<h2>${fmt(prof.chips)} çip</h2>
       <form class="promo" id="promoForm" autocomplete="off"><label for="promoIn">Promosyon kodu</label>
@@ -2651,6 +2670,7 @@
   }
   function adSheet(why) {
     if (OFFLINE) return toast('Reklam izleyerek çip kazanma online sürümde açılır.');
+    if (NATIVE && adLeft()) preloadAd();
     const st = P.adStatus(prof, Date.now());
     const pips = Array.from({ length: st.max }, (_, i) => `<i class="${i < st.used ? 'used' : ''}"></i>`).join('');
     sheet(`<h2>Reklam izle, çip kazan</h2>${why ? `<p class="ad-why">${esc(why)}</p>` : ''}
@@ -2689,12 +2709,27 @@
     }
     return admob;
   }
+  // Reklam önceden yüklenir (reklam penceresi açılınca): oyuncu "izle"ye basınca beklemeden açılır.
+  // Yüklenen reklam 50 dakika geçerli sayılır; yükleme hatası bir sonraki denemede yeniden sorulur.
+  let adLoad = null, adLoadAt = 0;
+  function preloadAd() {
+    const ad = nativeAds();
+    if (!ad || (adLoad && Date.now() - adLoadAt < 50 * 60000)) return adLoad;
+    adLoadAt = Date.now();
+    adLoad = Promise.resolve(admobReady).then(() => {
+      if (!admob) throw new Error('admob yok');
+      return ad.prepareRewardVideoAd({ adId: ADMOB_UNIT, isTesting: ADMOB_TEST });
+    });
+    adLoad.catch(() => { adLoad = null; });
+    return adLoad;
+  }
   async function nativeRewarded() {
     const ad = nativeAds();
     if (!ad) return null;
     await admobReady;
     if (!admob) return null;
-    await ad.prepareRewardVideoAd({ adId: ADMOB_UNIT, isTesting: ADMOB_TEST });
+    try { await preloadAd(); } catch (e) { adLoad = null; await ad.prepareRewardVideoAd({ adId: ADMOB_UNIT, isTesting: ADMOB_TEST }); }
+    adLoad = null;
     return new Promise((resolve) => {
       let earned = false, settled = false;
       const hs = [];
@@ -2721,7 +2756,7 @@
         return true;
       }
       // gerçek reklam birimi varken reklam yüklenemezse ödül yok; deneme biriminde deneme reklamına düşer
-      if (!ADMOB_TEST) { toast('Şu an gösterilecek reklam yok, biraz sonra tekrar dene.'); return null; }
+      if (!ADMOB_TEST) { toast('Şu an reklam bulunamadı. Birkaç dakika sonra tekrar dene, hakkın gitmedi.'); return null; }
     }
     return showTestAd(sec);
   }

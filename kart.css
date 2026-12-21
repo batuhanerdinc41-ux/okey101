@@ -364,3 +364,13 @@ html.lite .kt .kt-dir svg, html.lite .kclock .ktf { filter: none; }
 
 /* oyuncu resimleri düz ve biraz büyük; dar ekranda biraz küçülür */
 @media (max-height: 380px) { .kclock { width: 38px; height: 38px; } .kclock .av { width: 34px !important; height: 34px !important; font-size: 15px; } }
+
+/* Kısa yatay telefonlarda Dört Renk masa seçimi: içerik ortalanır ama sığmazsa üstü kesilmeden kayar */
+.kset { align-items: safe center; overscroll-behavior: contain; }
+.compact .kset { gap: 14px; }
+.compact .khero-fan { height: 92px; width: 180px; }
+.compact .khero-fan .kc { --cw: 46px; margin-left: -23px; }
+.compact .ktitle { font-size: 25px; }
+.compact .ksub { margin: 2px 0 5px; font-size: 13px; }
+.compact .krules { gap: 3px; font-size: 12px; }
+.compact .kset-side { gap: 6px; }

@@ -218,3 +218,24 @@ html.lite .tv-board .ck[data-src] { animation: none; }
 .tv-scoretab td:first-child { text-align: left; color: var(--muted); }
 html.lite .tv-board { transform: none; }
 .tv-botav svg { position: static; }
+
+/* Kısa yatay telefonlarda masa seçimi ekrana sığar; yine sığmazsa sayfa kayar (düğmeler kesilmez) */
+.tv-setup { overflow-y: auto; overscroll-behavior: contain; }
+.tv-stakes { min-height: 132px; }
+.compact .tv-setup { gap: 7px; }
+.compact .tv-head h2 { font-size: 21px; }
+.compact .tv-logo svg { width: 26px; height: 26px; }
+.compact .tv-chips { padding: 5px 11px; font-size: 14px; }
+.compact .tv-stakes { gap: 7px; min-height: 118px; }
+.compact .tv-stake { padding: 6px 5px; gap: 2px; border-radius: 13px; }
+.compact .tv-stake .ts-gem svg { width: min(62px, 80%); }
+.compact .tv-stake b { font-size: 14px; } .compact .tv-stake small { font-size: 13px; } .compact .tv-stake em { font-size: 11px; }
+.compact .tv-opts { gap: 6px; }
+.compact .tv-seg { padding: 3px; }
+.compact .tv-seg button { padding: 6px 9px; font-size: 13px; }
+.compact .tv-seg span { font-size: 12px; padding: 0 4px; }
+.compact .tv-go { padding: 9px 18px !important; font-size: 15px !important; }
+.compact .tv-setup .net-entry { padding: 6px 10px; gap: 6px; }
+.compact .tv-setup .net-entry .ne-row .btn { padding: 7px 12px; }
+.compact .tv-setup .net-entry .ne-join input { padding: 7px 8px; font-size: 14px; }
+.compact .tv-rule { font-size: 11px; }
