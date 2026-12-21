@@ -86,6 +86,21 @@
     if (pl) nativePlugins[name] = pl;
     return pl;
   }
+  // Android uygulaması: ekranın kısa kenarı 360'tan küçükse (küçük telefon ya da büyük "ekran boyutu" ayarı)
+  // sayfa 360 yüksekliğe göre dizilir ve ekrana küçültülür; böylece el kartları ve alt düğmeler taşmaz.
+  if (NATIVE && IS_ANDROID) {
+    const vpMeta = document.querySelector('meta[name="viewport"]'), vp0 = vpMeta ? vpMeta.content : '';
+    const fitAndroid = () => {
+      const S = Math.min(screen.width, screen.height), L = Math.max(screen.width, screen.height);
+      if (!vpMeta || !S) return;
+      const k = S < 360 ? Math.max(0.72, S / 360) : 1;
+      const w = Math.round((window.innerWidth >= window.innerHeight * k ? L : S) / k);
+      const want = k < 1 ? `width=${w}, initial-scale=${k.toFixed(3)}, minimum-scale=${k.toFixed(3)}, maximum-scale=${k.toFixed(3)}, user-scalable=no, viewport-fit=cover` : vp0;
+      if (vpMeta.content !== want) vpMeta.content = want;
+    };
+    fitAndroid();
+    window.addEventListener('orientationchange', () => setTimeout(fitAndroid, 120));
+  }
   const SERVER = String(window.OKEY_SERVER || (NATIVE ? 'https://okey101-tuqa.onrender.com/' : '')).replace(/\/*$/, '/');
   const API = SERVER.length > 1 ? SERVER : '';
   const SITE = API || location.origin + location.pathname.replace(/[^/]*$/, '');
@@ -2117,7 +2132,8 @@
     // iPhone'da Google ve Facebook, ancak derleme Info.plist'e ayarlarını yazdıysa (window.OKEY_GOOGLE_IOS / OKEY_FB_IOS)
     const gIos = window.OKEY_GOOGLE_IOS || '';
     if (cfg.google && (!IOS_APP || gIos)) {
-      init.google = IOS_APP ? { iOSClientId: gIos, iOSServerClientId: cfg.google, mode: 'online' } : { webClientId: cfg.google, mode: 'online' };
+      // Android: Capacitor'ın standart etkinliğinde girişten sonraki yetki adımı takılıyordu (hesap seçilince geri dönüyordu); kimlik belirteci yeterli
+      init.google = IOS_APP ? { iOSClientId: gIos, iOSServerClientId: cfg.google, mode: 'online' } : { webClientId: cfg.google, mode: 'online', skipAuthOnlyAuthorizationAfterSignIn: true };
       on.google = true;
     }
     if (IOS_APP) { init.apple = {}; on.apple = true; }
@@ -2136,10 +2152,12 @@
     let res;
     try {
       const options = provider === 'apple' ? { scopes: ['name', 'email'] } : provider === 'facebook' ? { permissions: ['public_profile'] } : {};
-      res = await sl.login({ provider, options });
+      // Giriş penceresi bir dakikada sonuç vermezse takılı kalmasın
+      res = await Promise.race([sl.login({ provider, options }), new Promise((_, no) => setTimeout(() => no(new Error('zaman aşımı')), 60000))]);
     } catch (e) {
-      if (/cancel/i.test(String((e && (e.message || e.code)) || e))) return;
-      return toast(SOCIAL_NAME[provider] + ' girişi tamamlanamadı. Tekrar dene.');
+      const why = String((e && (e.code || e.message)) || e || '').slice(0, 90);
+      if (provider === 'apple' && /1001|canceled/i.test(why)) return;   // Apple penceresini kapattı
+      return toast(SOCIAL_NAME[provider] + ' girişi tamamlanamadı' + (why ? ' (' + why + ')' : '') + '. Tekrar dene.');
     }
     const r0 = (res && res.result) || {};
     const tok = (x) => (x && typeof x === 'object' ? x.token : x) || '';
