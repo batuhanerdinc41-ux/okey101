@@ -1795,7 +1795,8 @@ body.playing.rot #stage { transform-origin: 0 0; transform: translateX(var(--Hp,
 .setrow .chip.gfxbtn.off { color: var(--muted, #9fb3a8); }
 .setrow .sr-sub { display: block; font-size: 11px; font-weight: 500; opacity: .65; margin-top: 1px; }
 .timer i, #myTimer i { width: 100% !important; transform: scaleX(0); transform-origin: 0 50%; transition: transform .25s linear; }
-.lite *:not(.tile), .lite *::before, .lite *::after { box-shadow: none !important; text-shadow: none !important; }
+/* Dört Renk (#kart) hafif modda da ilk halindeki gibi: kart kenarları ve parıltıları gölgeyle çiziliyor */
+.lite *:not(.tile):not(#kart *), .lite *:not(#kart *)::before, .lite *:not(#kart *)::after { box-shadow: none !important; text-shadow: none !important; }
 .lite *, .lite *::before, .lite *::after { animation-iteration-count: 1 !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
 .lite .logo, .lite .mcard .art, .lite .wheel, .lite .flygift, .lite .ticon, .lite .rklogo svg, .lite .rklogo .rk-crown,
 .lite .trophy .tr-fire, .lite .gem, .lite .chest, .lite #melds::before, .lite #melds::after { filter: none !important; }
@@ -2584,3 +2585,6 @@ html.and #melds::before, html.and #melds::after { animation: none !important; fi
   #sheet ul { grid-template-columns: 1fr 1fr; column-gap: 20px; }
 }
 
+
+/* Android uygulaması: alt düğmeler ekranın yuvarlak köşelerine ve kenarına dayanmasın */
+html.and-app #menu.page { padding-bottom: 14px !important; padding-left: max(18px, env(safe-area-inset-left, 0px)) !important; padding-right: max(18px, env(safe-area-inset-right, 0px)) !important; }
