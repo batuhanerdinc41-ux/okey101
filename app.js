@@ -2751,15 +2751,21 @@
 
   /* Gerçek parayla çip: yalnızca Android uygulamasında, Google Play ile. Çipi sunucu Google'a sorup verir. */
   const iap = () => (NATIVE && window.Capacitor && window.Capacitor.registerPlugin ? window.Capacitor.registerPlugin('NativePurchases') : null);
-  let chipPrices = null, buyBusy = '';
+  let chipPrices = null, buyBusy = '', priceErr = '', priceAt = 0;
+  const IAP_IDS = P.CHIP_PACKS.concat(P.GEM_PACKS).map((x) => x.id);   // çip ve Elmas paketleri (Play ürün kimlikleri)
   async function loadChipPrices() {
     const p = iap();
-    if (!p || chipPrices) return;
-    chipPrices = {};
+    // fiyatlar bir kez sorulur; Play vermezse en erken 30 sn sonra yeniden (market yeniden boyanınca döngüye girmez)
+    if (!p || (chipPrices && !(priceErr && Date.now() - priceAt > 30000))) return;
+    chipPrices = {}; priceAt = Date.now();
     try {
-      const r = await p.getProducts({ productIdentifiers: P.CHIP_PACKS.map((x) => x.id), productType: 'inapp' });
+      const r = await p.getProducts({ productIdentifiers: IAP_IDS, productType: 'inapp' });
       for (const x of (r && r.products) || []) chipPrices[x.identifier] = x.priceString;
-    } catch (e) { chipPrices = null; }
+      priceErr = Object.keys(chipPrices).length ? '' : 'none';
+    } catch (e) {
+      // Play paketleri vermedi: market yeniden açılınca tekrar sorulur (sürekli yeniden sormaz)
+      priceErr = String((e && (e.code || e.message)) || 'hata');
+    }
     paintMarket();
   }
   async function sendPurchase(id, token, quiet) {
@@ -2767,6 +2773,7 @@
     if (r.granted) { fanfare(); banner(`+${fmt(r.granted)} çip yüklendi`, 'up'); }
     else if (r.pending && !quiet) toast(r.error);
     else if (r.error && !quiet && !r.done) toast(r.error);
+    if (r.gems) { fanfare(); banner(`+${fmt(r.gems)} Elmas yüklendi`, 'up'); }
     return r;
   }
   async function buyChips(id) {
@@ -2792,7 +2799,7 @@
       const r = await p.getPurchases({ productType: 'inapp' });
       for (const t of (r && r.purchases) || []) {
         const token = t.purchaseToken || t.transactionId;
-        if (token && P.CHIP_PACKS.some((x) => x.id === t.productIdentifier)) await sendPurchase(t.productIdentifier, token, true);
+        if (token && IAP_IDS.includes(t.productIdentifier)) await sendPurchase(t.productIdentifier, token, true);
       }
     } catch (e) { /* sonra yeniden denenir */ }
   }
@@ -2816,17 +2823,38 @@
     document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') setTimeout(recoverSoon, 1500); });
     setInterval(recoverSoon, 4 * 60000);
   }
+  // Paket düğmesi: Play'in verdiği yerel fiyatla satın al; fiyat yoksa neden yok
+  function packBtn(id, can) {
+    const price = can && chipPrices && chipPrices[id];
+    return !can ? '<button type="button" class="btn small" disabled>Uygulamada</button>'
+      : buyBusy === id ? '<button type="button" class="btn small" disabled>Bekleniyor…</button>'
+      : price ? `<button type="button" class="btn small gold" data-act="mk-chips" data-id="${id}">${esc(price)}</button>`
+      : `<button type="button" class="btn small" disabled>${chipPrices && (priceErr || Object.keys(chipPrices).length) ? 'Yakında' : 'Yükleniyor…'}</button>`;
+  }
+  // Play hiçbir paketi vermediyse kısa açıklama (ör. uygulama Play'den yüklenmemiş, ürünler henüz etkin değil)
+  function priceWhy(can, list) {
+    if (!can || !chipPrices || list.some((x) => chipPrices[x.id])) return '';
+    if (!priceErr) return '';
+    const why = /BILLING_UNAVAILABLE/.test(priceErr) ? 'Bu cihazda Google Play ödemesi açık değil.'
+      : /NETWORK|SERVICE/.test(priceErr) ? 'Google Play\'e bağlanılamadı.'
+      : 'Paketler Google Play\'den alınamadı. Oyunu Play Store\'dan yüklediğinden emin ol.';
+    return `<p class="note mk-note">${why} Marketi kapatıp açınca yeniden denenir.</p>`;
+  }
+  function gemsBody() {
+    const can = !!iap() && !OFFLINE;
+    const packs = P.GEM_PACKS.map((g) => `<div class="pack${g.tag ? ' hot' : ''}">${g.tag ? `<em class="ptag">${g.tag}</em>` : ''}
+        <span class="pgems">${gemIco('lg')}</span><b>${fmt(g.gems)}</b><small>${g.name}${g.bonus ? ` · %${g.bonus} bonus` : ''}</small>${packBtn(g.id, can)}</div>`).join('') + priceWhy(can, P.GEM_PACKS);
+    return `<div class="packs">${packs}</div>
+      <p class="note mk-note">${can ? 'Ödeme Google Play ile yapılır. Elmas yalnızca oyunda kullanılır, gerçek paraya çevrilemez ve geri alınamaz.'
+        : 'Elmas satın alma Android uygulamasında açılır.'} Elmas'ı oyunda da kazanırsın: üst üste her gün gir, günlük görevlerin üçünü bitir, rozet kazan, çarkta nadir Elmas dilimini yakala.</p>`;
+  }
   function chipsBody() {
     const can = !!iap() && !OFFLINE;
     const packs = P.CHIP_PACKS.map((c) => {
-      const price = can && chipPrices && chipPrices[c.id];
-      const btn = !can ? '<button type="button" class="btn small" disabled>Uygulamada</button>'
-        : buyBusy === c.id ? '<button type="button" class="btn small" disabled>Bekleniyor…</button>'
-        : price ? `<button type="button" class="btn small gold" data-act="mk-chips" data-id="${c.id}">${esc(price)}</button>`
-        : `<button type="button" class="btn small" disabled>${chipPrices ? 'Yakında' : 'Yükleniyor…'}</button>`;
+      const btn = packBtn(c.id, can);
       return `<div class="pack chippack${c.tag ? ' hot' : ''}">${c.tag ? `<em class="ptag">${c.tag}</em>` : ''}
         <span class="pchip"><i></i><i></i><i></i></span><b>${fmt(c.chips)}</b><small>${c.name} · çip</small>${btn}</div>`;
-    }).join('');
+    }).join('') + priceWhy(can, P.CHIP_PACKS);
     return `<div class="packs">${packs}</div>
       <p class="note mk-note">${can ? 'Ödeme Google Play ile yapılır. Çip yalnızca oyunda kullanılır, gerçek paraya çevrilemez ve geri alınamaz.'
         : 'Çip satın alma Android uygulamasında açılacak. Çip yalnızca oyunda kullanılır, gerçek paraya çevrilemez.'}</p>`;
@@ -2843,11 +2871,8 @@
     const lv = myLevel();
     if (mkTab === 'chips') { loadChipPrices(); return chipsBody(); }
     if (mkTab === 'gems') {
-      const packs = P.GEM_PACKS.map((g) => `<div class="pack${g.tag ? ' hot' : ''}">${g.tag ? `<em class="ptag">${g.tag}</em>` : ''}
-          <span class="pgems">${gemIco('lg')}</span><b>${fmt(g.gems)}</b><small>${g.name}${g.bonus ? ` · %${g.bonus} bonus` : ''}</small>
-          <button type="button" class="btn small" disabled>${g.price}<i class="soon">Yakında</i></button></div>`).join('');
-      return `<div class="packs">${packs}</div>
-        <p class="note mk-note">Gerçek parayla satın alma yakında açılacak. Şimdilik Elmas'ı şöyle kazanabilirsin: üst üste her gün gir, günlük görevlerin üçünü bitir, rozet kazan, çarkta nadir Elmas dilimini yakala.</p>`;
+      loadChipPrices();
+      return gemsBody();
     }
     const cur = prof[mkTab];
     return `<div class="mk-grid">${itemList(mkTab).map((it) => {

@@ -458,7 +458,7 @@ function create(opts = {}) {
     return locked(uid, async () => {
       const a = await authed(b);
       if (a.err) return a.err;
-      const pack = P.CHIP_PACKS.find((x) => x.id === String(b.productId || ''));
+      const pack = P.CHIP_PACKS.find((x) => x.id === String(b.productId || '')) || P.GEM_PACKS.find((x) => x.id === String(b.productId || ''));
       const token = typeof b.token === 'string' && b.token.length > 10 && b.token.length < 4000 ? b.token : '';
       if (!pack || !token) return fail(400, 'Geçersiz satın alma.');
       if (!play) return fail(503, 'Satın alma şu an açık değil. Biraz sonra tekrar dene.', { profile: view(a.rec) });
@@ -472,17 +472,20 @@ function create(opts = {}) {
       if (v.purchaseState === 2) return fail(202, 'Ödeme onay bekliyor. Onaylanınca çipin otomatik yüklenecek.', { pending: true, profile: view(a.rec) });
       if (v.purchaseState !== 0) return fail(402, 'Ödeme tamamlanmadı.', { done: true, profile: view(a.rec) });
       if (v.obfuscatedExternalAccountId && v.obfuscatedExternalAccountId !== acctTag(uid)) return fail(403, 'Bu satın alma başka bir hesaba ait.', { done: true, profile: view(a.rec) });
-      let granted = 0;
+      let granted = 0, gems = 0;
       if (!seen) {
         if (v.consumptionState === 1) return fail(409, 'Bu satın alma daha önce kullanılmış.', { done: true, profile: view(a.rec) });
         await store.set(tk, { uid, productId: pack.id, orderId: String(v.orderId || ''), at: now() });
         const qty = Math.min(10, Math.max(1, Number(v.quantity) || 1));   // Play'de çoklu adet açılırsa
         const p = a.rec.prof;
-        p.chips += pack.chips * qty;
-        if (p.stats) p.stats.maxChips = Math.max(p.stats.maxChips || 0, p.chips);
+        if (pack.gems) { gems = pack.gems * qty; p.gems += gems; }   // Elmas paketi
+        else {
+          granted = pack.chips * qty;
+          p.chips += granted;
+          if (p.stats) p.stats.maxChips = Math.max(p.stats.maxChips || 0, p.chips);
+        }
         const m = a.rec.meta;
         m.buys = (m.buys || []).concat({ id: pack.id, order: String(v.orderId || ''), at: now(), test: v.purchaseType === 0 }).slice(-50);
-        granted = pack.chips * qty;
         save(a.rec);
         await flush();
       }
@@ -490,7 +493,7 @@ function create(opts = {}) {
       let consumed = v.consumptionState === 1;
       if (!consumed) { try { consumed = await play.consume(pack.id, token); } catch (e) { consumed = false; } }
       if (!consumed) retryConsume(pack.id, token, 0);
-      return ok({ profile: view(a.rec), granted, consumed, done: consumed });
+      return ok({ profile: view(a.rec), granted, gems, consumed, done: consumed });
     });
   }
 

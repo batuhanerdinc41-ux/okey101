@@ -297,6 +297,25 @@ const test = async (name, fn) => { await fn(); passed++; };
     r = await B.buy({ uid: 'uBUYRETRY001', key: a.body.key, productId: 'cip_100k', token: 'jeton-tuketme-01' });
     assert.strictEqual(r.body.granted, 0); assert.strictEqual(r.body.profile.chips, c0 + 300000); assert.ok(r.body.done);
   });
+  await test('gerçek parayla Elmas: Google onaylarsa Elmas bir kez yüklenir, çip değişmez', async () => {
+    const google = new Map();
+    const play = {
+      async get(id, tok) { const g = google.get(tok); return g && g.id === id ? Object.assign({}, g.v) : null; },
+      async consume(id, tok) { google.get(tok).v.consumptionState = 1; return true; },
+    };
+    const B = Accounts.create({ store: Accounts.memoryStore(), now: clock, env: {}, play });
+    const a = await B.open({ uid: 'uBUYGEMS0001', local: P.newProfile({ uid: 'uBUYGEMS0001' }) });
+    const c0 = a.body.profile.chips, g0 = a.body.profile.gems;
+    assert.ok(P.GEM_PACKS.some((g) => g.id === 'elmas_650'));
+    google.set('jeton-elmas-0001', { id: 'elmas_650', v: { purchaseState: 0, consumptionState: 0, obfuscatedExternalAccountId: 'u-uBUYGEMS0001' } });
+    let r = await B.buy({ uid: 'uBUYGEMS0001', key: a.body.key, productId: 'elmas_650', token: 'jeton-elmas-0001' });
+    assert.strictEqual(r.status, 200); assert.strictEqual(r.body.gems, 650); assert.strictEqual(r.body.granted, 0);
+    assert.strictEqual(r.body.profile.gems, g0 + 650); assert.strictEqual(r.body.profile.chips, c0);
+    r = await B.buy({ uid: 'uBUYGEMS0001', key: a.body.key, productId: 'elmas_650', token: 'jeton-elmas-0001' });
+    assert.strictEqual(r.body.gems, 0); assert.strictEqual(r.body.profile.gems, g0 + 650);
+    r = await B.buy({ uid: 'uBUYGEMS0001', key: a.body.key, productId: 'kese', token: 'jeton-elmas-0001' });
+    assert.strictEqual(r.status, 400);
+  });
   await test('Google Play hizmet hesabı: JWT imzalanır, erişim anahtarıyla satın alma sorulur', async () => {
     const { privateKey, publicKey } = require('crypto').generateKeyPairSync('rsa', { modulusLength: 2048 });
     const sa = { client_email: 'okey@proje.iam.gserviceaccount.com', private_key: privateKey.export({ type: 'pkcs8', format: 'pem' }), token_uri: 'https://oauth2.googleapis.com/token' };
