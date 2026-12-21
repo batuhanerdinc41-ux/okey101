@@ -2588,3 +2588,14 @@ html.and #melds::before, html.and #melds::after { animation: none !important; fi
 
 /* Android uygulaması: alt düğmeler ekranın yuvarlak köşelerine ve kenarına dayanmasın */
 html.and-app #menu.page { padding-bottom: 14px !important; padding-left: max(18px, env(safe-area-inset-left, 0px)) !important; padding-right: max(18px, env(safe-area-inset-right, 0px)) !important; }
+
+/* Okey 101 ve Hazard, kısa yatay ekran: yan sütunda atılan taş yerleri ile oyuncu kartı üst üste binmesin.
+   Sütun üç parçaya (üst taş yeri, oyuncu, alt taş yeri) yetmiyordu; oyuncu kartının mini ıstakası gizlenir,
+   taş yerleri biraz küçülür ve satırlar sütuna sığacak şekilde dizilir. */
+@media (max-height: 430px) {
+  #stage #game aside { grid-template-rows: auto auto auto; align-content: space-between; gap: 3px; }
+  #stage #game aside .player .minirack { display: none; }
+  #stage #game aside .player { padding: 4px 7px; }
+  #stage #game aside .pile { --tw: min(26px, calc(var(--rt, 36px) * .72)); height: calc(var(--tw) * 1.36 + 8px); }
+  #stage #game aside #dMe { height: calc(var(--tw) * 1.36 + 10px); }
+}
