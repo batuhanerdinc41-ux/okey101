@@ -2535,3 +2535,16 @@ footer.mine #rack#rack, footer.mine #rack#rack[data-th] { box-shadow: 0 9px 16px
 .xpop .setout { margin-top: 2px; padding: 8px 10px; font-size: 13px; }
 .chip.xon { color: var(--gold-hi); border-color: rgba(227,178,90,.6); }
 .lite .xpop { animation: none; }
+
+/* Android (uygulama ve tarayıcı): arka plan bulanıklığı her karede masanın tamamını yeniden işletir,
+   zayıf telefonlarda kasmanın başlıca sebebi. Bulanıklık yerine biraz daha koyu, aynı renkte zemin. */
+html.and .player, html.and #overlay, html.and .adplayer, html.and #login .panel, html.and .kt-pick, html.and .kt-end, html.and .tv-over {
+  -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+html.and .player { background-color: rgba(9, 20, 17, .86); }
+html.and #overlay { background-color: rgba(3, 9, 7, .82); }
+html.and #login .panel { background: linear-gradient(180deg, rgba(22,44,84,.86), rgba(7,16,34,.92)); }
+html.and .kt-pick, html.and .kt-end { background-color: rgba(0, 0, 0, .74); }
+html.and .tv-over { background-color: rgba(0, 0, 0, .72); }
+/* Masanın ortasındaki büyük ALAZ yazısının parıltısı (filtre + yazı içi kayan ışık) oyun boyunca her karede
+   iki büyük yazıyı yeniden çizdiriyordu. Android'de yazı aynı kalır, yalnızca sürekli parıltı durur. */
+html.and #melds::before, html.and #melds::after { animation: none !important; filter: drop-shadow(0 0 8px rgba(240,193,76,.14)); }

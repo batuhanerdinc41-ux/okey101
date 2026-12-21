@@ -28,10 +28,21 @@
   const $ = (s) => document.querySelector(s);
   const OFFLINE = !!window.OFFLINE_ONLY || location.protocol === 'file:';
   // Android uygulaması (Capacitor): sayfa telefondan açılır, sunucu yayındaki adrestir
-  // Hafif mod: Android ve zayıf cihazlarda bulanıklık ve sürekli parıltı animasyonları kapanır
-  // İlk açılışta tam grafik; oyuncu isterse Ayarlar'dan düşük grafiği açar
-  let lowGfx = (() => { try { return localStorage.getItem('okey.lowfx') === '1'; } catch { return false; } })();
+  // Düşük grafik (hafif mod): gölgeler, bulanıklık ve sürekli parıltı animasyonları kapanır.
+  // Oyuncu Ayarlar'dan seçtiyse onun seçimi geçerli (okey.lowfx 1/0). Seçmediyse otomatik:
+  // zayıf telefon (az bellek, 4 çekirdek, eski WebView) hafif modla açılır; güçlü görünen telefonda
+  // da oyun kasarsa (aşağıdaki kare ölçer) hafif mod kendiliğinden açılır ve bir sonraki açılışta hatırlanır.
+  const IS_ANDROID = /Android/i.test(navigator.userAgent);
+  const CHROME_MAJOR = Number((navigator.userAgent.match(/Chrome\/(\d+)/) || [])[1] || 0);
+  const WEAK_DEVICE = (navigator.deviceMemory > 0 && navigator.deviceMemory <= 3)
+    || (IS_ANDROID && (navigator.hardwareConcurrency || 8) <= 4)
+    || (IS_ANDROID && CHROME_MAJOR > 0 && CHROME_MAJOR < 90);
+  const gfxChoice = () => { try { const v = localStorage.getItem('okey.lowfx'); return v === '1' ? true : v === '0' ? false : null; } catch { return null; } };
+  const gfxAutoSaved = () => { try { return localStorage.getItem('okey.lowfx.auto') === '1'; } catch { return false; } };
+  let lowGfx = (() => { const c = gfxChoice(); return c !== null ? c : (WEAK_DEVICE || gfxAutoSaved()); })();
   document.documentElement.classList.toggle('lite', lowGfx);
+  // Android'de arka plan bulanıklığı (backdrop-filter) her karede pahalı: yerine biraz daha koyu zemin
+  document.documentElement.classList.toggle('and', IS_ANDROID);
   // Aynı içerik tekrar yazılmaz: rakip hamlesinde ıstaka ve perler yeniden çizilmez
   const setHtml = (el, s) => { if (el && el._h !== s) { el._h = s; el.innerHTML = s; } };
   const setText = (el, s) => { if (el && el.textContent !== s) el.textContent = s; };
@@ -3167,8 +3178,9 @@
     const ctx = cv.getContext('2d'), parts = [], colors = ['#ffd36b', '#ff6b5b', '#4fd1a1', '#6fb7ff', '#ff9bd5', '#ffffff'];
     const burst = () => {
       const cx = W * (0.15 + Math.random() * 0.7), cy = H * (0.15 + Math.random() * 0.4), col = colors[(Math.random() * colors.length) | 0];
-      for (let i = 0; i < 46; i++) {
-        const an = (i / 46) * Math.PI * 2 + Math.random() * 0.2, sp = 1.6 + Math.random() * 3.2;
+      const np = lowGfx ? 22 : 46;
+      for (let i = 0; i < np; i++) {
+        const an = (i / np) * Math.PI * 2 + Math.random() * 0.2, sp = 1.6 + Math.random() * 3.2;
         parts.push({ x: cx, y: cy, vx: Math.cos(an) * sp, vy: Math.sin(an) * sp, life: 1, col });
       }
     };
@@ -3213,6 +3225,43 @@
   }
   for (const b of document.querySelectorAll('.gfxbtn')) b.onclick = (e) => { e.stopPropagation(); toggleGfx(); };
   paintGfx();
+  /* Kare ölçer: oyuncu grafik ayarını kendisi seçmediyse ve tam grafikteyse, her 20 saniyede 3 saniye
+     boyunca saniyedeki kare sayısını ölçer. Üst üste iki ölçümde oyun takılıyorsa (saniyede 38 kareden az
+     ya da 3 saniyede 5'ten çok uzun kare) düşük grafiği kendiliğinden açar. Ölçüm dışında hiçbir şey çalışmaz. */
+  (function frameWatch() {
+    if (lowGfx || gfxChoice() !== null || typeof requestAnimationFrame !== 'function') return;
+    let bad = 0, timer = 0;
+    const burst = () => {
+      timer = 0;
+      if (lowGfx || gfxChoice() !== null) return;
+      if (document.hidden) { timer = setTimeout(burst, 5000); return; }
+      const t0 = performance.now();
+      let last = t0, frames = 0, longs = 0, gone = false;
+      const onHide = () => { gone = true; };
+      document.addEventListener('visibilitychange', onHide, { once: true });
+      const step = (now) => {
+        if (gone) { timer = setTimeout(burst, 5000); return; }
+        const d = now - last; last = now; frames++;
+        if (d > 50) longs++;
+        if (now - t0 < 3000) { requestAnimationFrame(step); return; }
+        document.removeEventListener('visibilitychange', onHide);
+        const fps = (frames - 1) * 1000 / (now - t0);
+        const slow = fps < 38 || longs > 5;
+        bad = slow ? bad + 1 : 0;
+        if (bad >= 2) {
+          lowGfx = true;
+          store.set('okey.lowfx.auto', 1);
+          document.documentElement.classList.add('lite');
+          paintGfx();
+          toast('Oyun daha akıcı olsun diye düşük grafik açıldı. Ayarlar\'dan kapatabilirsin.');
+          return;
+        }
+        timer = setTimeout(burst, slow ? 1500 : 20000);
+      };
+      requestAnimationFrame((t) => { last = t; requestAnimationFrame(step); });
+    };
+    timer = setTimeout(burst, 6000);
+  })();
   function paintSound() {
     for (const b of document.querySelectorAll('.sndbtn')) {
       b.innerHTML = soundOn

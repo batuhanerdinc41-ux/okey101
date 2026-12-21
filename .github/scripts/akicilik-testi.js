@@ -16,7 +16,11 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const errs = [];
   page.on('pageerror', (e) => errs.push(String(e).slice(0, 200)));
   await page.addInitScript((lf) => {
-    if (lf !== 'auto') localStorage.setItem('okey.lowfx', lf);
+    // izle: güçlü telefon gibi görünür (8 çekirdek, 8 GB), ayar seçilmemiş: kare ölçer kasmayı görüp düşük grafiği açmalı
+    if (lf === 'izle') {
+      Object.defineProperty(navigator, 'hardwareConcurrency', { get: () => 8 });
+      Object.defineProperty(navigator, 'deviceMemory', { get: () => 8 });
+    } else if (lf !== 'auto') localStorage.setItem('okey.lowfx', lf);
     localStorage.setItem('okey.music', '0');
     window.__frames = []; window.__long = [];
     let last = performance.now();
@@ -82,6 +86,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   };
   out.oyun = await window_(30000, play);
   out.oyun.benimHamle = moves;
+  out.liteSonunda = await page.evaluate(() => document.documentElement.classList.contains('lite'));
   out.hatalar = errs;
   await page.screenshot({ path: `akicilik-${label}.png` });
   await browser.close();
