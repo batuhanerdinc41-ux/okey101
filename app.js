@@ -2114,12 +2114,14 @@
     socialLoading = false;
     if (!cfg) return;
     const init = {}, on = {};
-    if (cfg.google && (!IOS_APP || cfg.googleIos)) {
-      init.google = IOS_APP ? { iOSClientId: cfg.googleIos, iOSServerClientId: cfg.google, mode: 'online' } : { webClientId: cfg.google, mode: 'online' };
+    // iPhone'da Google ve Facebook, ancak derleme Info.plist'e ayarlarını yazdıysa (window.OKEY_GOOGLE_IOS / OKEY_FB_IOS)
+    const gIos = window.OKEY_GOOGLE_IOS || '';
+    if (cfg.google && (!IOS_APP || gIos)) {
+      init.google = IOS_APP ? { iOSClientId: gIos, iOSServerClientId: cfg.google, mode: 'online' } : { webClientId: cfg.google, mode: 'online' };
       on.google = true;
     }
     if (IOS_APP) { init.apple = {}; on.apple = true; }
-    if (cfg.facebook && cfg.facebook.appId) { init.facebook = { appId: cfg.facebook.appId, clientToken: cfg.facebook.clientToken }; on.facebook = true; }
+    if (cfg.facebook && cfg.facebook.appId && (!IOS_APP || window.OKEY_FB_IOS === cfg.facebook.appId)) { init.facebook = { appId: cfg.facebook.appId, clientToken: cfg.facebook.clientToken }; on.facebook = true; }
     if (!Object.keys(init).length) return;
     try { await sl.initialize(init); } catch (e) { console.warn('SocialLogin', e); return; }
     socialOn = on;

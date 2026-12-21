@@ -15,6 +15,9 @@ const server = process.env.OKEY_SERVER || 'https://okey101-tuqa.onrender.com/';
 const ads = {};
 if (process.env.OKEY_ADMOB_REWARDED) ads.OKEY_ADMOB_REWARDED = process.env.OKEY_ADMOB_REWARDED;
 if (process.env.OKEY_ADMOB_REWARDED_IOS) ads.OKEY_ADMOB_REWARDED_IOS = process.env.OKEY_ADMOB_REWARDED_IOS;
+// iPhone girişi: Google ve Facebook yalnızca derlemede Info.plist ayarı yazıldıysa açılır (yoksa SDK uygulamayı kapatır)
+if (process.env.GOOGLE_IOS_CLIENT_ID) ads.OKEY_GOOGLE_IOS = process.env.GOOGLE_IOS_CLIENT_ID;
+if (process.env.FACEBOOK_APP_ID && process.env.FACEBOOK_CLIENT_TOKEN) ads.OKEY_FB_IOS = process.env.FACEBOOK_APP_ID;
 const adJs = Object.entries(ads).map(([k, v]) => `window.${k}=${JSON.stringify(v)};`).join('');
 const html = fs.readFileSync(path.join(out, 'index.html'), 'utf8')
   .replace('<script src="engine.js"></script>', `<script>window.OKEY_SERVER=${JSON.stringify(server)};${adJs}</script>\n<script src="engine.js"></script>`);
