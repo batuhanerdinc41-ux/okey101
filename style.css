@@ -2599,3 +2599,8 @@ html.and-app #menu.page { padding-bottom: 14px !important; padding-left: max(18p
   #stage #game aside .pile { --tw: min(26px, calc(var(--rt, 36px) * .72)); height: calc(var(--tw) * 1.36 + 8px); }
   #stage #game aside #dMe { height: calc(var(--tw) * 1.36 + 10px); }
 }
+
+/* Özel masa: masa kodu ile "Oyuncu çağır" / "Bağlantı" düğmeleri üst üste binmesin; yer yoksa düğmeler alta geçer */
+#lobby .codebar { flex-wrap: wrap; }
+#lobby .lcode { flex: none; min-width: max-content; }
+#lobby .codebar .btn { flex: 1 1 auto; min-width: 0; }

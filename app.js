@@ -327,6 +327,7 @@
     if (id === 'setup') renderSetup();
     if (id === 'login') initGoogle();
     document.body.dataset.screen = id;
+    setTimeout(() => fitAllSoon(), 80);
     const pg = $('#' + id);
     if (pg) { pg.classList.remove('enter'); void pg.offsetWidth; pg.classList.add('enter'); }
     window.scrollTo(0, 0);
@@ -1438,6 +1439,39 @@
   }
   { const sh = $('#sheet'); if (sh && window.MutationObserver) { let q = 0; new MutationObserver(() => { cancelAnimationFrame(q); q = requestAnimationFrame(fitSheet); }).observe(sh, { childList: true, subtree: true, characterData: true }); }
     addEventListener('resize', () => requestAnimationFrame(fitSheet)); }
+  /* Kaydırmasız ekranlar: yatay telefonda bir sayfa ya da açılan pencere ekrana sığmıyorsa (içi kayıyorsa)
+     içindekiler küçültülür (en az %60). Uzunluğu belli olmayan listeler (sohbet, masalar, sıralama, arkadaşlar)
+     kendi içinde kaymaya devam eder. Pencereler (#sheet) için fitSheet ayrıca çalışır. */
+  const FIT_SKIP = '.zlist, #chatLog, #friendList, .rlist, .blist, .lbody, .nc-list, #sheet, #game, #privacyView';
+  const FIT_ROOTS = 'main.page:not(#game):not([hidden]), #setPop:not([hidden]), #gamePop:not([hidden]), #kart:not([hidden]), .tv-setup, .tv-lobby:not([hidden]), .kend-box';
+  let fitAllQ = 0;
+  function fitAll() {
+    if (innerWidth <= innerHeight) return;
+    const roots = [...document.querySelectorAll(FIT_ROOTS)].filter((r) => r.offsetParent !== null || r.tagName === 'MAIN');
+    const seen = new Set();
+    for (const r of roots) {
+      for (const el of [r, ...r.querySelectorAll('*')]) {
+        if (seen.has(el) || el.closest(FIT_SKIP) || el.matches('#kart .kt, #kart .kt *')) continue;
+        seen.add(el);
+        if (el.clientHeight < 60) continue;
+        const oy = getComputedStyle(el).overflowY;
+        if (oy !== 'auto' && oy !== 'scroll') continue;
+        const kids = [...el.children].filter((c) => !c.matches(FIT_SKIP) && c.offsetParent !== null);
+        if (!kids.length) continue;
+        let z = 1;
+        for (const c of kids) c.style.zoom = '';
+        for (let i = 0; i < 3 && el.scrollHeight > el.clientHeight + 2; i++) {
+          z = Math.max(0.6, z * (el.clientHeight - 4) / el.scrollHeight);
+          for (const c of kids) c.style.zoom = z.toFixed(3);
+          if (z <= 0.6) break;
+        }
+        if (z === 1) for (const c of kids) c.style.zoom = '';
+      }
+    }
+  }
+  const fitAllSoon = () => { cancelAnimationFrame(fitAllQ); fitAllQ = requestAnimationFrame(() => setTimeout(fitAll, 30)); };
+  addEventListener('resize', fitAllSoon);
+  document.addEventListener('click', () => { setTimeout(fitAllSoon, 60); setTimeout(fitAllSoon, 400); }, true);
   const confirmSheet = (text, yes, fn) => sheet(`<p>${esc(text)}</p>`, [['Vazgeç', '', null], [yes, 'red', fn]]);
 
   /* ---- gizlilik politikası oyunun içinde açılır, "Oyuna dön" ile kapanır */
