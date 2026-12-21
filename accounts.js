@@ -15,6 +15,8 @@ const CODES = require('./promos.js');
 const { accountUuid } = require('./apple.js');
 
 const UID_RE = /^[A-Za-z0-9_-]{6,40}$/;
+const SOCIAL_UID = /^[gaf]/;   // g Google, a Apple, f Facebook hesabı (misafir kimlikleri 'u' ile başlar)
+const SOCIAL = new Set(['google', 'apple', 'facebook']);
 const sha = (s) => crypto.createHash('sha256').update(String(s)).digest('hex');
 const num = (x, lo, hi) => Math.min(hi, Math.max(lo, Math.floor(Number(x) || 0)));
 // Telefondaki eski ilerleme hesaba taşınırken üst sınır (elle değiştirilmiş kayıtlar bakiyeyi şişirmesin diye)
@@ -186,7 +188,7 @@ function create(opts = {}) {
     if (!UID_RE.test(uid)) return { err: fail(400, 'Geçersiz oyuncu.') };
     const rec = await load(uid);
     if (!rec) return { err: fail(404, 'Hesap bulunamadı.', { missing: true }) };
-    if (rec.movedTo) return { err: fail(409, 'Bu hesap Google hesabına taşındı. Google ile giriş yap.', { movedTo: true }) };
+    if (rec.movedTo) return { err: fail(409, 'Bu hesap Google, Apple ya da Facebook hesabına taşındı. Onunla giriş yap.', { movedTo: true }) };
     if (!b.key || !rec.keys.includes(sha(b.key))) return { err: fail(403, 'Hesap doğrulanamadı.', { badKey: true }) };
     return { rec };
   }
@@ -194,7 +196,7 @@ function create(opts = {}) {
   // Telefondaki eski ilerleme ilk bağlantıda hesaba taşınır (makul sınırlarla)
   function migrate(local, uid, extra) {
     let src = local && typeof local === 'object' ? local : {};
-    if (now() > MIGRATE_UNTIL && !(extra && extra.provider === 'google')) src = { name: src.name, pic: src.pic };
+    if (now() > MIGRATE_UNTIL && !(extra && SOCIAL.has(extra.provider))) src = { name: src.name, pic: src.pic };
     const p = P.normalize(Object.assign({}, src, { uid })) || P.newProfile({ uid, name: src.name });
     p.chips = Math.min(MIGRATE_CAP.chips, p.chips);
     p.gems = Math.min(MIGRATE_CAP.gems, p.gems);
@@ -236,7 +238,7 @@ function create(opts = {}) {
       // boş hesap açma, telefon anahtarı silip ilerlemesiyle yeniden açsın
       if (b.key) return fail(404, 'Hesap bulunamadı.', { missing: true });
       if (!b.local || typeof b.local !== 'object') return fail(400, 'Hesap bilgisi eksik.');
-      if (uid[0] === 'g') return fail(403, 'Google hesabı için Google ile giriş yap.', { badKey: true });
+      if (SOCIAL_UID.test(uid)) return fail(403, 'Bu hesap için Google, Apple ya da Facebook ile giriş yap.', { badKey: true });
       const t = now(), list = (created.get(ip || '') || []).filter((x) => t - x < 3600000);
       if (list.length >= NEW_PER_IP_HOUR) return fail(429, 'Çok fazla yeni hesap açıldı. Biraz sonra tekrar dene.');
       list.push(t);
@@ -317,11 +319,19 @@ function create(opts = {}) {
     });
   }
 
-  // Google ile giriş: hesap Google kimliğine bağlanır, telefon değişse de aynı hesap açılır.
-  // Bu telefondaki misafir hesap varsa ilerlemesi Google hesabına taşınır (Google hesabı ilk kez açılıyorsa).
-  function linkGoogle(g, b) {
-    const gid = 'g' + String(g.sub || '').replace(/[^0-9A-Za-z]/g, '').slice(0, 30);
-    if (!UID_RE.test(gid)) return Promise.resolve(fail(400, 'Google hesabı okunamadı.'));
+  // Google, Apple ya da Facebook ile giriş: hesap o kimliğe bağlanır, telefon değişse de aynı hesap açılır.
+  // Bu telefondaki misafir hesap varsa ilerlemesi yeni hesaba taşınır (hesap ilk kez açılıyorsa).
+  // Hesap kimliği: Google 'g' + kimlik (eskisi gibi), Apple 'a' ve Facebook 'f' + kimliğin özeti.
+  function socialUid(provider, sub) {
+    const s = String(sub || '');
+    if (!s) return '';
+    if (provider === 'google') return 'g' + s.replace(/[^0-9A-Za-z]/g, '').slice(0, 30);
+    return (provider === 'apple' ? 'a' : 'f') + crypto.createHash('sha256').update(provider + ':' + s).digest('base64url').slice(0, 30);
+  }
+  function linkGoogle(g, b) { return linkSocial('google', g, b); }
+  function linkSocial(provider, g, b) {
+    const gid = SOCIAL.has(provider) ? socialUid(provider, g.sub) : '';
+    if (!UID_RE.test(gid)) return Promise.resolve(fail(400, 'Hesap bilgisi okunamadı.'));
     return locked(gid, async () => {
       const k = crypto.randomBytes(24).toString('base64url');
       let rec = await load(gid);
@@ -333,7 +343,7 @@ function create(opts = {}) {
       }
       let base = null, moved = false;
       const guestUid = String(b.uid || '');
-      if (UID_RE.test(guestUid) && guestUid[0] !== 'g') {
+      if (UID_RE.test(guestUid) && !SOCIAL_UID.test(guestUid)) {
         const guest = await load(guestUid);
         if (guest && !guest.movedTo && b.key && guest.keys.includes(sha(b.key))) {
           base = JSON.parse(JSON.stringify(guest.prof));
@@ -344,8 +354,8 @@ function create(opts = {}) {
         }
       }
       const name = (base && base.name) || P.cleanName(g.name) || 'Oyuncu';
-      const prof = base ? migrate(base, gid, { provider: 'google', email: String(g.email || '').slice(0, 120) })
-        : P.newProfile({ name, provider: 'google', uid: gid, email: String(g.email || '').slice(0, 120) });
+      const prof = base ? migrate(base, gid, { provider, email: String(g.email || '').slice(0, 120) })
+        : P.newProfile({ name, provider, uid: gid, email: String(g.email || '').slice(0, 120) });
       prof.fc = P.friendCode(gid);
       rec = { uid: gid, keys: [sha(k)], prof, meta: { created: now(), matchAt: now() - 3600000, from: moved ? guestUid : '' } };
       save(rec);
@@ -613,7 +623,7 @@ function create(opts = {}) {
   }
 
   return {
-    open, act, wheel, promo, adStart, adClaim, linkGoogle, remove, peek, flush, soloStart, soloHand, soloEnd, buy, report, reports, acctTag, buyReady: () => !!play, buyIosReady: () => !!apple,
+    open, act, wheel, promo, adStart, adClaim, linkGoogle, linkSocial, remove, peek, flush, soloStart, soloHand, soloEnd, buy, report, reports, acctTag, buyReady: () => !!play, buyIosReady: () => !!apple,
     admin: async (uid, k) => { const p = await peek(uid, k); return isAdmin(p); },
     info: () => ({ storage: store.kind, cached: cache.size, pending: dirty.size, error: lastError }),
   };

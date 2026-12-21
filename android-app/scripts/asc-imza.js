@@ -44,6 +44,16 @@ async function olustur() {
   const b = await api('GET', '/v1/bundleIds?limit=200&filter[identifier]=' + encodeURIComponent(bundle));
   const hit = (b.data || []).find((x) => x.attributes.identifier === bundle);
   if (!hit) throw new Error(`${bundle} Identifiers bölümünde kayıtlı değil.`);
+  // Apple ile giriş: kimlikte "Sign in with Apple" açık olmalı, yoksa profile girmez (açıksa dokunulmaz)
+  try {
+    const caps = await api('GET', '/v1/bundleIds/' + hit.id + '/bundleIdCapabilities');
+    if (!(caps.data || []).some((c) => c.attributes && c.attributes.capabilityType === 'APPLE_ID_AUTH')) {
+      await api('POST', '/v1/bundleIdCapabilities', { data: { type: 'bundleIdCapabilities',
+        attributes: { capabilityType: 'APPLE_ID_AUTH', settings: [{ key: 'APPLE_ID_AUTH_APP_CONSENT', options: [{ key: 'PRIMARY_APP_CONSENT' }] }] },
+        relationships: { bundleId: { data: { type: 'bundleIds', id: hit.id } } } } });
+      console.log('Sign in with Apple yeteneği açıldı.');
+    }
+  } catch (e) { console.log('::warning::Sign in with Apple yeteneği açılamadı; Identifiers > ' + bundle + ' içinde elle işaretle. ' + e.message); }
   const cert = await api('POST', '/v1/certificates', { data: { type: 'certificates', attributes: { certificateType: 'DISTRIBUTION', csrContent: fs.readFileSync(csrFile, 'utf8') } } });
   const certId = cert.data.id;
   fs.writeFileSync(path.join(dir, 'kimlikler.json'), JSON.stringify({ certId }));   // sonradan silinebilsin

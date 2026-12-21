@@ -174,6 +174,10 @@ function readBody(req) {
 
 /* ---------- oyuncular, arkadaşlar, Google girişi (bellekte tutulur) ---------- */
 const GOOGLE_ID = process.env.GOOGLE_CLIENT_ID || '';
+// Uygulamadaki Google girişi (iPhone) kendi istemci kimliğiyle gelebilir: GOOGLE_IOS_CLIENT_ID
+const GOOGLE_IOS_ID = process.env.GOOGLE_IOS_CLIENT_ID || '';
+const GOOGLE_AUDS = [GOOGLE_ID, GOOGLE_IOS_ID].filter(Boolean);
+const social = require('./social.js').create(process.env);
 const users = new Map();    // uid -> { uid, fc, name, level, seen, code, friends:Set }
 const fcIndex = new Map();  // 'ABCD-EFGH' -> uid
 const requests = new Map(); // uid -> bekleyen arkadaşlık istekleri [{ uid, name, fc, level }]
@@ -349,7 +353,7 @@ function verifyGoogle(credential) {
       r.on('end', () => {
         try {
           const j = JSON.parse(d);
-          const ok = r.statusCode === 200 && j.aud === GOOGLE_ID && j.sub && String(j.email_verified) === 'true' && Number(j.exp) * 1000 > Date.now();
+          const ok = r.statusCode === 200 && GOOGLE_AUDS.includes(j.aud) && j.sub && String(j.email_verified) === 'true' && Number(j.exp) * 1000 > Date.now();
           resolve(ok ? j : null);
         } catch { resolve(null); }
       });
@@ -593,10 +597,26 @@ async function handle(req, res) {
     }
     if (url.pathname === '/api/auth/google') {
       if (!GOOGLE_ID) return json(res, 503, { error: 'Google girişi bu sunucuda henüz açık değil.' });
-      const cred = typeof body.credential === 'string' && body.credential.length < 4000 ? body.credential : '';
+      const c0 = body.credential || body.idToken;
+      const cred = typeof c0 === 'string' && c0.length < 4000 ? c0 : '';
       const j = cred && await verifyGoogle(cred);
       if (!j) return json(res, 401, { error: 'Google girişi doğrulanamadı. Tekrar dene.' });
       const r = await accounts.linkGoogle({ sub: j.sub, name: j.given_name || j.name, email: j.email || '' }, body);
+      return json(res, r.status, r.body);
+    }
+    if (url.pathname === '/api/auth/apple') {
+      const j = await social.apple(typeof body.idToken === 'string' ? body.idToken : '');
+      if (!j) return json(res, 401, { error: 'Apple girişi doğrulanamadı. Tekrar dene.' });
+      // Apple adı yalnızca ilk girişte telefona verir; telefon onu gönderir
+      const r = await accounts.linkSocial('apple', { sub: j.sub, name: typeof body.name === 'string' ? body.name : '', email: j.email || '' }, body);
+      return json(res, r.status, r.body);
+    }
+    if (url.pathname === '/api/auth/facebook') {
+      if (!social.facebookConfig()) return json(res, 503, { error: 'Facebook girişi bu sunucuda henüz açık değil.' });
+      const str = (v) => (typeof v === 'string' ? v : '');
+      const j = await social.facebook({ idToken: str(body.idToken), accessToken: str(body.accessToken) });
+      if (!j) return json(res, 401, { error: 'Facebook girişi doğrulanamadı. Tekrar dene.' });
+      const r = await accounts.linkSocial('facebook', { sub: j.sub, name: j.name || '' }, body);
       return json(res, r.status, r.body);
     }
     // Hesap: aç / işlemleri uygula / çark / kod / reklam
@@ -666,7 +686,7 @@ async function handle(req, res) {
     return json(res, 404, { error: 'Yok.' });
   }
 
-  if (req.method === 'GET' && url.pathname === '/api/config') return json(res, 200, { google: GOOGLE_ID, buy: accounts.buyReady(), buyIos: accounts.buyIosReady() });
+  if (req.method === 'GET' && url.pathname === '/api/config') return json(res, 200, { google: GOOGLE_ID, googleIos: GOOGLE_IOS_ID, facebook: social.facebookConfig(), buy: accounts.buyReady(), buyIos: accounts.buyIosReady() });
   if (url.pathname === '/healthz') return json(res, 200, { ok: true, version: (process.env.RENDER_GIT_COMMIT || 'yerel').slice(0, 7), rooms: rooms.size, accounts: accounts.info() });
 
   if (req.method === 'GET' && LEGAL[url.pathname]) {

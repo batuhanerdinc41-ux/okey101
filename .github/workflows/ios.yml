@@ -99,10 +99,31 @@ jobs:
           # ADMOB_IOS_APP_ID (ca-app-pub-...~...) ve ADMOB_IOS_REWARDED (ca-app-pub-.../...) kodtakilerin yerine geçer.
           OKEY_ADMOB_REWARDED_IOS: ${{ vars.ADMOB_IOS_REWARDED }}
           ADMOB_IOS_APP_ID: ${{ vars.ADMOB_IOS_APP_ID }}
+          # Google ve Facebook ile giriş (Variables): GOOGLE_IOS_CLIENT_ID (....apps.googleusercontent.com),
+          # FACEBOOK_APP_ID ve FACEBOOK_CLIENT_TOKEN. Boşsa o düğme iPhone'da görünmez (sunucu ayarı da gerekir).
+          GOOGLE_IOS_CLIENT_ID: ${{ vars.GOOGLE_IOS_CLIENT_ID }}
+          FACEBOOK_APP_ID: ${{ vars.FACEBOOK_APP_ID }}
+          FACEBOOK_CLIENT_TOKEN: ${{ vars.FACEBOOK_CLIENT_TOKEN }}
         run: |
           npm run sync:ios
+          PL=ios/App/App/Info.plist; PB=/usr/libexec/PlistBuddy
           if [ -n "$ADMOB_IOS_APP_ID" ]; then
-            /usr/libexec/PlistBuddy -c "Set :GADApplicationIdentifier $ADMOB_IOS_APP_ID" ios/App/App/Info.plist
+            $PB -c "Set :GADApplicationIdentifier $ADMOB_IOS_APP_ID" $PL
+          fi
+          $PB -c "Print :CFBundleURLTypes" $PL >/dev/null 2>&1 || $PB -c "Add :CFBundleURLTypes array" $PL
+          n=$($PB -c "Print :CFBundleURLTypes" $PL | grep -c "Dict {" || true)
+          if [ -n "$GOOGLE_IOS_CLIENT_ID" ]; then
+            REV="com.googleusercontent.apps.${GOOGLE_IOS_CLIENT_ID%.apps.googleusercontent.com}"
+            $PB -c "Add :CFBundleURLTypes:$n dict" -c "Add :CFBundleURLTypes:$n:CFBundleURLSchemes array" -c "Add :CFBundleURLTypes:$n:CFBundleURLSchemes:0 string $REV" $PL
+            $PB -c "Add :GIDClientID string $GOOGLE_IOS_CLIENT_ID" $PL
+            n=$((n+1)); echo "Google girişi: $REV"
+          fi
+          if [ -n "$FACEBOOK_APP_ID" ] && [ -n "$FACEBOOK_CLIENT_TOKEN" ]; then
+            $PB -c "Add :CFBundleURLTypes:$n dict" -c "Add :CFBundleURLTypes:$n:CFBundleURLSchemes array" -c "Add :CFBundleURLTypes:$n:CFBundleURLSchemes:0 string fb$FACEBOOK_APP_ID" $PL
+            $PB -c "Add :FacebookAppID string $FACEBOOK_APP_ID" -c "Add :FacebookClientToken string $FACEBOOK_CLIENT_TOKEN" -c "Add :FacebookDisplayName string ALAZ 101 Okey" $PL
+            $PB -c "Print :LSApplicationQueriesSchemes" $PL >/dev/null 2>&1 || $PB -c "Add :LSApplicationQueriesSchemes array" $PL
+            for q in fbapi fbauth fb-messenger-share-api fbauth2 fbshareextension; do $PB -c "Add :LSApplicationQueriesSchemes: string $q" $PL; done
+            echo "Facebook girişi: fb$FACEBOOK_APP_ID"
           fi
       - name: Paket bağımlılıkları (Swift Package Manager)
         run: xcodebuild -resolvePackageDependencies -project ios/App/App.xcodeproj -scheme App
@@ -216,6 +237,20 @@ jobs:
             codesign --force --sign "$IDENT" --keychain "$KC" --timestamp "$f"; n=$((n+1))
           done
           echo "İmzalanan gömülü çerçeve: $n"
+          # Uygulamanın kendisi de yetkileriyle (Apple ile giriş) imzalanır; dışa aktarma bu yetkileri profille korur
+          cp "$HOME/Library/MobileDevice/Provisioning Profiles/"*.mobileprovision "$APP/embedded.mobileprovision"
+          cat > "$RUNNER_TEMP/app.entitlements" <<EOF
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0"><dict>
+            <key>application-identifier</key><string>$TEAM.com.alaz.okey101</string>
+            <key>com.apple.developer.team-identifier</key><string>$TEAM</string>
+            <key>com.apple.developer.applesignin</key><array><string>Default</string></array>
+            <key>get-task-allow</key><false/>
+          </dict></plist>
+          EOF
+          codesign --force --sign "$IDENT" --keychain "$KC" --timestamp --entitlements "$RUNNER_TEMP/app.entitlements" "$APP"
+          codesign -d --entitlements :- "$APP" | grep -q applesignin && echo "Apple ile giriş yetkisi imzada var."
       - name: İpa çıkar (ve istenirse TestFlight'a yükle)
         if: env.HAS_APPLE == 'true'
         env:

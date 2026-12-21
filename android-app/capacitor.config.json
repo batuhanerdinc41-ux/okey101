@@ -11,5 +11,15 @@
     "contentInset": "never",
     "scrollEnabled": false,
     "allowsLinkPreview": false
+  },
+  "plugins": {
+    "SocialLogin": {
+      "providers": {
+        "google": true,
+        "facebook": true,
+        "apple": true,
+        "twitter": false
+      }
+    }
   }
 }

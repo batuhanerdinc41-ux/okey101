@@ -68,13 +68,10 @@
   const VARS = {};
   const setVar = (n, v) => { if (VARS[n] === v) return; VARS[n] = v; document.documentElement.style.setProperty(n, v); };
   const NATIVE = !!(window.Capacitor && typeof window.Capacitor.isNativePlatform === 'function' && window.Capacitor.isNativePlatform());
-  // iPhone uygulaması (App Store): ödeme App Store ile, reklam izni (ATT) sorulur, promosyon kodu ve Google girişi gösterilmez
+  // iPhone uygulaması (App Store): ödeme App Store ile, reklam izni (ATT) sorulur, promosyon kodu gösterilmez; giriş Apple, Google ya da Facebook ile
   const IOS_APP = NATIVE && typeof window.Capacitor.getPlatform === 'function' && window.Capacitor.getPlatform() === 'ios';
   if (IOS_APP) {
     document.documentElement.classList.add('ios-app');
-    // iPhone uygulamasında giriş misafir hesabıyla: henüz çalışmayan Google/Apple düğmeleri gösterilmez (style.css .ios-app)
-    const ln = document.querySelector('#login .panel > .note');
-    if (ln) ln.textContent = 'Oyuncu adını yaz, hemen oynamaya başla. Hesabın sunucuda saklanır.';
   }
   // Capacitor eklentisi (AdMob, NativePurchases). Köprü (native-bridge.js) yalnızca Capacitor.Plugins altına eklenti
   // vekilleri koyar; Capacitor.registerPlugin ise @capacitor/core yüklenince gelir ve bu sayfa onu yüklemez.
@@ -2085,8 +2082,59 @@
 
   /* giriş */
   let googleOn = false, googleLoading = false;
+  // Uygulamada (Android/iPhone) giriş yerel eklentiyle (SocialLogin): Google, iPhone'da Apple, ayarlıysa Facebook.
+  // Düğme yalnızca sunucuda ayarı olan sağlayıcı için görünür; yoksa misafir girişi kalır.
+  let socialOn = null, socialLoading = false;
+  const socialPlugin = () => nativePlugin('SocialLogin');
+  async function initNativeLogin() {
+    if (socialOn || socialLoading) return;
+    const sl = socialPlugin();
+    if (!sl) return;
+    socialLoading = true;
+    let cfg = null;
+    try { cfg = await (await fetch(API + 'api/config')).json(); } catch { cfg = null; }
+    socialLoading = false;
+    if (!cfg) return;
+    const init = {}, on = {};
+    if (cfg.google && (!IOS_APP || cfg.googleIos)) {
+      init.google = IOS_APP ? { iOSClientId: cfg.googleIos, iOSServerClientId: cfg.google, mode: 'online' } : { webClientId: cfg.google, mode: 'online' };
+      on.google = true;
+    }
+    if (IOS_APP) { init.apple = {}; on.apple = true; }
+    if (cfg.facebook && cfg.facebook.appId) { init.facebook = { appId: cfg.facebook.appId, clientToken: cfg.facebook.clientToken }; on.facebook = true; }
+    if (!Object.keys(init).length) return;
+    try { await sl.initialize(init); } catch (e) { console.warn('SocialLogin', e); return; }
+    socialOn = on;
+    $('#googleWrap').hidden = !on.google;
+    $('#appleBtn').hidden = !on.apple;
+    $('#facebookBtn').hidden = !on.facebook;
+  }
+  const SOCIAL_NAME = { google: 'Google', apple: 'Apple', facebook: 'Facebook' };
+  async function nativeLogin(provider) {
+    const sl = socialPlugin();
+    if (!sl || !socialOn || !socialOn[provider]) return toast(SOCIAL_NAME[provider] + ' girişi şu an açık değil. Misafir olarak girebilirsin.');
+    let res;
+    try {
+      const options = provider === 'apple' ? { scopes: ['name', 'email'] } : provider === 'facebook' ? { permissions: ['public_profile'] } : {};
+      res = await sl.login({ provider, options });
+    } catch (e) {
+      if (/cancel/i.test(String((e && (e.message || e.code)) || e))) return;
+      return toast(SOCIAL_NAME[provider] + ' girişi tamamlanamadı. Tekrar dene.');
+    }
+    const r0 = (res && res.result) || {};
+    const tok = (x) => (x && typeof x === 'object' ? x.token : x) || '';
+    const body = { idToken: r0.idToken || '' };
+    if (provider === 'apple') body.name = (r0.profile && (r0.profile.givenName || r0.profile.familyName)) || '';
+    if (provider === 'facebook') body.accessToken = tok(r0.accessToken);
+    if (!body.idToken && !body.accessToken) return toast(SOCIAL_NAME[provider] + ' girişi tamamlanamadı. Tekrar dene.');
+    await socialDone(provider, body);
+  }
+  $('#appleBtn').onclick = () => nativeLogin('apple');
+  $('#facebookBtn').onclick = () => nativeLogin('facebook');
+  if (NATIVE) $('#googleWrap').hidden = true;   // ayar gelince açılır (initNativeLogin)
   async function initGoogle() {
-    if (OFFLINE || NATIVE || googleOn || googleLoading) return;   // uygulamada Google girişi için ayrıca yerel eklenti gerekir
+    if (NATIVE) return initNativeLogin();
+    if (OFFLINE || googleOn || googleLoading) return;
     googleLoading = true;
     let cfg;
     try { cfg = await (await fetch(API + 'api/config')).json(); } catch { googleLoading = false; return; }
@@ -2107,12 +2155,14 @@
   }
   // Google ile giriş: hesap Google kimliğine bağlanır, telefon değişse de aynı hesap açılır.
   // Bu telefonda misafir hesap varsa (Google hesabı ilk kez açılıyorsa) ilerlemesi Google hesabına taşınır.
-  async function onGoogle(resp) {
+  function onGoogle(resp) { return socialDone('google', { credential: resp.credential }); }
+  async function socialDone(provider, body) {
+    const nm = SOCIAL_NAME[provider];
     if (prof) await flushQueue();
-    const r = await post('api/auth/google', { credential: resp.credential, uid: prof ? prof.uid : '', key: acctKey() });
-    if (r.error || !r.key || !r.profile) return toast(r.error || 'Google girişi tamamlanamadı.');
+    const r = await post('api/auth/' + provider, Object.assign({}, body, { uid: prof ? prof.uid : '', key: acctKey() }));
+    if (r.error || !r.key || !r.profile) return toast(r.error || nm + ' girişi tamamlanamadı.');
     const np = P0.normalize(r.profile);
-    if (!np) return toast('Google girişi tamamlanamadı.');
+    if (!np) return toast(nm + ' girişi tamamlanamadı.');
     const first = !prof;
     store.set('okey.key', { uid: np.uid, key: r.key });
     actQ = []; store.set('okey.q', actQ);
@@ -2122,12 +2172,23 @@
     closeSheet();
     show('menu');
     renderMenu();
-    toast(r.existing ? `Tekrar hoş geldin ${prof.name}!` : r.moved ? 'Hesabın Google hesabına bağlandı.' : `Hoş geldin ${prof.name}! ${fmt(P.START_CHIPS)} çip hediye.`);
+    toast(r.existing ? `Tekrar hoş geldin ${prof.name}!` : r.moved ? `Hesabın ${nm} hesabına bağlandı.` : `Hoş geldin ${prof.name}! ${fmt(P.START_CHIPS)} çip hediye.`);
     presence();
     if (first && invite) openSetup();
   }
   // Misafir hesabı Google'a bağlamak için profil ekranındaki düğme
   function googleLinkInto(el) {
+    if (el && socialOn) {
+      for (const pv of ['google', 'apple', 'facebook']) {
+        if (!socialOn[pv]) continue;
+        const src = pv === 'google' ? $('#googleBtn') : $('#' + pv + 'Btn');
+        const b = src.cloneNode(true);
+        b.removeAttribute('id'); b.hidden = false; b.disabled = false;
+        b.onclick = () => nativeLogin(pv);
+        el.appendChild(b);
+      }
+      return true;
+    }
     if (!el || !googleOn || !window.google) return false;
     try {
       window.google.accounts.id.renderButton(el, { theme: 'filled_black', size: 'medium', shape: 'pill', text: 'continue_with', locale: 'tr', width: 240 });
@@ -2142,7 +2203,7 @@
     syncNow().then(presence);
     if (invite) openSetup();
   }
-  $('#googleBtn').onclick = () => toast(NATIVE ? 'Google ile giriş uygulamada yakında açılacak. Şimdilik misafir olarak gir.' : OFFLINE ? 'Google girişi online sürümde açılır. Misafir olarak girebilirsin.' : 'Google girişi bu sunucuda henüz açık değil. Şimdilik misafir olarak gir.');
+  $('#googleBtn').onclick = () => NATIVE ? nativeLogin('google') : toast( OFFLINE ? 'Google girişi online sürümde açılır. Misafir olarak girebilirsin.' : 'Google girişi bu sunucuda henüz açık değil. Şimdilik misafir olarak gir.');
   $('#guestBtn').onclick = () => startProfile({ name: P.cleanName($('#guestName').value) || 'Oyuncu' + (100 + Math.floor(Math.random() * 900)), provider: 'guest' });
   $('#guestName').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('#guestBtn').click(); });
 
@@ -2417,7 +2478,7 @@
   function profileSheet() {
     const li = P.levelInfo(prof.xp), st = prof.stats;
     const rate = st.matches ? Math.round((st.wins / st.matches) * 100) : 0;
-    sheet(`<div class="pf-head"><button type="button" id="pfAv" class="pfav" aria-label="Profil resmini değiştir" aria-expanded="false" aria-controls="avPick">${avatar(prof.name, 0, myPic())}<span class="pfedit" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg></span></button><div><b>${esc(prof.name)}</b><small>${li.title} · Seviye ${li.level}${prof.provider === 'google' ? ' · Google' : ' · Misafir'}</small><small class="pfhint">Resmini değiştirmek için resmine dokun</small></div></div>
+    sheet(`<div class="pf-head"><button type="button" id="pfAv" class="pfav" aria-label="Profil resmini değiştir" aria-expanded="false" aria-controls="avPick">${avatar(prof.name, 0, myPic())}<span class="pfedit" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg></span></button><div><b>${esc(prof.name)}</b><small>${li.title} · Seviye ${li.level}${SOCIAL_NAME[prof.provider] ? ' · ' + SOCIAL_NAME[prof.provider] : ' · Misafir'}</small><small class="pfhint">Resmini değiştirmek için resmine dokun</small></div></div>
       <div class="avpick" id="avPick" hidden><span class="avp-t">Bir profil resmi seç</span><div class="avp-grid" role="radiogroup" aria-label="Profil resmi">${picChoices()}</div></div>
       <div class="xpbar big"><i style="width:${Math.round(li.pct * 100)}%"></i></div><p class="note">${li.into}/${li.need} XP · sonraki seviyeye ${li.need - li.into} XP</p>
       <div class="stats"><div><b>${st.matches}</b><small>Maç</small></div><div><b>${st.wins}</b><small>Galibiyet</small></div><div><b>%${rate}</b><small>Başarı</small></div><div><b>${st.hands}</b><small>El</small></div><div><b>${st.cups || 0}</b><small>Kupa</small></div><div><b>${fmt(prof.week.pts)}</b><small>Hafta puanı</small></div><div class="gm"><b>${gemIco('xs')}${fmt(prof.gems)}</b><small>Elmas</small></div></div>
@@ -2425,7 +2486,7 @@
       <div class="bgrid" id="pfBgrid" hidden>${badgeGrid()}</div>
       <label class="field"><span>Oyuncu adı</span><input id="pfName" maxlength="14" value="${esc(prof.name)}"></label>
       <p class="note">Arkadaş kodun: <b class="fc">${prof.fc}</b></p>
-      ${prof.provider !== 'google' && googleOn ? '<div class="pf-google"><small>Hesabını Google\'a bağla: telefon değişse de çiplerin, Elmasın ve seviyen kaybolmaz.</small><div id="pfGoogleBtn"></div></div>' : ''}`,
+      ${!SOCIAL_NAME[prof.provider] && (googleOn || socialOn) ? '<div class="pf-google"><small>Hesabını bağla: telefon değişse de çiplerin, Elmasın ve seviyen kaybolmaz.</small><div id="pfGoogleBtn"></div></div>' : ''}`,
       [['Kapat', '', null], ['Kaydet', 'gold', () => { const n = P.cleanName($('#pfName').value); if (n) { prof.name = n; record('setName', [n]); saveProfile(); toast('Adın güncellendi'); } }]]);
     googleLinkInto($('#pfGoogleBtn'));
     $('#pfBadges').onclick = () => {
@@ -3510,7 +3571,7 @@
     $('#logoutBtn').onclick = (e) => {
       e.stopPropagation(); open(false);
       if (!prof) return;
-      confirmSheet(prof.provider === 'google' ? 'Çıkış yapınca bu cihazdan çıkarsın. Hesabın sunucuda durur, Google ile tekrar girebilirsin.'
+      confirmSheet(SOCIAL_NAME[prof.provider] ? `Çıkış yapınca bu cihazdan çıkarsın. Hesabın sunucuda durur, ${SOCIAL_NAME[prof.provider]} ile tekrar girebilirsin.`
         : 'Misafir hesaptan çıkınca bu hesaba bir daha giremezsin; çiplerin ve seviyen kaybolur. Önce profilinden Google\'a bağlaman önerilir. Emin misin?', 'Çık', logout);
     };
     $('#privacyLink').onclick = (e) => { e.preventDefault(); open(false); showPrivacy(); };
