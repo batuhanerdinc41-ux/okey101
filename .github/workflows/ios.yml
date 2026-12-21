@@ -9,7 +9,9 @@
 #   APPSTORE_PRIVATE_KEY     İndirilen AuthKey_XXXX.p8 dosyasının içeriği (Not Defteri ile açıp tamamı)
 #   (eş adlar da olur: ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_P8_BASE64 = .p8'in base64 hali)
 #   APPLE_TEAM_ID            İsteğe bağlı. Verilmezse kayıtlı com.alaz.okey101 kimliğinden bulunur.
-# Anahtarın erişimi Admin olmalı: GitHub'ın Mac'i dağıtım sertifikasını Apple'ın bulutunda bu yetkiyle oluşturur.
+# Anahtarın erişimi Admin olmalı: her çalışmada API ile geçici bir Apple Distribution sertifikası ve App Store profili
+# oluşturulur, imza elle (Manual) yapılır, iş bitince ikisi de silinir. Hesapta zaten 3 dağıtım sertifikası varsa
+# (Apple sınırı) çalışma 'sertifika oluşturulamadı' diye durur; developer.apple.com > Certificates'tan kullanılmayanı sil.
 # com.alaz.okey101, developer.apple.com > Identifiers'ta önceden kayıtlı olmalı.
 # imzalı .ipa üretilir. "Run workflow" ile testflight_yukle seçilirse paket App Store Connect'e (TestFlight) yüklenir.
 # Yükleme yalnızca elle başlatılınca yapılır; her push'ta yapılmaz.
@@ -175,36 +177,45 @@ jobs:
           if [ -z "$TEAM" ]; then TEAM=$(node scripts/asc-takim.js "$K" "$KEY_ID" "$ISSUER" com.alaz.okey101) || { echo "::error::Team ID bulunamadı (yukarıdaki iletiye bak)."; exit 1; }; fi
           echo "TEAM=$TEAM" >> "$GITHUB_ENV"
           echo "Team ID bulundu (${#TEAM} karakter)"
-      # İmza dışa aktarırken atılır: Xcode, API anahtarıyla Apple'ın bulutundaki dağıtım sertifikasını ve
-      # App Store profilini kendisi alır. Arşivde geliştirme imzası istenmez; yeni hesapta kayıtlı cihaz olmadığı için
-      # geliştirme profili oluşturulamıyordu ("Your team has no devices").
-      # Önceki imzasız arşivde gömülü çerçeveler (GoogleMobileAds, UserMessagingPlatform) imzasız kalıyordu ve
-      # App Store Connect "Invalid Signature (90035)" veriyordu. Bu yüzden imzalanacak arşiv, Apple Distribution
-      # kimliğiyle (Apple'ın bulutundaki sertifika, API anahtarıyla) baştan imzalı alınır: Xcode uygulamayla birlikte
-      # Frameworks/ içindeki her çerçeveyi de aynı sertifikayla imzalar. Yalnızca dağıtım kimliği istendiği için
-      # geliştirme profili ve kayıtlı cihaz gerekmez.
-      - name: İmzalı arşiv (gömülü çerçeveler dahil)
+      # İmza (elle / Manual): arşiv imzasız kalır (yukarıdaki derleme); imzayı dışa aktarma yapar.
+      # Otomatik imza + elle "Apple Distribution" birlikte verilince Xcode "conflicting provisioning settings" veriyordu,
+      # bulut imzası da gömülü çerçeveleri (GoogleMobileAds, UserMessagingPlatform) imzasız bırakıp App Store Connect'te
+      # "Invalid Signature (90035)" hatasına yol açıyordu. Bu yüzden her çalışmada App Store Connect API ile geçici bir
+      # Apple Distribution sertifikası ve App Store profili oluşturulur, geçici anahtarlığa alınır, çalışma bitince silinir.
+      - name: Geçici dağıtım sertifikası ve App Store profili
         if: env.HAS_APPLE == 'true'
         run: |
-          xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Release \
-            -destination 'generic/platform=iOS' -archivePath "$RUNNER_TEMP/App.xcarchive" \
-            MARKETING_VERSION="$VERSION_NAME" CURRENT_PROJECT_VERSION="$BUILD_NUMBER" \
-            DEVELOPMENT_TEAM="$TEAM" CODE_SIGN_STYLE=Automatic CODE_SIGN_IDENTITY="Apple Distribution" \
-            OTHER_CODE_SIGN_FLAGS="--timestamp" \
-            -allowProvisioningUpdates \
-            -authenticationKeyPath "$RUNNER_TEMP/asc/AuthKey_$KEY_ID.p8" \
-            -authenticationKeyID "$KEY_ID" -authenticationKeyIssuerID "$ISSUER" \
-            archive | tail -n 40
-      - name: Gömülü çerçeveler imzalı mı (denetim)
+          D="$RUNNER_TEMP/imza"; mkdir -p "$D"
+          openssl req -new -newkey rsa:2048 -nodes -keyout "$D/anahtar.pem" -out "$D/csr.pem" -subj "/CN=ALAZ CI/O=ALAZ"
+          node scripts/asc-imza.js olustur "$RUNNER_TEMP/asc/AuthKey_$KEY_ID.p8" "$KEY_ID" "$ISSUER" com.alaz.okey101 "$D/csr.pem" "$D" "alaz-ci-$GITHUB_RUN_ID"
+          openssl x509 -inform DER -in "$D/dagitim.cer" -out "$D/dagitim.pem"
+          P12PW=$(openssl rand -hex 12)
+          openssl pkcs12 -export -legacy -inkey "$D/anahtar.pem" -in "$D/dagitim.pem" -out "$D/imza.p12" -passout "pass:$P12PW" 2>/dev/null \
+            || openssl pkcs12 -export -inkey "$D/anahtar.pem" -in "$D/dagitim.pem" -out "$D/imza.p12" -passout "pass:$P12PW"
+          KC="$RUNNER_TEMP/imza.keychain-db"; KCPW=$(openssl rand -hex 12)
+          security create-keychain -p "$KCPW" "$KC"
+          security set-keychain-settings -lut 21600 "$KC"
+          security unlock-keychain -p "$KCPW" "$KC"
+          security import "$D/imza.p12" -k "$KC" -P "$P12PW" -T /usr/bin/codesign -T /usr/bin/security
+          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$KCPW" "$KC" >/dev/null
+          security list-keychains -d user -s "$KC" $(security list-keychains -d user | tr -d '"')
+          IDENT=$(security find-identity -v -p codesigning "$KC" | awk '/Apple Distribution|iPhone Distribution/ {print $2; exit}')
+          [ -n "$IDENT" ] || { echo "::error::Dağıtım kimliği anahtarlıkta bulunamadı."; security find-identity -v "$KC"; exit 1; }
+          UUID=$(node -p "require('$D/kimlikler.json').profileUuid"); PNAME=$(node -p "require('$D/kimlikler.json').profileName")
+          mkdir -p "$HOME/Library/MobileDevice/Provisioning Profiles"
+          cp "$D/profil.mobileprovision" "$HOME/Library/MobileDevice/Provisioning Profiles/$UUID.mobileprovision"
+          echo "IDENT=$IDENT" >> "$GITHUB_ENV"; echo "PNAME=$PNAME" >> "$GITHUB_ENV"; echo "KC=$KC" >> "$GITHUB_ENV"
+      - name: Gömülü çerçeveleri dağıtım sertifikasıyla imzala
         if: env.HAS_APPLE == 'true'
         run: |
+          cp -R "$RUNNER_TEMP/App-imzasiz.xcarchive" "$RUNNER_TEMP/App.xcarchive"
           APP="$RUNNER_TEMP/App.xcarchive/Products/Applications/App.app"
-          codesign --verify --deep --strict --verbose=2 "$APP"
-          for f in "$APP"/Frameworks/*.framework; do
-            [ -d "$f" ] || continue
-            codesign --verify --strict "$f" || { echo "::error::$(basename "$f") imzasız"; exit 1; }
-            echo "imzalı: $(basename "$f") -> $(codesign -dvv "$f" 2>&1 | grep -m1 '^Authority=')"
+          n=0
+          for f in "$APP"/Frameworks/*.framework "$APP"/Frameworks/*.dylib; do
+            [ -e "$f" ] || continue
+            codesign --force --sign "$IDENT" --keychain "$KC" --timestamp "$f"; n=$((n+1))
           done
+          echo "İmzalanan gömülü çerçeve: $n"
       - name: İpa çıkar (ve istenirse TestFlight'a yükle)
         if: env.HAS_APPLE == 'true'
         env:
@@ -218,24 +229,41 @@ jobs:
             <key>method</key><string>app-store-connect</string>
             <key>destination</key><string>$DEST</string>
             <key>teamID</key><string>$TEAM</string>
-            <key>signingStyle</key><string>automatic</string>
+            <key>signingStyle</key><string>manual</string>
             <key>signingCertificate</key><string>Apple Distribution</string>
+            <key>provisioningProfiles</key><dict><key>com.alaz.okey101</key><string>$PNAME</string></dict>
             <key>uploadSymbols</key><true/>
             <key>manageAppVersionAndBuildNumber</key><false/>
           </dict></plist>
           EOF
           xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/App.xcarchive" \
             -exportOptionsPlist "$RUNNER_TEMP/ExportOptions.plist" -exportPath "$RUNNER_TEMP/ipa" \
-            -allowProvisioningUpdates \
             -authenticationKeyPath "$RUNNER_TEMP/asc/AuthKey_$KEY_ID.p8" \
             -authenticationKeyID "$KEY_ID" -authenticationKeyIssuerID "$ISSUER"
           echo "Sürüm $VERSION_NAME ($BUILD_NUMBER), hedef: $DEST"
+      - name: Çıkan paketteki çerçeve imzaları (denetim)
+        if: env.HAS_APPLE == 'true'
+        run: |
+          IPA=$(ls "$RUNNER_TEMP"/ipa/*.ipa 2>/dev/null | head -1)
+          if [ -z "$IPA" ]; then echo "ipa dosyası yok (doğrudan yükleme seçildi); arşivdeki imzalar denetleniyor"; APP="$RUNNER_TEMP/App.xcarchive/Products/Applications/App.app";
+          else rm -rf "$RUNNER_TEMP/denetim" && mkdir "$RUNNER_TEMP/denetim" && unzip -q "$IPA" -d "$RUNNER_TEMP/denetim"; APP="$RUNNER_TEMP/denetim/Payload/App.app"; fi
+          for f in "$APP"/Frameworks/*.framework; do
+            [ -d "$f" ] || continue
+            codesign --verify --strict "$f" || { echo "::error::$(basename "$f") imzasız"; exit 1; }
+            echo "imzalı: $(basename "$f") -> $(codesign -dvv "$f" 2>&1 | grep -m1 '^Authority=')"
+          done
       - uses: actions/upload-artifact@v4
         if: env.HAS_APPLE == 'true'
         with:
           name: alaz-ios-app-store-ipa
           path: ${{ runner.temp }}/ipa
           if-no-files-found: ignore
-      - name: Anahtarı sil
+      - name: Geçici sertifikayı, profili ve anahtarı sil
         if: always()
-        run: rm -rf "$RUNNER_TEMP/asc"
+        run: |
+          # Dağıtım sertifikası sayısı sınırlı olduğundan her çalışmada oluşturulan sertifika ve profil Apple'dan silinir
+          if [ -f "$RUNNER_TEMP/imza/kimlikler.json" ] && [ -f "$RUNNER_TEMP/asc/AuthKey_$KEY_ID.p8" ]; then
+            node scripts/asc-imza.js sil "$RUNNER_TEMP/asc/AuthKey_$KEY_ID.p8" "$KEY_ID" "$ISSUER" "$RUNNER_TEMP/imza" || true
+          fi
+          [ -n "$KC" ] && security delete-keychain "$KC" || true
+          rm -rf "$RUNNER_TEMP/asc" "$RUNNER_TEMP/imza"
