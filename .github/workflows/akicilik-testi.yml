@@ -23,6 +23,7 @@ jobs:
       - run: node .github/scripts/akicilik-testi.js eski eski.html auto
       - run: node .github/scripts/akicilik-testi.js yeni-dusuk yeni.html auto
       - run: node .github/scripts/akicilik-testi.js yeni-tam yeni.html 0
+      - run: node .github/scripts/akicilik-testi.js yeni-izle yeni.html izle
       - name: Sonuçları akicilik-testi dalına koy
         run: |
           mkdir sonuc && mv akicilik-*.json akicilik-*.png sonuc/
